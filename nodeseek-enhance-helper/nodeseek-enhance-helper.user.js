@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.4
+// @version      2.7.5
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -1005,6 +1005,27 @@
             return sidebar;
         };
 
+        // 点击面板外部或按 Esc 自动收起：查看主题弹层（如他人资料页）时不再被面板遮挡
+        const installOutsideClose = (btn) => {
+            const hide = () => {
+                const sidebar = getInstance();
+                if (!sidebar || sidebar.style.display === 'none') return;
+                sidebar.style.display = 'none';
+                sidebar.classList.remove('ns-force-show');
+                btn.classList.add('active');
+                Store.setSidebarVisible(false);
+            };
+            document.addEventListener('mousedown', (e) => {
+                const sidebar = getInstance();
+                if (!sidebar || sidebar.style.display === 'none') return;
+                if (sidebar.contains(e.target) || btn.contains(e.target)) return;
+                hide();
+            }, true);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') hide();
+            });
+        };
+
         const renderKeywordCard = (card, items) => {
             const body = card.querySelector('.ns-card-body');
             if (!items?.length) {
@@ -1051,12 +1072,12 @@
             renderItemCard(sidebar.querySelector('.ns-card.lottery'), lotteries, '暂无抽奖');
         };
 
-        return { getInstance, applySidebarScale, setScale, createToggleButton, createSidebar, renderKeywordCard, renderItemCard, loadSidebarData };
+        return { getInstance, applySidebarScale, setScale, createToggleButton, createSidebar, installOutsideClose, renderKeywordCard, renderItemCard, loadSidebarData };
     })();
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.4' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.5' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();
@@ -1077,6 +1098,7 @@
                 sidebar.style.display = 'none';
                 toggleBtn.classList.add('active');
             }
+            Sidebar.installOutsideClose(toggleBtn);
             await Sidebar.loadSidebarData(sidebar);
             if (Config.AUTO_PAGE_ENABLED) AutoPage.startAutoPage();
         }, 500);

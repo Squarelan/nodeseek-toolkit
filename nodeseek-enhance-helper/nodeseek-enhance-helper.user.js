@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.5
+// @version      2.7.6
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -269,6 +269,19 @@
             color: var(--ns-text);
             scrollbar-width: thin;
             scrollbar-color: var(--ns-border) transparent;
+            /* 收起/展开动画（缓动曲线与主题一致） */
+            opacity: 1;
+            visibility: visible;
+            transform: scale(var(--ns-scale, 1)) translateX(0);
+            transform-origin: top right;
+            transition: opacity 200ms ease, transform 240ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0s;
+        }
+        .ns-sidebar.ns-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: scale(calc(var(--ns-scale, 1) * 0.96)) translateX(16px);
+            transition: opacity 180ms ease, transform 220ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 220ms;
         }
         .ns-sidebar::-webkit-scrollbar { width: 4px; }
         .ns-sidebar::-webkit-scrollbar-thumb { background: var(--ns-border); border-radius: 999px; }
@@ -864,10 +877,8 @@
 
         const applySidebarScale = (scale) => {
             const sidebar = document.querySelector('.ns-sidebar');
-            if (sidebar) {
-                sidebar.style.transform = `scale(${scale / 100})`;
-                sidebar.style.transformOrigin = 'top right';
-            }
+            // 缩放改走 CSS 变量，与收起/展开动画共用 transform（base 规则统一 transform-origin）
+            if (sidebar) sidebar.style.setProperty('--ns-scale', String(scale / 100));
         };
 
         const setScale = (scale) => {
@@ -886,10 +897,10 @@
             btn.onclick = () => {
                 const sidebar = document.querySelector('.ns-sidebar');
                 if (sidebar) {
-                    const isVisible = sidebar.style.display !== 'none';
-                    sidebar.style.display = isVisible ? 'none' : 'flex';
+                    const isVisible = !sidebar.classList.contains('ns-hidden');
+                    sidebar.classList.toggle('ns-hidden', isVisible);
                     sidebar.classList.toggle('ns-force-show', !isVisible);
-                    btn.classList.toggle('active', !isVisible);
+                    btn.classList.toggle('active', isVisible);
                     Store.setSidebarVisible(!isVisible);
                 }
             };
@@ -1009,15 +1020,15 @@
         const installOutsideClose = (btn) => {
             const hide = () => {
                 const sidebar = getInstance();
-                if (!sidebar || sidebar.style.display === 'none') return;
-                sidebar.style.display = 'none';
+                if (!sidebar || sidebar.classList.contains('ns-hidden')) return;
+                sidebar.classList.add('ns-hidden');
                 sidebar.classList.remove('ns-force-show');
                 btn.classList.add('active');
                 Store.setSidebarVisible(false);
             };
             document.addEventListener('mousedown', (e) => {
                 const sidebar = getInstance();
-                if (!sidebar || sidebar.style.display === 'none') return;
+                if (!sidebar || sidebar.classList.contains('ns-hidden')) return;
                 if (sidebar.contains(e.target) || btn.contains(e.target)) return;
                 hide();
             }, true);
@@ -1077,7 +1088,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.5' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.6' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();
@@ -1095,7 +1106,7 @@
             // 恢复显示状态
             const visible = Store.getSidebarVisible();
             if (!visible) {
-                sidebar.style.display = 'none';
+                sidebar.classList.add('ns-hidden');
                 toggleBtn.classList.add('active');
             }
             Sidebar.installOutsideClose(toggleBtn);

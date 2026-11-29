@@ -9,10 +9,24 @@ v2.7.0 在 [原版 2.6.1](https://github.com/weiruankeji2025/weiruan-nodeseek-Si
 
 ## 安装
 
-| 脚本 | 安装来源 | 说明 |
-| --- | --- | --- |
-| 主题（三选一，可选） | `nodeseek-theme/themes/<主题>/dist/*.user.js`，或仓库 README 里的 GitHub Raw 链接 | apple-ui / modern-board / tg |
-| 增强助手 | 本目录 [`nodeseek-enhance-helper.user.js`](./nodeseek-enhance-helper.user.js) | 在 Tampermonkey / Violentmonkey / ScriptCat 中「新建脚本」粘贴导入，或拖入浏览器安装 |
+在 Tampermonkey / Violentmonkey / ScriptCat 中打开以下 raw.githubusercontent.com 直链即可安装（或新建脚本粘贴导入）：
+
+**主题（三选一，可选）**——内置 `@updateURL` 指向上游官方仓库，自动跟随上游更新：
+
+```text
+https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js
+https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/modern-board/dist/nodeseek-modern-board.user.js
+https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/tg/dist/nodeseek-tg.user.js
+```
+
+**增强助手**——内置 `@updateURL` / `@downloadURL` 指向本仓库，可自动更新：
+
+```text
+https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js
+```
+
+> 本仓库 `nodeseek-theme/themes/*/dist/` 下也镜像了相同主题文件（如需从本仓库安装：
+> `https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js`，其余主题同理）。
 
 两者安装顺序不限，互不依赖。
 
@@ -53,13 +67,20 @@ Main        初始化编排
 | 深色模式 | 跟随系统（与原版一致） | 跟随主题深浅色，主题内实时切换即时生效 |
 | 已浏览标红 | 原站列表链接 | 主题 SPA 壳层渲染的帖子链接同样标红（通用选择器） |
 | 自动翻页 | 原站分页 | 通过 NodeSeek 路径分页 `/page-{n}` 跳转，主题下同样有效 |
-| 侧边栏面板 | 原样 | 叠加在主题界面之上（z-index 9998，低于主题的 99990 级全屏抽屉，不遮挡主题弹窗） |
+| 侧边栏面板 | 原样 | 叠加在主题界面之上（z-index 100000，高于主题壳层 `#ns-*-root` 的 99990 全屏覆盖层——低于它会被主题完全遮住） |
 
 ### 功能重叠说明
 
 主题自带「自动签到」功能（可在主题设置中关闭）。助手的签到模块与它**不冲突**：NodeSeek 签到接口服务端每日幂等，后到的请求只会返回「已完成」并被助手按已签到处理，不会重复领奖。如果你希望只保留一处签到，二选一关闭即可。
 
 ## 与原版 2.6.1 的差异（更新日志）
+
+### 2.7.1
+
+- **修复：主题下助手面板不显示**。主题壳层 `#ns-apple-root` / `#ns-board-root` / `#ns-tg-root` 是 `position: fixed; inset: 0; z-index: 99990` 的全屏覆盖层，助手原 z-index（9998/9999）被完全遮住。现已提升为 100000（侧边栏）/ 100001（切换按钮）。副作用：主题的全屏弹窗（如阅读抽屉、Spotlight）打开时助手仍悬浮其上，不需要时用「📌 助手」按钮隐藏即可。
+- 新增 `@homepageURL` / `@updateURL` / `@downloadURL`，支持从本仓库自动更新。
+
+### 2.7.0
 
 1. **模块化重构**：单文件内按模块分区，功能与 2.6.1 一致，便于裁剪与维护。
 2. **新增 Theme 模块**：检测 nodeseek-theme 主题、深浅色跟随（深色样式从 `@media (prefers-color-scheme: dark)` 改为 `html.ns-helper-dark` 作用域，用 `:where()` 保持原特异性，不影响 hover 行为）。

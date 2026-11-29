@@ -1,11 +1,14 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.0
+// @version      2.7.1
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
 // @icon         https://www.nodeseek.com/favicon.ico
+// @homepageURL  https://github.com/Squarelan/nodeseek-toolkit
+// @updateURL    https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js
+// @downloadURL  https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_notification
@@ -198,7 +201,10 @@
             width: 200px;
             max-height: calc(100vh - 70px);
             overflow-y: auto;
-            z-index: 9998;
+            /* 主题壳层 #ns-apple-root / #ns-board-root / #ns-tg-root 为
+               position:fixed + inset:0 + z-index:99990 的全屏覆盖层，
+               助手必须高于它才能在主题下显示 */
+            z-index: 100000;
             display: flex;
             flex-direction: column;
             gap: 4px;
@@ -302,7 +308,7 @@
         .ns-zoom-btn { width: 20px; height: 20px; font-size: 12px; padding: 0; line-height: 20px; background: #f0f0f0; border: 1px solid #ddd; border-radius: 3px; cursor: pointer; }
         .ns-zoom-btn:hover { background: #e0e0e0; }
         .ns-zoom-value { font-size: 9px; min-width: 32px; text-align: center; }
-        .ns-toggle-btn { position: fixed; right: 8px; top: 60px; z-index: 9999; padding: 4px 8px; font-size: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; border: none; border-radius: 4px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+        .ns-toggle-btn { position: fixed; right: 8px; top: 60px; z-index: 100001; padding: 4px 8px; font-size: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; border: none; border-radius: 4px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
         .ns-toggle-btn:hover { opacity: 0.9; }
         .ns-toggle-btn.active { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%); }
 
@@ -925,7 +931,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.0' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.1' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();

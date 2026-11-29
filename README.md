@@ -20,10 +20,21 @@
 
 ## 安装
 
-在 Tampermonkey / Violentmonkey / ScriptCat 中安装，两个脚本**可分开安装、顺序不限**：
+在 Tampermonkey / Violentmonkey / ScriptCat 中打开以下 raw.githubusercontent.com 直链安装，两个脚本**可分开安装、顺序不限**：
 
-1. **主题（可选，三选一）**：直接安装 `nodeseek-theme/themes/<主题>/dist/` 下的 `.user.js`，或用仓库内的 GitHub Raw 链接（支持自动更新）。
-2. **增强助手**：安装 [`nodeseek-enhance-helper/nodeseek-enhance-helper.user.js`](nodeseek-enhance-helper/nodeseek-enhance-helper.user.js)。
+**主题（可选，三选一）**——内置 `@updateURL` 指向上游官方仓库，自动跟随上游更新：
+
+```text
+https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js
+https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/modern-board/dist/nodeseek-modern-board.user.js
+https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/tg/dist/nodeseek-tg.user.js
+```
+
+**增强助手**——内置 `@updateURL` / `@downloadURL` 指向本仓库，可自动更新：
+
+```text
+https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js
+```
 
 | 组合 | 效果 |
 | --- | --- |

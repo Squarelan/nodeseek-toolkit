@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.1
+// @version      2.7.2
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -171,14 +171,71 @@
     })();
 
     // ==================== 模块：Styles（样式注入） ====================
-    // 深色样式由 @media (prefers-color-scheme: dark) 改为 html.ns-helper-dark 作用域：
-    //   - 未装主题时 Theme 模块把系统深浅色同步到该类，观感与原版一致；
-    //   - 装了 nodeseek-theme 主题时跟随主题的 data-ns-theme，且主题切浅色
-    //     （即使系统是深色）不会误入深色卡片。
-    //   - :where() 保持选择器特异性与原版媒体查询版本完全相同，不影响 :hover。
+    // 设计系统与 nodeseek-theme 主题对齐（参考 apple-ui 的 tokens.css）：
+    //   - 变量驱动：浅色 = 陶瓷白（Ceramic Paper），html.ns-helper-dark = 深曜石（Obsidian）
+    //   - 深浅色由 Theme 模块同步（装了主题跟随 data-ns-theme，未装跟随系统）
+    //   - 统一卡片头（色点 + 标题）、软色标签芯片、玻璃拟态切换按钮
+    //   - z-index 100000/100001：主题壳层 #ns-*-root 为 fixed+inset:0+99990 全屏覆盖层，
+    //     助手必须高于它才能在主题下显示
     GM_addStyle(`
-        /* ===== 已浏览帖子标红（原版选择器 + 通用选择器） =====
-           通用规则使主题 SPA 壳层渲染的帖子链接同样生效 */
+        /* ===== 设计变量（浅色 Ceramic / 深色 Obsidian） ===== */
+        .ns-sidebar, .ns-toggle-btn {
+            --ns-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+            --ns-surface: #ffffff;
+            --ns-elevated: #f6f6f9;
+            --ns-hover: rgba(0,0,0,0.032);
+            --ns-active-bg: rgba(0,0,0,0.058);
+            --ns-glass: rgba(255,255,255,0.9);
+            --ns-hairline: rgba(0,0,0,0.07);
+            --ns-border: rgba(0,0,0,0.11);
+            --ns-text: #1d1d1f;
+            --ns-text-2: #5c5c61;
+            --ns-text-3: #86868b;
+            --ns-accent: #0071e3;
+            --ns-accent-hover: #0062c4;
+            --ns-accent-soft: rgba(0,113,227,0.1);
+            --ns-green: #1d8a3a;
+            --ns-green-soft: rgba(48,209,88,0.13);
+            --ns-danger: #d92d20;
+            --ns-danger-soft: rgba(255,69,58,0.11);
+            --ns-amber: #c96a00;
+            --ns-amber-soft: rgba(255,159,10,0.14);
+            --ns-purple: #8e44cf;
+            --ns-purple-soft: rgba(175,82,222,0.12);
+            --ns-teal: #0e7f8c;
+            --ns-teal-soft: rgba(19,189,206,0.13);
+            --ns-shadow: 0 1px 2px rgba(0,0,0,0.035), 0 0 0 0.5px rgba(0,0,0,0.055);
+            --ns-shadow-pill: 0 1px 3px rgba(0,0,0,0.1), 0 0.5px 1px rgba(0,0,0,0.06);
+        }
+        :where(html.ns-helper-dark) .ns-sidebar,
+        :where(html.ns-helper-dark) .ns-toggle-btn {
+            --ns-surface: #1c1c1e;
+            --ns-elevated: #252528;
+            --ns-hover: rgba(255,255,255,0.05);
+            --ns-active-bg: rgba(255,255,255,0.09);
+            --ns-glass: rgba(28,28,30,0.92);
+            --ns-hairline: rgba(255,255,255,0.08);
+            --ns-border: rgba(255,255,255,0.13);
+            --ns-text: #f5f5f7;
+            --ns-text-2: #a1a1a6;
+            --ns-text-3: #6e6e73;
+            --ns-accent: #0a84ff;
+            --ns-accent-hover: #3a9bff;
+            --ns-accent-soft: rgba(10,132,255,0.18);
+            --ns-green: #30d158;
+            --ns-green-soft: rgba(48,209,88,0.16);
+            --ns-danger: #ff453a;
+            --ns-danger-soft: rgba(255,69,58,0.16);
+            --ns-amber: #ff9f0a;
+            --ns-amber-soft: rgba(255,159,10,0.16);
+            --ns-purple: #bf5af2;
+            --ns-purple-soft: rgba(191,90,242,0.16);
+            --ns-teal: #3ecfdd;
+            --ns-teal-soft: rgba(62,207,221,0.15);
+            --ns-shadow: 0 1px 3px rgba(0,0,0,0.45), 0 0 0 0.5px rgba(255,255,255,0.07);
+        }
+
+        /* ===== 已浏览帖子标红（原版选择器 + 通用选择器，主题渲染的链接同样生效） ===== */
         .post-list a.ns-visited-post,
         .post-item a.ns-visited-post,
         [class*="post"] a.ns-visited-post,
@@ -194,135 +251,203 @@
             font-size: 10px;
             color: #e74c3c;
         }
+
+        /* ===== 侧边栏容器 ===== */
         .ns-sidebar {
             position: fixed;
             right: 8px;
-            top: 60px;
-            width: 200px;
-            max-height: calc(100vh - 70px);
+            top: 94px;
+            width: 216px;
+            max-height: calc(100vh - 104px);
             overflow-y: auto;
-            /* 主题壳层 #ns-apple-root / #ns-board-root / #ns-tg-root 为
-               position:fixed + inset:0 + z-index:99990 的全屏覆盖层，
-               助手必须高于它才能在主题下显示 */
             z-index: 100000;
             display: flex;
             flex-direction: column;
-            gap: 4px;
-            scrollbar-width: thin;
-        }
-        .ns-sidebar::-webkit-scrollbar { width: 3px; }
-        .ns-sidebar::-webkit-scrollbar-thumb { background: #ccc; border-radius: 2px; }
-        .ns-card {
-            background: #fff;
-            border-radius: 6px;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-            overflow: hidden;
+            gap: 8px;
+            font-family: var(--ns-font);
             font-size: 11px;
+            color: var(--ns-text);
+            scrollbar-width: thin;
+            scrollbar-color: var(--ns-border) transparent;
+        }
+        .ns-sidebar::-webkit-scrollbar { width: 4px; }
+        .ns-sidebar::-webkit-scrollbar-thumb { background: var(--ns-border); border-radius: 999px; }
+
+        /* ===== 卡片 ===== */
+        .ns-card {
+            background: var(--ns-surface);
+            border-radius: 12px;
+            box-shadow: var(--ns-shadow);
+            overflow: hidden;
         }
         .ns-card-header {
-            padding: 5px 8px;
+            padding: 9px 12px;
             font-weight: 600;
-            font-size: 10px;
+            font-size: 12px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             cursor: pointer;
             user-select: none;
+            border-bottom: 1px solid var(--ns-hairline);
         }
-        .ns-card-toggle { opacity: 0.7; font-size: 9px; }
+        .ns-card-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
+        .ns-dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 999px; background: var(--dot, var(--ns-accent)); }
+        .ns-card.autopage { --dot: var(--ns-accent); }
+        .ns-card.settings { --dot: var(--ns-text-3); }
+        .ns-card.keyword { --dot: var(--ns-green); }
+        .ns-card.trade { --dot: var(--ns-amber); }
+        .ns-card.lottery { --dot: var(--ns-purple); }
+        .ns-card-toggle {
+            flex-shrink: 0;
+            width: 18px; height: 18px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px; line-height: 1;
+            color: var(--ns-text-3);
+            border-radius: 6px;
+        }
+        .ns-card-header:hover .ns-card-toggle { background: var(--ns-hover); color: var(--ns-text); }
         .ns-card.collapsed .ns-card-body { display: none; }
-        .ns-card.trade .ns-card-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; }
-        .ns-card.lottery .ns-card-header { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: #fff; }
-        .ns-card.keyword .ns-card-header { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: #fff; }
-        .ns-card.autopage .ns-card-header { background: linear-gradient(135deg, #4776E6 0%, #8E54E9 100%); color: #fff; }
-        .ns-card.settings .ns-card-header { background: linear-gradient(135deg, #636e72 0%, #2d3436 100%); color: #fff; }
+        .ns-card.collapsed .ns-card-header { border-bottom: none; }
+        .ns-card-body { min-width: 0; }
+
+        /* ===== 列表条目 ===== */
         .ns-item {
-            padding: 4px 8px;
-            border-bottom: 1px solid #f0f0f0;
+            padding: 7px 12px;
+            border-bottom: 1px solid var(--ns-hairline);
+            transition: background 150ms;
         }
         .ns-item:last-child { border-bottom: none; }
-        .ns-item:hover { background: #f8f9fa; }
+        .ns-item:hover { background: var(--ns-hover); }
         .ns-item a {
-            color: #333;
+            color: var(--ns-text);
             text-decoration: none;
             display: flex;
             flex-direction: column;
-            gap: 1px;
-            line-height: 1.2;
-            font-size: 10px;
+            gap: 2px;
+            line-height: 1.35;
+            font-size: 11px;
         }
-        .ns-item a:hover { color: #1890ff; }
-        .ns-item.visited { background: #fff5f5; }
-        .ns-item.visited a { color: #e74c3c; }
-        .ns-visited-mark { font-size: 8px; color: #e74c3c; margin-left: 3px; }
-        .ns-item-row { display: flex; align-items: center; gap: 4px; }
+        .ns-item a:hover .ns-title { color: var(--ns-accent); }
+        .ns-item.visited { background: var(--ns-danger-soft); }
+        .ns-item.visited .ns-title { color: var(--ns-danger); }
+        .ns-visited-mark { font-size: 9px; color: var(--ns-danger); margin-left: 2px; }
+        .ns-item-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .ns-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* ===== 标签芯片（软色底 + 同色文字） ===== */
         .ns-tag {
             flex-shrink: 0;
-            padding: 1px 3px;
-            font-size: 8px;
-            border-radius: 2px;
-            color: #fff;
-            font-weight: 500;
-        }
-        .ns-tag.sell { background: #ff7875; }
-        .ns-tag.buy { background: #40a9ff; }
-        .ns-tag.lottery { background: #73d13d; }
-        .ns-tag.exact { background: #52c41a; }
-        .ns-tag.fuzzy { background: #13c2c2; }
-        .ns-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ns-lottery-time { font-size: 8px; color: #fa8c16; padding-left: 20px; }
-        .ns-empty { text-align: center; padding: 8px; color: #555; font-size: 10px; font-weight: 500; }
-        .ns-loading { color: #1890ff; }
-        .ns-panel { padding: 6px 8px; }
-        .ns-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-        .ns-timer { font-size: 12px; font-weight: 600; color: #1890ff; }
-        .ns-btn {
-            padding: 2px 6px;
+            padding: 1.5px 7px;
             font-size: 9px;
-            border: none;
-            border-radius: 2px;
-            cursor: pointer;
-            color: #fff;
+            font-weight: 600;
+            border-radius: 999px;
+            background: var(--tag-bg, var(--ns-hover));
+            color: var(--tag-fg, var(--ns-text-2));
         }
-        .ns-btn:hover { opacity: 0.8; }
-        .ns-btn.green { background: #52c41a; }
-        .ns-btn.red { background: #ff4d4f; }
-        .ns-btn.blue { background: #1890ff; }
-        .ns-info { font-size: 9px; color: #999; }
+        .ns-tag.sell { --tag-bg: var(--ns-danger-soft); --tag-fg: var(--ns-danger); }
+        .ns-tag.buy { --tag-bg: var(--ns-accent-soft); --tag-fg: var(--ns-accent); }
+        .ns-tag.lottery { --tag-bg: var(--ns-purple-soft); --tag-fg: var(--ns-purple); }
+        .ns-tag.exact { --tag-bg: var(--ns-green-soft); --tag-fg: var(--ns-green); }
+        .ns-tag.fuzzy { --tag-bg: var(--ns-teal-soft); --tag-fg: var(--ns-teal); }
+
+        .ns-lottery-time { font-size: 10px; color: var(--ns-amber); padding-left: 22px; }
+        .ns-empty { text-align: center; padding: 14px 10px; color: var(--ns-text-3); font-size: 10px; }
+        .ns-loading { color: var(--ns-accent); }
+
+        /* ===== 面板控件 ===== */
+        .ns-panel { padding: 10px 12px; }
+        .ns-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+        .ns-panel .ns-row:last-child { margin-bottom: 0; }
+        .ns-timer { font-size: 12px; font-weight: 600; color: var(--ns-accent); font-variant-numeric: tabular-nums; }
+        .ns-btn {
+            appearance: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 500;
+            font-family: inherit;
+            border-radius: 8px;
+            color: var(--ns-text);
+            background: var(--ns-elevated);
+            box-shadow: 0 0 0 0.5px var(--ns-border);
+            transition: background 150ms, opacity 150ms;
+        }
+        .ns-btn:hover { background: var(--ns-active-bg); }
+        .ns-btn.green { background: var(--ns-accent); color: #fff; box-shadow: none; }
+        .ns-btn.red { background: var(--ns-danger); color: #fff; box-shadow: none; }
+        .ns-btn.green:hover, .ns-btn.red:hover { opacity: 0.85; background: var(--ns-accent); }
+        .ns-btn.red:hover { background: var(--ns-danger); }
+        .ns-info { font-size: 10px; color: var(--ns-text-2); }
         .ns-input {
             width: 100%;
-            padding: 3px 5px;
-            font-size: 9px;
-            border: 1px solid #ddd;
-            border-radius: 2px;
+            padding: 6px 9px;
+            font-size: 11px;
+            font-family: inherit;
+            background: var(--ns-elevated);
+            border: 1px solid var(--ns-border);
+            border-radius: 8px;
             box-sizing: border-box;
-            margin-top: 2px;
+            margin-top: 4px;
+            color: var(--ns-text);
+            transition: border-color 150ms, box-shadow 150ms;
         }
-        .ns-input:focus { outline: none; border-color: #1890ff; }
-        .ns-input.small { width: 50px; text-align: center; }
-        .ns-label { font-size: 9px; color: #666; margin-bottom: 2px; display: flex; align-items: center; gap: 3px; }
-        .ns-group { margin-bottom: 6px; }
-        .ns-keyword-match { background: linear-gradient(120deg, #e8f5e9 0%, #e3f2fd 100%); border-left: 2px solid #52c41a; }
+        .ns-input:focus {
+            outline: none;
+            border-color: var(--ns-accent);
+            box-shadow: 0 0 0 3px var(--ns-accent-soft);
+        }
+        .ns-input.small { width: 56px; text-align: center; }
+        .ns-input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+        .ns-input[type="number"]::-webkit-outer-spin-button,
+        .ns-input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .ns-label { font-size: 10px; color: var(--ns-text-2); margin-bottom: 3px; display: flex; align-items: center; gap: 5px; }
+        .ns-group { margin-bottom: 10px; }
+        .ns-group:last-child { margin-bottom: 0; }
+        .ns-keyword-match { background: var(--ns-accent-soft); box-shadow: inset 2px 0 0 var(--ns-accent); }
         @media (max-width: 800px) { .ns-sidebar:not(.ns-force-show) { display: none; } }
-        .ns-zoom-controls { display: flex; align-items: center; gap: 3px; }
-        .ns-zoom-btn { width: 20px; height: 20px; font-size: 12px; padding: 0; line-height: 20px; background: #f0f0f0; border: 1px solid #ddd; border-radius: 3px; cursor: pointer; }
-        .ns-zoom-btn:hover { background: #e0e0e0; }
-        .ns-zoom-value { font-size: 9px; min-width: 32px; text-align: center; }
-        .ns-toggle-btn { position: fixed; right: 8px; top: 60px; z-index: 100001; padding: 4px 8px; font-size: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; border: none; border-radius: 4px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
-        .ns-toggle-btn:hover { opacity: 0.9; }
-        .ns-toggle-btn.active { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%); }
 
-        /* ===== 主题适配层：深色作用域（由 Theme 模块同步到 html.ns-helper-dark） ===== */
-        :where(html.ns-helper-dark) .ns-card { background: #242424; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
-        :where(html.ns-helper-dark) .ns-item { border-color: #333; }
-        :where(html.ns-helper-dark) .ns-item:hover { background: #2d2d2d; }
-        :where(html.ns-helper-dark) .ns-item a { color: #e0e0e0; }
-        :where(html.ns-helper-dark) .ns-item.visited { background: #2d1a1a; }
-        :where(html.ns-helper-dark) .ns-item.visited a { color: #ff6b6b; }
-        :where(html.ns-helper-dark) .ns-empty { color: #bbb; }
-        :where(html.ns-helper-dark) .ns-input { background: #333; border-color: #444; color: #e0e0e0; }
-        :where(html.ns-helper-dark) .ns-label { color: #aaa; }
-        :where(html.ns-helper-dark) .ns-info { color: #666; }
+        /* ===== 缩放控件 ===== */
+        .ns-zoom-controls { display: flex; align-items: center; gap: 6px; }
+        .ns-zoom-btn {
+            width: 24px; height: 24px;
+            font-size: 13px; padding: 0; line-height: 24px;
+            font-family: inherit;
+            background: var(--ns-elevated);
+            color: var(--ns-text);
+            border: 1px solid var(--ns-border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 150ms;
+        }
+        .ns-zoom-btn:hover { background: var(--ns-active-bg); }
+        .ns-zoom-value { font-size: 10px; min-width: 36px; text-align: center; color: var(--ns-text-2); font-variant-numeric: tabular-nums; }
+
+        /* ===== 切换按钮（玻璃拟态） ===== */
+        .ns-toggle-btn {
+            position: fixed;
+            right: 8px;
+            top: 60px;
+            z-index: 100001;
+            padding: 6px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            font-family: var(--ns-font);
+            background: var(--ns-glass);
+            -webkit-backdrop-filter: blur(16px);
+            backdrop-filter: blur(16px);
+            color: var(--ns-text);
+            border: 1px solid var(--ns-border);
+            border-radius: 999px;
+            cursor: pointer;
+            box-shadow: var(--ns-shadow-pill);
+            transition: background 150ms, transform 150ms;
+        }
+        .ns-toggle-btn:hover { transform: translateY(-1px); }
+        .ns-toggle-btn.active { background: var(--ns-accent); border-color: transparent; color: #fff; }
+
+        /* ===== 深色下的页面级标红 ===== */
         :where(html.ns-helper-dark) .post-list a.ns-visited-post,
         :where(html.ns-helper-dark) a.post-title.ns-visited-post,
         :where(html.ns-helper-dark) a.ns-visited-post { color: #ff6b6b !important; }
@@ -706,7 +831,7 @@
             const timer = document.querySelector('.ns-timer');
             const startBtn = document.querySelector('.ns-btn.start');
             const stopBtn = document.querySelector('.ns-btn.stop');
-            if (timer) { timer.textContent = autoPageRunning ? `${autoPageCountdown}s` : '停止'; timer.style.color = autoPageRunning ? '#1890ff' : '#999'; }
+            if (timer) { timer.textContent = autoPageRunning ? `${autoPageCountdown}s` : '停止'; timer.style.color = autoPageRunning ? 'var(--ns-accent)' : 'var(--ns-text-3)'; }
             if (startBtn) startBtn.style.display = autoPageRunning ? 'none' : 'inline-block';
             if (stopBtn) stopBtn.style.display = autoPageRunning ? 'inline-block' : 'none';
         };
@@ -782,7 +907,7 @@
 
             sidebar.innerHTML = `
                 <div class="ns-card autopage">
-                    <div class="ns-card-header"><span>📄 自动翻页</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>📄 自动翻页</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body">
                         <div class="ns-panel">
                             <div class="ns-row">
@@ -801,7 +926,7 @@
                     </div>
                 </div>
                 <div class="ns-card settings">
-                    <div class="ns-card-header"><span>⚙️ 面板设置</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>⚙️ 面板设置</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body">
                         <div class="ns-panel">
                             <div class="ns-group">
@@ -828,15 +953,15 @@
                     </div>
                 </div>
                 <div class="ns-card keyword">
-                    <div class="ns-card-header"><span>🔍 关键字监控</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>🔍 关键字监控</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body"><div class="ns-empty ns-loading">监控中...</div></div>
                 </div>
                 <div class="ns-card trade">
-                    <div class="ns-card-header"><span>💰 最新交易</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>💰 最新交易</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body"><div class="ns-empty ns-loading">加载中...</div></div>
                 </div>
                 <div class="ns-card lottery">
-                    <div class="ns-card-header"><span>🎁 最新抽奖</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>🎁 最新抽奖</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body"><div class="ns-empty ns-loading">加载中...</div></div>
                 </div>
             `;
@@ -931,7 +1056,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.1' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.2' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();

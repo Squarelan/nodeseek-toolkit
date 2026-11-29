@@ -1,6 +1,6 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.7.1-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.7.2-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**，主题脚本**零改动**。
@@ -30,7 +30,7 @@
 | 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.0 | Apple 质感：陶瓷白 / 深曜石双配色、液态毛玻璃顶栏、悬浮阅读抽屉 | **[⬇️ 安装](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js)** |
 | 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.7 | Linear 风格全屏分屏工作台、社区驾驶舱 | **[⬇️ 安装](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/modern-board/dist/nodeseek-modern-board.user.js)** |
 | 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.3 | Telegram 桌面式三栏客户端、气泡聊天流 | **[⬇️ 安装](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/tg/dist/nodeseek-tg.user.js)** |
-| 🧩 增强助手（本脚本） | v2.7.1 | 自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页 | **[⬇️ 安装](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js)** |
+| 🧩 增强助手（本脚本） | v2.7.2 | 自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页 | **[⬇️ 安装](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js)** |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -85,6 +85,16 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.7.2
+
+- **UI 全面重设计**，视觉对齐 nodeseek-theme 设计语言（参考 apple-ui 的 `tokens.css`）：
+  - 去掉五颜六色的渐变卡片头，统一为「色点 + 标题」的安静卡片头（12px 圆角、发丝线描边、卡片阴影）
+  - 标签改为软色底芯片：出售红 / 求购蓝 / 抽奖紫 / 精准绿 / 模糊青
+  - 修复暗色下关键字匹配行仍是浅色渐变底、文字难读的问题
+  - 「📌 助手」切换按钮改为玻璃拟态胶囊，并移出面板区域（不再压住卡片），面板下移到按钮下方
+  - 隐藏 number 输入框的原生旋钮；按钮、输入框统一圆角与配色，数字等宽对齐
+  - 全部颜色由设计变量驱动：浅色 = 陶瓷白（Ceramic Paper），深色 = 深曜石（Obsidian），与主题深浅色实时同步
 
 ### v2.7.1
 

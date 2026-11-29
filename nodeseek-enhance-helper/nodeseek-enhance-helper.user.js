@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.7
+// @version      2.7.8
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -112,9 +112,9 @@
     // 因此适配全部在助手侧完成，主题脚本零改动。
     const Theme = (() => {
         const REGISTRY = [
-            { id: 'apple-ui',     prefix: 'ns-apple', mount: 'ns-apple-mount', name: 'Apple UI' },
-            { id: 'modern-board', prefix: 'ns-board', mount: 'ns-board-mount', name: 'Modern Board' },
-            { id: 'tg',           prefix: 'ns-tg',    mount: 'ns-tg-mount',    name: 'Telegram' }
+            { id: 'apple-ui',     prefix: 'ns-apple', mount: 'ns-apple-mount', name: 'Apple UI',     stateKey: 'nsApple' },
+            { id: 'modern-board', prefix: 'ns-board', mount: 'ns-board-mount', name: 'Modern Board', stateKey: 'nsBoard' },
+            { id: 'tg',           prefix: 'ns-tg',    mount: 'ns-tg-mount',    name: 'Telegram',     stateKey: 'nsTg' }
         ];
 
         let active = null;
@@ -149,6 +149,32 @@
             if (html) html.classList.toggle('ns-helper-dark', isDark());
         };
 
+        // 原地打开链接（不刷新页面）：pushState + 合成 popstate。
+        // 三个主题的 popstate 处理器都调用 parseCurrentRoute(location) 重新渲染
+        // （apple-ui App.tsx onPop，board/tg 同模式），帖子路由会在应用内阅读层打开。
+        // URL 统一规范化为主题自身的 pushState 形状（/post-{id}-{page}.html + stateKey），
+        // 因此浏览器后退能回到原列表。失败返回 false，调用方回退为普通跳转。
+        const navigateInPlace = (url) => {
+            const t = active;
+            if (!t) return false;
+            try {
+                const u = new URL(url, location.origin);
+                if (u.origin !== location.origin) return false;
+                const postMatch = /^\/post-(\d+)(?:-(\d+))?/.exec(u.pathname);
+                if (!postMatch) return false;
+                const postId = +postMatch[1];
+                const page = postMatch[2] ? +postMatch[2] : 1;
+                const state = { [t.stateKey]: true, type: 'post', postId };
+                const floorParam = u.hash ? parseInt(u.hash.slice(1), 10) : NaN;
+                if (!isNaN(floorParam) && floorParam > 0) state.floor = floorParam;
+                history.pushState(state, '', `/post-${postId}-${page}.html${u.hash}`);
+                window.dispatchEvent(new PopStateEvent('popstate'));
+                return true;
+            } catch {
+                return false;
+            }
+        };
+
         // 模块求值时先做一次检测与同步，保证深浅色尽早生效
         detect();
         try { darkQuery = window.matchMedia('(prefers-color-scheme: dark)'); } catch {}
@@ -167,7 +193,7 @@
             } catch {}
         };
 
-        return { REGISTRY, detect, isActive, isThemeDark, isDark, syncDarkClass, watch, get active() { return active; } };
+        return { REGISTRY, detect, isActive, isThemeDark, isDark, syncDarkClass, navigateInPlace, watch, get active() { return active; } };
     })();
 
     // ==================== 模块：Styles（样式注入） ====================
@@ -873,7 +899,18 @@
     // ==================== 模块：Sidebar（侧边栏 UI） ====================
     const Sidebar = (() => {
         let sidebarInstance = null;
+        let toggleBtnRef = null;
         const getInstance = () => sidebarInstance;
+
+        // 统一收起入口（含按钮状态与持久化）
+        const collapse = () => {
+            const sidebar = getInstance();
+            if (!sidebar || sidebar.classList.contains('ns-hidden')) return;
+            sidebar.classList.add('ns-hidden');
+            sidebar.classList.remove('ns-force-show');
+            if (toggleBtnRef) toggleBtnRef.classList.add('active');
+            Store.setSidebarVisible(false);
+        };
 
         const applySidebarScale = (scale) => {
             const sidebar = document.querySelector('.ns-sidebar');
@@ -905,6 +942,7 @@
                 }
             };
             document.body.appendChild(btn);
+            toggleBtnRef = btn;
             return btn;
         };
 
@@ -979,6 +1017,21 @@
 
             document.body.appendChild(sidebar);
 
+            // 主题模式下：面板条目原地打开（pushState + 合成 popstate，不刷新页面）
+            sidebar.addEventListener('click', (e) => {
+                if (!Theme.active) return;
+                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                const target = e.target;
+                const a = target && target.closest ? target.closest('a[href]') : null;
+                if (!a) return;
+                const url = a.getAttribute('href');
+                if (!url) return;
+                if (!Theme.navigateInPlace(url.startsWith('http') ? url : location.origin + url)) return;
+                e.preventDefault();
+                Visited.markAsVisited(Util.extractPostId(url) || '');
+                collapse();
+            });
+
             // 卡片折叠
             sidebar.querySelectorAll('.ns-card-header').forEach(h => {
                 h.onclick = () => {
@@ -1018,22 +1071,14 @@
 
         // 点击面板外部或按 Esc 自动收起：查看主题弹层（如他人资料页）时不再被面板遮挡
         const installOutsideClose = (btn) => {
-            const hide = () => {
-                const sidebar = getInstance();
-                if (!sidebar || sidebar.classList.contains('ns-hidden')) return;
-                sidebar.classList.add('ns-hidden');
-                sidebar.classList.remove('ns-force-show');
-                btn.classList.add('active');
-                Store.setSidebarVisible(false);
-            };
             document.addEventListener('mousedown', (e) => {
                 const sidebar = getInstance();
                 if (!sidebar || sidebar.classList.contains('ns-hidden')) return;
                 if (sidebar.contains(e.target) || btn.contains(e.target)) return;
-                hide();
+                collapse();
             }, true);
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') hide();
+                if (e.key === 'Escape') collapse();
             });
         };
 
@@ -1088,7 +1133,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.7' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.8' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();

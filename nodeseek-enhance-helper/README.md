@@ -1,6 +1,6 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.7.8-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.7.9-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**，主题脚本**零改动**。
@@ -17,7 +17,7 @@
 | 🔍 关键字监控 | 精准 / 模糊关键字两级匹配，命中即时桌面通知 |
 | 📄 自动翻页 | 定时自动跳转下一页列表，支持手动「下页」 |
 | ✅ 已浏览标红 | 全站已浏览帖子标红并加「[已浏览]」后缀，自动清理 14 天前记录 |
-| 🫥 自动收起 | 点击面板外部任意位置或按 `Esc` 即可收起面板，📌 按钮随时唤回 |
+| 🫥 悬浮预览 / 自动收起 | 鼠标悬浮 📌 按钮即弹出面板，移开自动收起；点击固定打开（再点取消）；点面板外部或按 `Esc` 也可收起 |
 | 🎨 主题适配 | 装了 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题时：深浅色跟随主题、标红作用于主题渲染的链接、面板悬浮于主题界面之上 |
 
 ---
@@ -31,7 +31,7 @@
 | 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.0 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
 | 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.7 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.3 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手（本脚本） | v2.7.8 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩 增强助手（本脚本） | v2.7.9 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -86,6 +86,10 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.7.9
+
+- **悬浮预览**：鼠标悬浮 📌 按钮即弹出面板（带展开动画），移开按钮/面板约 0.4s 后自动收起；悬浮预览中点击按钮 = 固定打开（持久化），已固定的面板不受悬浮离开影响。点击外部收起、`Esc` 收起行为不变。
 
 ### v2.7.8
 

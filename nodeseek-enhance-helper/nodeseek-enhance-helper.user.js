@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.8
+// @version      2.7.9
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -910,6 +910,44 @@
             sidebar.classList.remove('ns-force-show');
             if (toggleBtnRef) toggleBtnRef.classList.add('active');
             Store.setSidebarVisible(false);
+            peekOpen = false;
+        };
+
+        // 悬浮预览：鼠标悬浮 📌 弹出面板，离开（按钮或面板）后延迟收起；
+        // 悬浮预览中点击按钮 = 固定打开。已固定的面板不受悬浮离开影响。
+        let hoverTimer = null;
+        let peekOpen = false;
+
+        const showForHover = () => {
+            if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+            const sidebar = getInstance();
+            if (!sidebar || !sidebar.classList.contains('ns-hidden')) return;
+            sidebar.classList.remove('ns-hidden');
+            sidebar.classList.add('ns-force-show');
+            if (toggleBtnRef) toggleBtnRef.classList.remove('active');
+            peekOpen = true;
+        };
+
+        const scheduleHoverCollapse = () => {
+            if (hoverTimer) clearTimeout(hoverTimer);
+            hoverTimer = setTimeout(() => {
+                hoverTimer = null;
+                if (!peekOpen) return;
+                const sidebar = getInstance();
+                if (sidebar && !sidebar.classList.contains('ns-hidden')) collapse();
+            }, 400);
+        };
+
+        const installHoverPeek = () => {
+            const btn = toggleBtnRef;
+            const sidebar = getInstance();
+            if (!btn || !sidebar) return;
+            btn.addEventListener('mouseenter', showForHover);
+            btn.addEventListener('mouseleave', scheduleHoverCollapse);
+            sidebar.addEventListener('mouseenter', () => {
+                if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+            });
+            sidebar.addEventListener('mouseleave', scheduleHoverCollapse);
         };
 
         const applySidebarScale = (scale) => {
@@ -930,15 +968,23 @@
             const btn = document.createElement('button');
             btn.className = 'ns-toggle-btn';
             btn.textContent = '📌 助手';
-            btn.title = Theme.active ? `显示/隐藏助手面板（已适配 ${Theme.active.name} 主题）` : '显示/隐藏助手面板';
+            btn.title = `悬浮预览 / 点击固定${Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''}`;
             btn.onclick = () => {
                 const sidebar = document.querySelector('.ns-sidebar');
                 if (sidebar) {
                     const isVisible = !sidebar.classList.contains('ns-hidden');
+                    if (isVisible && peekOpen) {
+                        // 悬浮预览中点击 → 固定打开
+                        peekOpen = false;
+                        Store.setSidebarVisible(true);
+                        return;
+                    }
+                    const toShow = !isVisible;
                     sidebar.classList.toggle('ns-hidden', isVisible);
-                    sidebar.classList.toggle('ns-force-show', !isVisible);
+                    sidebar.classList.toggle('ns-force-show', toShow);
                     btn.classList.toggle('active', isVisible);
-                    Store.setSidebarVisible(!isVisible);
+                    Store.setSidebarVisible(toShow);
+                    if (!toShow) peekOpen = false;
                 }
             };
             document.body.appendChild(btn);
@@ -1128,12 +1174,12 @@
             renderItemCard(sidebar.querySelector('.ns-card.lottery'), lotteries, '暂无抽奖');
         };
 
-        return { getInstance, applySidebarScale, setScale, createToggleButton, createSidebar, installOutsideClose, renderKeywordCard, renderItemCard, loadSidebarData };
+        return { getInstance, applySidebarScale, setScale, createToggleButton, createSidebar, installOutsideClose, installHoverPeek, renderKeywordCard, renderItemCard, loadSidebarData };
     })();
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.8' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.9' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();
@@ -1155,6 +1201,7 @@
                 toggleBtn.classList.add('active');
             }
             Sidebar.installOutsideClose(toggleBtn);
+            Sidebar.installHoverPeek();
             await Sidebar.loadSidebarData(sidebar);
             if (Config.AUTO_PAGE_ENABLED) AutoPage.startAutoPage();
         }, 500);

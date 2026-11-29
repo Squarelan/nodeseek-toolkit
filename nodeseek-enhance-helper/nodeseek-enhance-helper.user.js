@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.2
+// @version      2.7.3
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -257,7 +257,7 @@
             position: fixed;
             right: 8px;
             top: 94px;
-            width: 216px;
+            width: 260px;
             max-height: calc(100vh - 104px);
             overflow-y: auto;
             z-index: 100000;
@@ -1017,7 +1017,7 @@
                     <a href="${Util.escapeHtml(i.url)}" target="_blank" title="${Util.escapeHtml(i.title)}">
                         <div class="ns-item-row">
                             <span class="ns-tag ${i.matchType}">${i.tag}</span>
-                            <span class="ns-title">${Util.escapeHtml(Util.truncate(i.title, 12))}</span>
+                            <span class="ns-title">${Util.escapeHtml(Util.truncate(i.title, 22))}</span>
                             ${i.visited?'<span class="ns-visited-mark">[已浏览]</span>':''}
                         </div>
                     </a>
@@ -1034,7 +1034,7 @@
                     <a href="${Util.escapeHtml(i.url)}" target="_blank" title="${Util.escapeHtml(i.title)}">
                         <div class="ns-item-row">
                             <span class="ns-tag ${i.type || (i.tag === '抽奖' ? 'lottery' : i.tag?.toLowerCase() || '')}">${i.tag}</span>
-                            <span class="ns-title">${Util.escapeHtml(Util.truncate(i.title, 14))}</span>
+                            <span class="ns-title">${Util.escapeHtml(Util.truncate(i.title, 26))}</span>
                             ${i.visited?'<span class="ns-visited-mark">[已浏览]</span>':''}
                         </div>
                         ${i.lotteryTime?`<div class="ns-lottery-time">⏰ ${Util.escapeHtml(i.lotteryTime)}</div>`:''}
@@ -1056,7 +1056,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.2' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.3' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();

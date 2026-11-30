@@ -1,6 +1,6 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.7.10-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.7.11-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**。适配读取主题已有标记，主题另行维护本仓库的局部缺陷修复。
@@ -17,6 +17,7 @@
 | 🔍 关键字监控 | 精准 / 模糊关键字两级匹配，命中即时桌面通知 |
 | 📄 自动翻页 | 定时自动跳转下一页列表，支持手动「下页」 |
 | ✅ 已浏览标红 | 全站已浏览帖子标红并加「[已浏览]」后缀，自动清理 14 天前记录 |
+| ↔️ 自由拖动 | 拖动「📌 助手」带着面板移动，位置跨页面与主题保留；自动适应屏幕边界，设置内可一键重置位置 |
 | 🫥 悬浮预览 / 自动收起 | 鼠标悬浮 📌 按钮即弹出面板，移开自动收起；点击固定打开（再点取消）；点面板外部或按 `Esc` 也可收起 |
 | 🎨 主题适配 | 装了 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题时：深浅色跟随主题、标红作用于主题渲染的链接、面板悬浮于主题界面之上 |
 
@@ -31,7 +32,7 @@
 | 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.1 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
 | 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.8 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.4 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手（本脚本） | v2.7.10 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩 增强助手（本脚本） | v2.7.11 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -86,6 +87,14 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.7.11
+
+- **页面内自由拖动**：按住「📌 助手」移动入口与面板，支持鼠标和触屏；小幅移动仍按点击处理，拖动释放不会误开 / 误关面板。
+- **位置记忆**：沿用原有 GM 设置，刷新、切换页面和主题后恢复位置，不覆盖缩放、显示状态和卡片偏好。
+- **可视边界适配**：根据缩放后的真实尺寸选择向左 / 向右、向下 / 向上展开；窗口缩小时入口自动回到可视区，面板限宽限高并保留内部滚动。
+- **一键复位**：「面板设置 → 重置位置」恢复默认右上角，不重置其他设置。
+- 拖动期间暂停悬浮自动收起，保留原有预览、点击固定、外部点击与 `Esc` 关闭。仅修改助手，不修改主题脚本。
 
 ### v2.7.10
 
@@ -165,6 +174,8 @@ node nodeseek-enhance-helper/tests/serve.mjs
 ```
 
 打开终端输出的本机地址，点击「运行回归测试」，使页面获得真实焦点后验证输入交互；也可点击预览链接检查深浅色外观。测试使用真实助手脚本和浏览器 DOM，仅以离线示例替代 GM 存储、通知及论坛请求，不访问 NodeSeek。三主题验证基于激活标记与深浅色切换，不替代登录态主题的端到端验证。
+
+回归覆盖位置记忆、边界限位、缩放、重置、多指针与取消拖动、限高后的末条内容可达，以及无 `ResizeObserver` 时的窄屏点击 / 悬浮展开。自动几何测试关闭 CSS 过渡以验证最终布局；拖动使用合成指针事件，不替代原生指针捕获与点击时序验证。预览链接保留真实动画，可用鼠标手动检查拖动、收展和靠边效果。
 
 ---
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.10
+// @version      2.7.11
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -308,13 +308,14 @@
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
-            transform: scale(calc(var(--ns-scale, 1) * 0.96)) translateX(16px);
+            transform: scale(calc(var(--ns-scale, 1) * 0.96)) translateX(var(--ns-slide-x, 16px));
             transition: opacity 180ms ease, transform 220ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 220ms;
         }
         .ns-sidebar::-webkit-scrollbar { width: 4px; }
         .ns-sidebar::-webkit-scrollbar-thumb { background: var(--ns-border); border-radius: 999px; }
 
         /* ===== 卡片 ===== */
+        .ns-sidebar > .ns-card { flex-shrink: 0; }
         .ns-card {
             box-sizing: border-box;
             background: var(--ns-surface);
@@ -488,7 +489,9 @@
             box-shadow: var(--ns-shadow-pill);
             transition: background 150ms, transform 150ms;
         }
+        .ns-toggle-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
         .ns-toggle-btn:hover { transform: translateY(-1px); }
+        .ns-toggle-btn.ns-dragging { cursor: grabbing; transform: none; transition: none; }
         .ns-toggle-btn.active { background: var(--ns-accent); border-color: transparent; color: #fff; }
 
         /* ===== 深色下的页面级标红 ===== */
@@ -909,7 +912,103 @@
         let hoverOpenTimer = null;
         let peekOpen = false;
         let pointerInside = false;
+        let dragState = null;
+        let suppressDragClick = false;
+        let dragClickTimer = null;
+        let position = Store.getSetting('sidebarPosition', null);
+        if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) position = null;
         const getInstance = () => sidebarInstance;
+
+        // 入口保存视口坐标；面板根据实际缩放尺寸选择展开方向，始终留在可视区域。
+        const layoutPosition = () => {
+            const btn = toggleBtnRef, sidebar = getInstance();
+            if (!btn || !sidebar) return;
+            const width = document.documentElement.clientWidth, height = window.innerHeight;
+            const clamp = (value, min, max) => Math.max(min, Math.min(Math.max(min, max), value));
+            const x = clamp(position ? position.x : width - 8 - btn.offsetWidth, 8, width - 8 - btn.offsetWidth);
+            const y = clamp(position ? position.y : 60, 8, height - 8 - btn.offsetHeight);
+            if (position) position = { x, y };
+            btn.style.left = x + 'px';
+            btn.style.right = 'auto';
+            btn.style.top = y + 'px';
+            const scale = Store.getScale() / 100;
+            sidebar.style.maxWidth = Math.max(1, (width - 16) / scale) + 'px';
+            const below = Math.max(0, height - y - btn.offsetHeight - 16);
+            const above = Math.max(0, y - 16);
+            const upwards = below < Math.min(240, sidebar.scrollHeight * scale) && above > below;
+            sidebar.style.maxHeight = Math.max(1, (upwards ? above : below) / scale) + 'px';
+            const panelWidth = sidebar.offsetWidth, panelHeight = sidebar.offsetHeight;
+            const alignRight = x + panelWidth * scale > width - 8;
+            const left = clamp(alignRight ? x + btn.offsetWidth - panelWidth * scale : x, 8, width - 8 - panelWidth * scale);
+            sidebar.style.left = (left + (alignRight ? panelWidth * scale - panelWidth : 0)) + 'px';
+            sidebar.style.right = 'auto';
+            sidebar.style.top = (upwards ? y - 8 - panelHeight : y + btn.offsetHeight + 8) + 'px';
+            sidebar.style.transformOrigin = `${upwards ? 'bottom' : 'top'} ${alignRight ? 'right' : 'left'}`;
+            sidebar.style.setProperty('--ns-slide-x', alignRight ? '16px' : '-16px');
+        };
+
+        const resetPosition = () => {
+            position = null;
+            Store.saveSetting('sidebarPosition', null);
+            layoutPosition();
+        };
+
+        const installPositioning = () => {
+            const btn = toggleBtnRef, sidebar = getInstance();
+            if (!btn || !sidebar) return;
+            const finishDrag = (event) => {
+                if (!dragState || (event && event.pointerId !== dragState.id)) return;
+                const current = dragState;
+                dragState = null;
+                btn.classList.remove('ns-dragging');
+                if (current.moved) {
+                    Store.saveSetting('sidebarPosition', position);
+                    clearTimeout(dragClickTimer);
+                    dragClickTimer = setTimeout(() => { suppressDragClick = false; }, 0);
+                }
+                if (btn.hasPointerCapture?.(current.id)) btn.releasePointerCapture(current.id);
+                const point = event || current.last;
+                const containsPoint = (element) => {
+                    const rect = element.getBoundingClientRect();
+                    return point.clientX >= rect.left && point.clientX <= rect.right && point.clientY >= rect.top && point.clientY <= rect.bottom;
+                };
+                pointerInside = containsPoint(btn) || (!sidebar.classList.contains('ns-hidden') && containsPoint(sidebar));
+                if (peekOpen && !pointerInside) scheduleHoverCollapse();
+            };
+            btn.addEventListener('pointerdown', (event) => {
+                if (event.button !== 0 || event.isPrimary === false || dragState) return;
+                clearHoverTimers();
+                clearTimeout(dragClickTimer);
+                suppressDragClick = false;
+                layoutPosition();
+                dragState = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: btn.offsetLeft, y: btn.offsetTop, moved: false, last: event };
+                try { btn.setPointerCapture(event.pointerId); } catch { /* 指针可能已被浏览器取消。 */ }
+            });
+            window.addEventListener('pointermove', (event) => {
+                if (!dragState || event.pointerId !== dragState.id) return;
+                const dx = event.clientX - dragState.startX, dy = event.clientY - dragState.startY;
+                if (!dragState.moved && Math.hypot(dx, dy) < 6) return;
+                dragState.moved = true;
+                dragState.last = event;
+                suppressDragClick = true;
+                clearHoverTimers();
+                btn.classList.add('ns-dragging');
+                position = { x: dragState.x + dx, y: dragState.y + dy };
+                layoutPosition();
+                event.preventDefault();
+            }, { passive: false });
+            window.addEventListener('pointerup', finishDrag);
+            window.addEventListener('pointercancel', finishDrag);
+            btn.addEventListener('lostpointercapture', finishDrag);
+            window.addEventListener('blur', () => finishDrag());
+            window.addEventListener('resize', layoutPosition);
+            if (typeof ResizeObserver !== 'undefined') {
+                const observer = new ResizeObserver(layoutPosition);
+                observer.observe(btn);
+                observer.observe(sidebar);
+            }
+            layoutPosition();
+        };
 
         const clearHoverTimers = () => {
             if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
@@ -933,19 +1032,21 @@
         const showForHover = () => {
             hoverOpenTimer = null;
             const sidebar = getInstance();
-            if (!pointerInside || !sidebar || !sidebar.classList.contains('ns-hidden')) return;
+            if (dragState || !pointerInside || !sidebar || !sidebar.classList.contains('ns-hidden')) return;
             sidebar.classList.remove('ns-hidden');
             sidebar.classList.add('ns-force-show');
+            layoutPosition();
             if (toggleBtnRef) toggleBtnRef.classList.remove('active');
             peekOpen = true;
         };
 
         const scheduleHoverCollapse = () => {
             clearHoverTimers();
+            if (dragState) return;
             hoverTimer = setTimeout(() => {
                 hoverTimer = null;
                 const sidebar = getInstance();
-                if (!peekOpen || pointerInside || sidebar?.contains(document.activeElement)) return;
+                if (dragState || !peekOpen || pointerInside || sidebar?.contains(document.activeElement)) return;
                 collapse();
             }, 400);
         };
@@ -976,6 +1077,7 @@
             const sidebar = document.querySelector('.ns-sidebar');
             // 缩放改走 CSS 变量，与收起/展开动画共用 transform（base 规则统一 transform-origin）
             if (sidebar) sidebar.style.setProperty('--ns-scale', String(scale / 100));
+            layoutPosition();
         };
 
         const setScale = (scale) => {
@@ -990,8 +1092,9 @@
             const btn = document.createElement('button');
             btn.className = 'ns-toggle-btn';
             btn.textContent = '📌 助手';
-            btn.title = `悬浮预览 / 点击固定${Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''}`;
+            btn.title = `拖动移动 / 悬浮预览 / 点击固定${Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''}`;
             btn.onclick = () => {
+                if (suppressDragClick) { suppressDragClick = false; return; }
                 clearHoverTimers();
                 const sidebar = document.querySelector('.ns-sidebar');
                 if (sidebar) {
@@ -1005,6 +1108,7 @@
                     const toShow = !isVisible;
                     sidebar.classList.toggle('ns-hidden', isVisible);
                     sidebar.classList.toggle('ns-force-show', toShow);
+                    if (toShow) layoutPosition();
                     btn.classList.toggle('active', isVisible);
                     Store.setSidebarVisible(toShow);
                     if (!toShow) peekOpen = false;
@@ -1056,6 +1160,13 @@
                                         <button class="ns-zoom-btn" id="ns-zoom-up">+</button>
                                     </div>
                                     <button class="ns-btn blue" id="ns-zoom-reset" style="font-size:8px;padding:2px 4px">重置</button>
+                                </div>
+                            </div>
+                            <div class="ns-group">
+                                <div class="ns-label">面板位置</div>
+                                <div class="ns-row" style="margin-bottom:0">
+                                    <span class="ns-info">拖动「📌 助手」可移动</span>
+                                    <button class="ns-btn blue" id="ns-position-reset">重置位置</button>
                                 </div>
                             </div>
                             <div class="ns-group">
@@ -1136,6 +1247,7 @@
             document.getElementById('ns-zoom-down').onclick = e => { e.stopPropagation(); updateZoomDisplay(setScale(Store.getScale() - 10)); };
             document.getElementById('ns-zoom-up').onclick = e => { e.stopPropagation(); updateZoomDisplay(setScale(Store.getScale() + 10)); };
             document.getElementById('ns-zoom-reset').onclick = e => { e.stopPropagation(); updateZoomDisplay(setScale(100)); };
+            document.getElementById('ns-position-reset').onclick = e => { e.stopPropagation(); resetPosition(); };
             applySidebarScale(scale);
 
             // 关键字保存
@@ -1212,12 +1324,12 @@
             renderItemCard(sidebar.querySelector('.ns-card.lottery'), lotteries, '暂无抽奖');
         };
 
-        return { getInstance, applySidebarScale, setScale, createToggleButton, createSidebar, installOutsideClose, installHoverPeek, renderKeywordCard, renderItemCard, loadSidebarData };
+        return { getInstance, applySidebarScale, setScale, createToggleButton, createSidebar, installPositioning, installOutsideClose, installHoverPeek, renderKeywordCard, renderItemCard, loadSidebarData };
     })();
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.10' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.11' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();
@@ -1238,6 +1350,7 @@
                 sidebar.classList.add('ns-hidden');
                 toggleBtn.classList.add('active');
             }
+            Sidebar.installPositioning();
             Sidebar.installOutsideClose(toggleBtn);
             Sidebar.installHoverPeek();
             await Sidebar.loadSidebarData(sidebar);

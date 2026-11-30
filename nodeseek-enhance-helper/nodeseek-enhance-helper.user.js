@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.9
+// @version      2.7.10
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -230,7 +230,8 @@
             --ns-purple-soft: rgba(175,82,222,0.12);
             --ns-teal: #0e7f8c;
             --ns-teal-soft: rgba(19,189,206,0.13);
-            --ns-shadow: 0 1px 2px rgba(0,0,0,0.035), 0 0 0 0.5px rgba(0,0,0,0.055);
+            --ns-card-outline: rgba(0,0,0,0.16);
+            --ns-shadow: 0 1px 4px rgba(0,0,0,0.08);
             --ns-shadow-pill: 0 1px 3px rgba(0,0,0,0.1), 0 0.5px 1px rgba(0,0,0,0.06);
         }
         :where(html.ns-helper-dark) .ns-sidebar,
@@ -258,7 +259,8 @@
             --ns-purple-soft: rgba(191,90,242,0.16);
             --ns-teal: #3ecfdd;
             --ns-teal-soft: rgba(62,207,221,0.15);
-            --ns-shadow: 0 1px 3px rgba(0,0,0,0.45), 0 0 0 0.5px rgba(255,255,255,0.07);
+            --ns-card-outline: rgba(255,255,255,0.22);
+            --ns-shadow: 0 1px 4px rgba(0,0,0,0.45);
         }
 
         /* ===== 已浏览帖子标红（原版选择器 + 通用选择器，主题渲染的链接同样生效） ===== */
@@ -314,7 +316,9 @@
 
         /* ===== 卡片 ===== */
         .ns-card {
+            box-sizing: border-box;
             background: var(--ns-surface);
+            border: 1px solid var(--ns-card-outline);
             border-radius: 12px;
             box-shadow: var(--ns-shadow);
             overflow: hidden;
@@ -330,6 +334,7 @@
             user-select: none;
             border-bottom: 1px solid var(--ns-hairline);
         }
+        .ns-card-header:focus-visible { outline: 2px solid var(--ns-accent); outline-offset: -3px; }
         .ns-card-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
         .ns-dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 999px; background: var(--dot, var(--ns-accent)); }
         .ns-card.autopage { --dot: var(--ns-accent); }
@@ -372,7 +377,7 @@
         .ns-item.visited .ns-title { color: var(--ns-danger); }
         .ns-visited-mark { font-size: 9px; color: var(--ns-danger); margin-left: 2px; }
         .ns-item-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-        .ns-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ns-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
         /* ===== 标签芯片（软色底 + 同色文字） ===== */
         .ns-tag {
@@ -900,28 +905,35 @@
     const Sidebar = (() => {
         let sidebarInstance = null;
         let toggleBtnRef = null;
+        let hoverTimer = null;
+        let hoverOpenTimer = null;
+        let peekOpen = false;
+        let pointerInside = false;
         const getInstance = () => sidebarInstance;
 
-        // 统一收起入口（含按钮状态与持久化）
+        const clearHoverTimers = () => {
+            if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+            if (hoverOpenTimer) { clearTimeout(hoverOpenTimer); hoverOpenTimer = null; }
+        };
+
+        // 统一收起入口（含按钮状态与持久化），主动关闭不受焦点保护影响。
         const collapse = () => {
+            clearHoverTimers();
+            peekOpen = false;
             const sidebar = getInstance();
             if (!sidebar || sidebar.classList.contains('ns-hidden')) return;
             sidebar.classList.add('ns-hidden');
             sidebar.classList.remove('ns-force-show');
             if (toggleBtnRef) toggleBtnRef.classList.add('active');
             Store.setSidebarVisible(false);
-            peekOpen = false;
         };
 
-        // 悬浮预览：鼠标悬浮 📌 弹出面板，离开（按钮或面板）后延迟收起；
+        // 悬浮停留 150ms 后预览；鼠标和键盘焦点均离开后延迟收起。
         // 悬浮预览中点击按钮 = 固定打开。已固定的面板不受悬浮离开影响。
-        let hoverTimer = null;
-        let peekOpen = false;
-
         const showForHover = () => {
-            if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+            hoverOpenTimer = null;
             const sidebar = getInstance();
-            if (!sidebar || !sidebar.classList.contains('ns-hidden')) return;
+            if (!pointerInside || !sidebar || !sidebar.classList.contains('ns-hidden')) return;
             sidebar.classList.remove('ns-hidden');
             sidebar.classList.add('ns-force-show');
             if (toggleBtnRef) toggleBtnRef.classList.remove('active');
@@ -929,12 +941,12 @@
         };
 
         const scheduleHoverCollapse = () => {
-            if (hoverTimer) clearTimeout(hoverTimer);
+            clearHoverTimers();
             hoverTimer = setTimeout(() => {
                 hoverTimer = null;
-                if (!peekOpen) return;
                 const sidebar = getInstance();
-                if (sidebar && !sidebar.classList.contains('ns-hidden')) collapse();
+                if (!peekOpen || pointerInside || sidebar?.contains(document.activeElement)) return;
+                collapse();
             }, 400);
         };
 
@@ -942,12 +954,22 @@
             const btn = toggleBtnRef;
             const sidebar = getInstance();
             if (!btn || !sidebar) return;
-            btn.addEventListener('mouseenter', showForHover);
-            btn.addEventListener('mouseleave', scheduleHoverCollapse);
-            sidebar.addEventListener('mouseenter', () => {
-                if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+            btn.addEventListener('mouseenter', () => {
+                pointerInside = true;
+                clearHoverTimers();
+                if (sidebar.classList.contains('ns-hidden')) hoverOpenTimer = setTimeout(showForHover, 150);
             });
-            sidebar.addEventListener('mouseleave', scheduleHoverCollapse);
+            const onLeave = () => { pointerInside = false; scheduleHoverCollapse(); };
+            btn.addEventListener('mouseleave', onLeave);
+            sidebar.addEventListener('mouseenter', () => {
+                pointerInside = true;
+                clearHoverTimers();
+            });
+            sidebar.addEventListener('mouseleave', onLeave);
+            sidebar.addEventListener('focusin', clearHoverTimers);
+            sidebar.addEventListener('focusout', (e) => {
+                if (!sidebar.contains(e.relatedTarget) && !pointerInside) scheduleHoverCollapse();
+            });
         };
 
         const applySidebarScale = (scale) => {
@@ -970,6 +992,7 @@
             btn.textContent = '📌 助手';
             btn.title = `悬浮预览 / 点击固定${Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''}`;
             btn.onclick = () => {
+                clearHoverTimers();
                 const sidebar = document.querySelector('.ns-sidebar');
                 if (sidebar) {
                     const isVisible = !sidebar.classList.contains('ns-hidden');
@@ -1001,7 +1024,7 @@
             const scale = Store.getScale();
 
             sidebar.innerHTML = `
-                <div class="ns-card autopage">
+                <div class="ns-card autopage" data-card="autopage">
                     <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>📄 自动翻页</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body">
                         <div class="ns-panel">
@@ -1020,7 +1043,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="ns-card settings">
+                <div class="ns-card settings" data-card="settings">
                     <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>⚙️ 面板设置</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body">
                         <div class="ns-panel">
@@ -1047,15 +1070,15 @@
                         </div>
                     </div>
                 </div>
-                <div class="ns-card keyword">
+                <div class="ns-card keyword" data-card="keyword">
                     <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>🔍 关键字监控</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body"><div class="ns-empty ns-loading">监控中...</div></div>
                 </div>
-                <div class="ns-card trade">
+                <div class="ns-card trade" data-card="trade">
                     <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>💰 最新交易</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body"><div class="ns-empty ns-loading">加载中...</div></div>
                 </div>
-                <div class="ns-card lottery">
+                <div class="ns-card lottery" data-card="lottery">
                     <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>🎁 最新抽奖</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body"><div class="ns-empty ns-loading">加载中...</div></div>
                 </div>
@@ -1078,12 +1101,27 @@
                 collapse();
             });
 
-            // 卡片折叠
+            // 卡片折叠记忆：设置默认收起，其余卡片默认展开。
             sidebar.querySelectorAll('.ns-card-header').forEach(h => {
+                const card = h.closest('.ns-card'), toggle = h.querySelector('.ns-card-toggle');
+                const saved = Store.getSetting('collapsedCards', {});
+                const updateCollapsed = (collapsed) => {
+                    card.classList.toggle('collapsed', collapsed);
+                    toggle.textContent = collapsed ? '+' : '−';
+                    h.setAttribute('aria-expanded', String(!collapsed));
+                };
+                h.setAttribute('role', 'button');
+                h.tabIndex = 0;
+                updateCollapsed(saved?.[card.dataset.card] ?? (card.dataset.card === 'settings'));
                 h.onclick = () => {
-                    const card = h.closest('.ns-card'), toggle = h.querySelector('.ns-card-toggle');
-                    card.classList.toggle('collapsed');
-                    toggle.textContent = card.classList.contains('collapsed') ? '+' : '−';
+                    const collapsed = !card.classList.contains('collapsed');
+                    updateCollapsed(collapsed);
+                    Store.saveSetting('collapsedCards', { ...Store.getSetting('collapsedCards', {}), [card.dataset.card]: collapsed });
+                };
+                h.onkeydown = (e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    h.click();
                 };
             });
 
@@ -1140,7 +1178,7 @@
                     <a href="${Util.escapeHtml(i.url)}" title="${Util.escapeHtml(i.title)}">
                         <div class="ns-item-row">
                             <span class="ns-tag ${i.matchType}">${i.tag}</span>
-                            <span class="ns-title">${Util.escapeHtml(Util.truncate(i.title, 30))}</span>
+                            <span class="ns-title">${Util.escapeHtml(i.title)}</span>
                             ${i.visited?'<span class="ns-visited-mark">[已浏览]</span>':''}
                         </div>
                     </a>
@@ -1157,7 +1195,7 @@
                     <a href="${Util.escapeHtml(i.url)}" title="${Util.escapeHtml(i.title)}">
                         <div class="ns-item-row">
                             <span class="ns-tag ${i.type || (i.tag === '抽奖' ? 'lottery' : i.tag?.toLowerCase() || '')}">${i.tag}</span>
-                            <span class="ns-title">${Util.escapeHtml(Util.truncate(i.title, 34))}</span>
+                            <span class="ns-title">${Util.escapeHtml(i.title)}</span>
                             ${i.visited?'<span class="ns-visited-mark">[已浏览]</span>':''}
                         </div>
                         ${i.lotteryTime?`<div class="ns-lottery-time">⏰ ${Util.escapeHtml(i.lotteryTime)}</div>`:''}
@@ -1179,7 +1217,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.9' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.10' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();

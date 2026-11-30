@@ -194,32 +194,48 @@ export async function fetchAllPostComments(
   loadedPages: number[],
   options?: { maxPages?: number; onProgress?: (done: number, total: number) => void }
 ): Promise<NsCommentItem[]> {
+  const pageCount = post.postPageCount;
   const loadedSet = new Set(loadedPages);
-  const maxPages = Math.min(post.postPageCount, options?.maxPages ?? 20);
   const missing: number[] = [];
-  for (let p = 1; p <= maxPages; p++) {
+  for (let p = 1; p <= pageCount; p++) {
     if (!loadedSet.has(p)) missing.push(p);
   }
-  if (missing.length === 0) {
-    return [...existingComments].sort((a, b) => a.floorIndex - b.floorIndex);
+  const maxPages = options?.maxPages;
+  if (maxPages !== undefined && missing.some((page) => !(page <= maxPages))) {
+    throw new Error(`无法完整导出：帖子共 ${pageCount} 页，maxPages=${maxPages} 未覆盖所有未加载页面`);
   }
 
   const byId = new Map<number, NsCommentItem>();
   for (const c of existingComments) byId.set(c.commentId, c);
 
   let done = 0;
-  options?.onProgress?.(0, missing.length);
+  let next = 0;
+  let failed = false;
+  if (missing.length > 0) options?.onProgress?.(0, missing.length);
 
+  // Limit the export queue as well as the client's global network concurrency.
   await Promise.all(
-    missing.map(async (page) => {
-      try {
-        const res = await fetchPostPage(post.postId, page, false);
-        for (const c of res.comments) {
-          if (!byId.has(c.commentId)) byId.set(c.commentId, c);
+    Array.from({ length: Math.min(3, missing.length) }, async () => {
+      while (!failed && next < missing.length) {
+        const page = missing[next++];
+        try {
+          const res = await fetchPostPage(post.postId, page, false);
+          if (res.postId !== post.postId || res.postPage !== page) {
+            throw new Error(`无法完整导出：请求帖子 ${post.postId} 第 ${page} 页，却收到帖子 ${res.postId} 第 ${res.postPage} 页`);
+          }
+          if (res.postPageCount !== pageCount) {
+            throw new Error('帖子页数已变化，请刷新后重试');
+          }
+          for (const c of res.comments) {
+            if (!byId.has(c.commentId)) byId.set(c.commentId, c);
+          }
+        } catch (error) {
+          failed = true;
+          throw error;
+        } finally {
+          done++;
+          options?.onProgress?.(done, missing.length);
         }
-      } finally {
-        done++;
-        options?.onProgress?.(done, missing.length);
       }
     })
   );

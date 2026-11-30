@@ -1015,6 +1015,7 @@ export function App() {
       if (r.rulingId !== undefined) setRulingId(r.rulingId);
 
       setActivePost(r.postId ? { postId: r.postId, floor: r.targetFloor } : null);
+      if (!r.postId) setFocusMode(false);
       setSpaceState({ uid: r.spaceUid, tab: r.spaceTab });
       setInboxState({ open: r.inboxOpen, tab: r.inboxTab, peerUid: r.inboxPeerUid });
       setAssetTab(r.assetTab);

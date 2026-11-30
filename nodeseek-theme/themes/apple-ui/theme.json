@@ -1,12 +1,12 @@
 {
   "id": "apple-ui",
   "name": "nodeseek-apple-ui",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "author": "youbilin",
   "license": "MIT",
   "description": "Minimalist Apple-inspired theme for NodeSeek with official NodeSeek Mail (seek.li) shortcut entries, zero-FOUC first paint, light/dark modes, floating reading sheet, hot trends, Spotlight search, Markdown export, and real-time inbox sync.",
   "entry": "src/main.tsx",
   "dist": "dist/nodeseek-apple-ui.user.js",
-  "installUrl": "https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js",
+  "installUrl": "https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js",
   "tags": ["apple", "minimal", "light-dark", "spa-shell", "preact", "typescript"]
 }

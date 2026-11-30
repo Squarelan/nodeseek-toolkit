@@ -1,3 +1,4 @@
+import { createPortal } from 'preact/compat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type {
   AppleUiSettings,
@@ -224,6 +225,12 @@ export function TgChatCanvas({
   const moreSentinelRef = useRef<HTMLDivElement>(null);
   const commentsHeadRef = useRef<HTMLDivElement>(null);
   const reqIdRef = useRef(0);
+  const currentPostIdRef = useRef(postId);
+  // Invalidate before effects run, including a rapid A -> B -> A transition.
+  if (currentPostIdRef.current !== postId) {
+    currentPostIdRef.current = postId;
+    reqIdRef.current++;
+  }
   const abortRef = useRef<AbortController | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const jumpScrollTimerRef = useRef<number | null>(null);
@@ -574,6 +581,8 @@ export function TgChatCanvas({
 
   useEffect(() => {
     return () => {
+      reqIdRef.current++;
+      abortRef.current?.abort();
       if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
       if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
       if (jumpScrollTimerRef.current !== null) window.clearTimeout(jumpScrollTimerRef.current);
@@ -590,12 +599,16 @@ export function TgChatCanvas({
   // is the highest page below the currently loaded window that is still missing.
   const prevUnloadedPage = useMemo(() => {
     if (!activePost || activePost.postPageCount <= 1) return null;
-    const minLoaded = loadedPages.length > 0 ? Math.min(...loadedPages) : 1;
-    for (let p = minLoaded - 1; p >= 2; p--) {
+    const target = matchesTargetComment(activeComments, targetFloor, targetCommentId);
+    const floor = target?.floorIndex ?? targetFloor;
+    const windowPage = floor !== undefined && floor > 0
+      ? Math.min(activePost.postPageCount, Math.floor((floor - 1) / Math.max(1, activePost.commentsPerPage || 10)) + 1)
+      : loadedPages.length > 0 ? Math.max(...loadedPages) : 1;
+    for (let p = windowPage - 1; p >= 2; p--) {
       if (!loadedPages.includes(p)) return p;
     }
     return null;
-  }, [activePost, loadedPages]);
+  }, [activePost, activeComments, loadedPages, targetFloor, targetCommentId]);
   const hasPrevPages = prevUnloadedPage !== null;
 
   const loadNextPage = useCallback(async () => {
@@ -918,24 +931,32 @@ export function TgChatCanvas({
     }
   }, [user, onToast, post, onUpdateUser]);
   const handleCollect = async () => {
-    if (!user || !post) {
+    if (!user || !post || post.postId !== postId) {
       onToast('请先登录后收藏', 'warning');
       return;
     }
+    const expectedReq = reqIdRef.current;
+    const targetPostId = post.postId;
     try {
-      const res = await apiToggleCollection(post.postId, post.collected);
+      const res = await apiToggleCollection(targetPostId, post.collected);
+      if (expectedReq !== reqIdRef.current || currentPostIdRef.current !== targetPostId) return;
       if (res.success) {
         const nextCollected = !post.collected;
-        setPost({
-          ...post,
-          collected: nextCollected,
-          collectionCount: res.postCollectionCount ?? Math.max(0, post.collectionCount + (nextCollected ? 1 : -1)),
-        });
+        setPost((prev) =>
+          expectedReq === reqIdRef.current && prev?.postId === targetPostId
+            ? {
+                ...prev,
+                collected: nextCollected,
+                collectionCount: res.postCollectionCount ?? Math.max(0, prev.collectionCount + (nextCollected ? 1 : -1)),
+              }
+            : prev
+        );
         onToast(nextCollected ? '已加入收藏' : '已取消收藏', 'success');
       } else {
         onToast(res.message || '操作失败', 'error');
       }
     } catch (e) {
+      if (expectedReq !== reqIdRef.current || currentPostIdRef.current !== targetPostId) return;
       onToast(e instanceof Error ? e.message : '操作失败', 'error');
     }
   };
@@ -1039,15 +1060,10 @@ export function TgChatCanvas({
       setExportingMd(true);
       try {
         let exportComments = activeComments;
-        const needMorePages =
-          options?.fetchAllPages &&
-          activePost.postPageCount > loadedPages.length &&
-          mode !== 'op';
+        const needMorePages = mode !== 'op' && activePost.postPageCount > loadedPages.length;
         if (needMorePages) {
           onToast(`正在采集全部分页（共 ${activePost.postPageCount} 页）…`, 'default');
-          exportComments = await fetchAllPostComments(activePost, activeComments, loadedPages, {
-            maxPages: 25,
-          });
+          exportComments = await fetchAllPostComments(activePost, activeComments, loadedPages);
         }
         const md = buildPostMarkdown(activePost, exportComments, {
           mode,
@@ -1093,6 +1109,38 @@ export function TgChatCanvas({
     }
     setExportMenuOpen((v) => !v);
   };
+
+  const exportRoot = exportMenuOpen ? document.getElementById('ns-tg-root') : null;
+
+  useEffect(() => {
+    setExportMenuOpen(false);
+  }, [focusMode]);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const close = () => setExportMenuOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    };
+    const anchor = exportBtnRef.current;
+    const initialRect = anchor?.getBoundingClientRect();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      const rect = anchor?.getBoundingClientRect();
+      if (rect && initialRect && (rect.bottom !== initialRect.bottom || rect.right !== initialRect.right)) close();
+    });
+    if (anchor) observer?.observe(anchor);
+    if (scrollRef.current) observer?.observe(scrollRef.current);
+    window.addEventListener('resize', close);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', close);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [exportMenuOpen]);
 
   // Post shortcuts: [ / ] prev/next, W focus, S export MD, F in-post search
   useEffect(() => {
@@ -1430,7 +1478,7 @@ export function TgChatCanvas({
       )}
 
       {/* Markdown Export Popover */}
-      {exportMenuOpen && activePost && (
+      {exportMenuOpen && activePost && exportRoot && createPortal(
         <>
           <div class="ns-popover-backdrop" style={{ zIndex: 90 }} onClick={() => setExportMenuOpen(false)} />
           <div
@@ -1494,7 +1542,8 @@ export function TgChatCanvas({
               </span>
             </button>
           </div>
-        </>
+        </>,
+        exportRoot
       )}
 
       {/* Scrollable Wallpaper Message Stream */}

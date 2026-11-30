@@ -17,6 +17,9 @@
         document.head.appendChild(style);
     };
     window.GM_notification = () => {};
+    // Geometry checks use final layout; manual previews retain the real transitions.
+    if (params.get('motion') === 'off') GM_addStyle('.ns-sidebar, .ns-toggle-btn { transition: none !important; }');
+    if (params.get('resizeObserver') === 'off') window.ResizeObserver = undefined;
     if (!GM_getValue('ns_settings')) {
         GM_setValue('ns_settings', { sidebarVisible: params.get('visible') !== 'false', sidebarScale: 100 });
     }

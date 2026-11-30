@@ -5,7 +5,7 @@ import monkey from 'vite-plugin-monkey';
 
 const THEME_ROOT = __dirname;
 const SCRIPT_FILENAME = 'nodeseek-modern-board.user.js';
-const RAW_BASE = 'https://raw.githubusercontent.com/youbilin/nodeseek-theme/main';
+const RAW_BASE = 'https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme';
 
 export default defineConfig({
   root: THEME_ROOT,
@@ -21,13 +21,13 @@ export default defineConfig({
       userscript: {
         name: 'nodeseek-modern-board',
         namespace: 'https://github.com/youbilin/nodeseek-theme',
-        version: '2.0.7',
+        version: '2.0.8',
         description:
           'Edge-to-edge Linear-inspired split-pane workbench for NodeSeek: collapsible workspace rail, draggable resizable discussion stream, inline right-pane thread reader (zero modal popups), Today Community Cockpit (check-in, Lv7+ progress, live hot trends), Studio Paper Light & Linear Graphite Dark, Zero-FOUC first paint & real-time inbox.',
         author: 'youbilin',
         license: 'MIT',
-        homepageURL: 'https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board',
-        supportURL: 'https://github.com/youbilin/nodeseek-theme/issues',
+        homepageURL: 'https://github.com/Squarelan/nodeseek-toolkit/tree/main/nodeseek-theme/themes/modern-board',
+        supportURL: 'https://github.com/Squarelan/nodeseek-toolkit/issues',
         updateURL: `${RAW_BASE}/themes/modern-board/dist/${SCRIPT_FILENAME}`,
         downloadURL: `${RAW_BASE}/themes/modern-board/dist/${SCRIPT_FILENAME}`,
         match: ['https://www.nodeseek.com/*', 'https://nodeseek.com/*'],

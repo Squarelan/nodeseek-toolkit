@@ -2,7 +2,7 @@
 
 ![Userscript](https://img.shields.io/badge/类型-油猴脚本-black) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
-> **NodeSeek 论坛主题生态 + 增强助手**。两个脚本互相独立、可分开安装；搭配使用时助手自动适配主题（深浅色跟随、标红适配），主题脚本零改动。
+> **NodeSeek 论坛主题生态 + 增强助手**。主题与助手互相独立、可分开安装；搭配使用时助手自动适配主题（深浅色跟随、标红适配）。主题保留上游设计，仅维护本仓库的局部缺陷修复。
 
 ---
 
@@ -12,14 +12,14 @@
 
 | 脚本 | 版本 | 说明 | 安装 |
 | :--- | :-: | :--- | :-: |
-| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.0 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
-| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.7 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/modern-board/dist/nodeseek-modern-board.user.js) |
-| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.3 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手 | v2.7.9 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.1 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
+| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.8 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
+| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.4 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| 🧩 增强助手 | v2.7.10 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
-> 主题内置的 `@updateURL` 指向上游官方仓库、助手内置的 `@updateURL` 指向本仓库，安装后都会**自动更新**。
+> 本页主题为 Toolkit 修复版，主题与助手的 `@updateURL` 均指向本仓库。已装上游主题的用户需从本页重新安装一次修复版，之后由脚本管理器按其更新设置检查本仓库。
 
 | 组合 | 效果 |
 | :--- | :--- |
@@ -33,7 +33,7 @@
 
 ```text
 .
-├── nodeseek-theme/            # 复刻自 github.com/youbilin/nodeseek-theme（上游原样，零改动）
+├── nodeseek-theme/            # 复刻自 github.com/youbilin/nodeseek-theme（保留上游设计，附局部修复）
 │   ├── themes/apple-ui/       #   Apple 质感主题 → dist/nodeseek-apple-ui.user.js
 │   ├── themes/modern-board/   #   Linear 风格工作台 → dist/nodeseek-modern-board.user.js
 │   ├── themes/tg/             #   Telegram 风格客户端 → dist/nodeseek-tg.user.js
@@ -48,21 +48,25 @@
 
 ## 🔧 适配原则
 
-- **主题脚本零改动**：主题在 `<html>` 上预留了检测接口（前缀类 `ns-apple-*` / `ns-board-*` / `ns-tg-*`、`data-ns-theme` 属性、`#ns-*-mount` 挂载容器），助手通过该接口检测与跟随。`nodeseek-theme/` 保持上游原样。
+- **最小侵入适配**：助手读取主题已有的前缀类 `ns-apple-*` / `ns-board-*` / `ns-tg-*`、`data-ns-theme` 属性和 `#ns-*-mount` 挂载容器，主题无需为助手增加专用接口。`nodeseek-theme/` 仅包含已确认缺陷的局部修复，详见[主题更新日志](nodeseek-theme/CHANGELOG.md)。
 - **助手模块化**：功能按模块分区，可单独裁剪，详见 [nodeseek-enhance-helper/README.md](nodeseek-enhance-helper/README.md)。
 
 ---
 
 ## 🔄 上游同步
 
-`nodeseek-theme/` 以普通目录形式并入本仓库（已移除其内部的 `.git`），同步上游更新：
+`nodeseek-theme/` 以普通目录形式并入本仓库（不是子模块）。同步上游时需逐项合并，保留本仓库的修复、回归测试和安装 / 更新地址，**不要直接覆盖整个目录**。
+
+合并后在仓库根目录运行：
 
 ```bash
-git subtree pull --prefix nodeseek-theme https://github.com/youbilin/nodeseek-theme.git main --squash
+npm ci --prefix nodeseek-theme
+npm test --prefix nodeseek-theme
+npm run typecheck:all --prefix nodeseek-theme
+npm run build:all --prefix nodeseek-theme
 ```
 
-> [!NOTE]
-> 本仓库未对上游做任何修改，同步一般不会产生冲突；如遇个别文件冲突，直接重新克隆上游仓库覆盖该目录即可。
+需要检查真实阅读组件的菜单位置、深浅色、延迟收藏与通知跳楼时，运行 `npm run test:browser --prefix nodeseek-theme`，打开输出的本机地址。页面使用真实组件和原始 CSS，仅替代论坛数据与写接口，不访问 NodeSeek；这不替代登录态端到端验证。
 
 ---
 

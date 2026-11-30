@@ -5,7 +5,7 @@ import monkey from 'vite-plugin-monkey';
 
 const THEME_ROOT = __dirname;
 const SCRIPT_FILENAME = 'nodeseek-apple-ui.user.js';
-const RAW_BASE = 'https://raw.githubusercontent.com/youbilin/nodeseek-theme/main';
+const RAW_BASE = 'https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme';
 
 export default defineConfig({
   root: THEME_ROOT,
@@ -21,13 +21,13 @@ export default defineConfig({
       userscript: {
         name: 'nodeseek-apple-ui',
         namespace: 'https://github.com/youbilin/nodeseek-theme',
-        version: '1.6.0',
+        version: '1.6.1',
         description:
           'Apple-inspired minimalist UI theme for NodeSeek: document-start zero-FOUC, Ceramic Light & Obsidian Dark, customizable liquid-glass topbar, wide iPadOS floating reading sheet, multi-window hot trends, lottery hub, real-time Lv7+ badges, Spotlight fuzzy search, Markdown export, ANSI/tabs rendering & real-time inbox sync.',
         author: 'youbilin',
         license: 'MIT',
-        homepageURL: 'https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui',
-        supportURL: 'https://github.com/youbilin/nodeseek-theme/issues',
+        homepageURL: 'https://github.com/Squarelan/nodeseek-toolkit/tree/main/nodeseek-theme/themes/apple-ui',
+        supportURL: 'https://github.com/Squarelan/nodeseek-toolkit/issues',
         updateURL: `${RAW_BASE}/themes/apple-ui/dist/${SCRIPT_FILENAME}`,
         downloadURL: `${RAW_BASE}/themes/apple-ui/dist/${SCRIPT_FILENAME}`,
         match: ['https://www.nodeseek.com/*', 'https://nodeseek.com/*'],

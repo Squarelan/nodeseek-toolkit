@@ -5,7 +5,7 @@ import monkey from 'vite-plugin-monkey';
 
 const THEME_ROOT = __dirname;
 const SCRIPT_FILENAME = 'nodeseek-tg.user.js';
-const RAW_BASE = 'https://raw.githubusercontent.com/youbilin/nodeseek-theme/main';
+const RAW_BASE = 'https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme';
 
 export default defineConfig({
   root: THEME_ROOT,
@@ -21,13 +21,13 @@ export default defineConfig({
       userscript: {
         name: 'nodeseek-tg',
         namespace: 'https://github.com/youbilin/nodeseek-theme',
-        version: '1.1.3',
+        version: '1.1.4',
         description:
           'Telegram Desktop / Web A inspired native three-column client for NodeSeek: vertical folder rail, chat-style discussion list, inline TG wallpaper chat canvas with wide channel OP card & message bubbles, seamless native DM & notifications folder, Day/Night themes, Zero-FOUC first paint & full SPA parity.',
         author: 'youbilin',
         license: 'MIT',
-        homepageURL: 'https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg',
-        supportURL: 'https://github.com/youbilin/nodeseek-theme/issues',
+        homepageURL: 'https://github.com/Squarelan/nodeseek-toolkit/tree/main/nodeseek-theme/themes/tg',
+        supportURL: 'https://github.com/Squarelan/nodeseek-toolkit/issues',
         updateURL: `${RAW_BASE}/themes/tg/dist/${SCRIPT_FILENAME}`,
         downloadURL: `${RAW_BASE}/themes/tg/dist/${SCRIPT_FILENAME}`,
         match: ['https://www.nodeseek.com/*', 'https://nodeseek.com/*'],

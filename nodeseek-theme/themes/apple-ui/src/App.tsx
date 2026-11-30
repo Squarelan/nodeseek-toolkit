@@ -209,6 +209,10 @@ export function App() {
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  // Keep the exact parent post route while a Space sheet covers it.
+  const activePostUrlRef = useRef<string | null>(
+    initial.postId ? `${location.pathname}${location.search}${location.hash}` : null
+  );
   const lastCanvasUrlRef = useRef<string>(
     initial.postId || initial.spaceUid || initial.inboxOpen || initial.assetTab || initial.newPostOpen
       ? '/'
@@ -824,7 +828,9 @@ export function App() {
       if (!initial.tier3) {
         const page = floor && floor > 0 ? Math.floor((floor - 1) / 10) + 1 : 1;
         const hash = floor !== undefined ? `#${floor}` : '';
-        history.pushState({ nsApple: true, type: 'post', postId, floor }, '', `/post-${postId}-${page}${hash}`);
+        const url = `/post-${postId}-${page}${hash}`;
+        activePostUrlRef.current = url;
+        history.pushState({ nsApple: true, type: 'post', postId, floor }, '', url);
       }
     },
     [initial.tier3]
@@ -832,6 +838,7 @@ export function App() {
 
   const handleClosePost = useCallback(() => {
     setActivePost(null);
+    activePostUrlRef.current = null;
     restoreCanvasUrlIfNeeded();
   }, [restoreCanvasUrlIfNeeded]);
 
@@ -839,6 +846,9 @@ export function App() {
     (uid: number, tab: SpaceTab = 'discussions') => {
       setSpaceState({ uid, tab });
       if (!initial.tier3) {
+        if (location.pathname.startsWith('/post-')) {
+          activePostUrlRef.current = `${location.pathname}${location.search}${location.hash}`;
+        }
         const hash = tab === 'discussions' ? '' : `#${tab}`;
         history.pushState({ nsApple: true, type: 'space', uid, tab }, '', `/space/${uid}${hash}`);
       }
@@ -848,8 +858,16 @@ export function App() {
 
   const handleCloseSpace = useCallback(() => {
     setSpaceState((s) => ({ ...s, uid: null }));
-    restoreCanvasUrlIfNeeded();
-  }, [restoreCanvasUrlIfNeeded]);
+    if (!initial.tier3 && activePost && activePostUrlRef.current) {
+      history.pushState(
+        { nsApple: true, type: 'post', postId: activePost.postId, floor: activePost.floor },
+        '',
+        activePostUrlRef.current
+      );
+    } else {
+      restoreCanvasUrlIfNeeded();
+    }
+  }, [initial.tier3, activePost, restoreCanvasUrlIfNeeded]);
 
   const handleOpenInbox = useCallback(
     (tab: 'reply' | 'atMe' | 'message' = 'reply', peerUid: number | null = null) => {
@@ -932,6 +950,7 @@ export function App() {
       if (r.rulingId !== undefined) setRulingId(r.rulingId);
 
       setActivePost(r.postId ? { postId: r.postId, floor: r.targetFloor } : null);
+      activePostUrlRef.current = r.postId ? `${location.pathname}${location.search}${location.hash}` : null;
       setSpaceState({ uid: r.spaceUid, tab: r.spaceTab });
       setInboxState({ open: r.inboxOpen, tab: r.inboxTab, peerUid: r.inboxPeerUid });
       setAssetTab(r.assetTab);

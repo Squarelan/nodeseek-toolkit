@@ -12,7 +12,7 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v1.6.0-0071E3?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v1.6.1-0071E3?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-1d8a3a?style=flat-square)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Preact](https://img.shields.io/badge/Preact-10-673AB8?style=flat-square&logo=preact&logoColor=white)](https://preactjs.com/)
@@ -31,12 +31,14 @@
 
 ---
 
+> **NodeSeek Toolkit 修复分支**：保留上游主题设计与署名，仅修复菜单定位、异步收藏、导出漏页、通知跳楼和历史导航状态。安装与更新地址指向本仓库；见[更新日志](CHANGELOG.md)。
+
 ## 效果预览
 
 点击下方各主题标题可自由展开或收起 NodeSeek 真实站点实机截图：
 
 <details>
-<summary><strong>nodeseek-apple-ui</strong>（v1.6.0 · 极简 Apple 质感 / 陶瓷白 & 深曜石 / 宽幅悬浮抽屉）— 点击展开截图</summary>
+<summary><strong>nodeseek-apple-ui</strong>（v1.6.1 · 极简 Apple 质感 / 陶瓷白 & 深曜石 / 宽幅悬浮抽屉）— 点击展开截图</summary>
 <br />
 
 <p align="center">
@@ -53,7 +55,7 @@
 </details>
 
 <details>
-<summary><strong>nodeseek-modern-board</strong>（v2.0.7 · Linear 风格全屏左右分屏工作台 / 左列右读 / 社区驾驶舱）— 点击展开截图</summary>
+<summary><strong>nodeseek-modern-board</strong>（v2.0.8 · Linear 风格全屏左右分屏工作台 / 左列右读 / 社区驾驶舱）— 点击展开截图</summary>
 <br />
 
 <p align="center">
@@ -74,7 +76,7 @@
 </details>
 
 <details>
-<summary><strong>nodeseek-tg</strong>（v1.1.3 · Telegram Desktop / Web A 原生三栏客户端 / 涂鸦壁纸画布 / 气泡回复 / 原生私信）— 点击展开截图</summary>
+<summary><strong>nodeseek-tg</strong>（v1.1.4 · Telegram Desktop / Web A 原生三栏客户端 / 涂鸦壁纸画布 / 气泡回复 / 原生私信）— 点击展开截图</summary>
 <br />
 
 <p align="center">
@@ -102,9 +104,9 @@
 
 | 主题脚本 | 风格定位 | 版本 | 在线安装（自动更新） | 主题文档 |
 | :--- | :--- | :---: | :---: | :---: |
-| **`nodeseek-apple-ui`** | 极简 Apple 质感 · 陶瓷白 / 深曜石双主题、液态毛玻璃顶栏、宽幅悬浮抽屉、测评左侧分屏工作台、每日自动签到与全站 SPA 增强 | `v1.6.0` | [**安装脚本**](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [查看完整文档](themes/apple-ui/README.md) |
-| **`nodeseek-modern-board`** | 全屏左右分屏工作台（Linear / Studio 架构）· Studio Paper / Linear Graphite + 电光钴蓝、可折叠导轨、可拖拽讨论流、右侧内嵌直读、每日自动签到与社区驾驶舱 | `v2.0.7` | [**安装脚本**](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/modern-board/dist/nodeseek-modern-board.user.js) | [查看完整文档](themes/modern-board/README.md) |
-| **`nodeseek-tg`** | Telegram Desktop / Web A 原生三栏客户端 · 竖向文件夹导轨、圆形头像聊天流、经典涂鸦壁纸画布、宽幅频道主帖卡、带尾讨论气泡与原生双栏私信通知 | `v1.1.3` | [**安装脚本**](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/tg/dist/nodeseek-tg.user.js) | [查看完整文档](themes/tg/README.md) |
+| **`nodeseek-apple-ui`** | 极简 Apple 质感 · 陶瓷白 / 深曜石双主题、液态毛玻璃顶栏、宽幅悬浮抽屉、测评左侧分屏工作台、每日自动签到与全站 SPA 增强 | `v1.6.1` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [查看完整文档](themes/apple-ui/README.md) |
+| **`nodeseek-modern-board`** | 全屏左右分屏工作台（Linear / Studio 架构）· Studio Paper / Linear Graphite + 电光钴蓝、可折叠导轨、可拖拽讨论流、右侧内嵌直读、每日自动签到与社区驾驶舱 | `v2.0.8` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [查看完整文档](themes/modern-board/README.md) |
+| **`nodeseek-tg`** | Telegram Desktop / Web A 原生三栏客户端 · 竖向文件夹导轨、圆形头像聊天流、经典涂鸦壁纸画布、宽幅频道主帖卡、带尾讨论气泡与原生双栏私信通知 | `v1.1.4` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [查看完整文档](themes/tg/README.md) |
 | *社区共建主题* | 欢迎贡献 Linear / Notion / Terminal / Material / Minimal 等全新风格主题 | — | — | [创建新主题](docs/THEME_DEVELOPMENT.md#7-从零创建一个新主题) |
 
 ---

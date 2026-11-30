@@ -1,9 +1,9 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.7.9-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.7.10-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
-> 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**，主题脚本**零改动**。
+> 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**。适配读取主题已有标记，主题另行维护本仓库的局部缺陷修复。
 
 ---
 
@@ -28,14 +28,14 @@
 
 | 脚本 | 版本 | 说明 | 安装 |
 | :--- | :-: | :--- | :-: |
-| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.0 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
-| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.7 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/modern-board/dist/nodeseek-modern-board.user.js) |
-| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.3 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手（本脚本） | v2.7.9 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.1 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
+| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.8 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
+| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.4 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| 🧩 增强助手（本脚本） | v2.7.10 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
-> 主题内置的 `@updateURL` 指向上游官方仓库、助手内置的 `@updateURL` 指向本仓库，安装后都会**自动更新**。
+> 本页主题为 Toolkit 修复版，主题与助手的 `@updateURL` 均指向本仓库。已装上游主题的用户需从本页重新安装一次修复版，之后由脚本管理器按其更新设置检查本仓库。
 
 ---
 
@@ -65,7 +65,7 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 
 ## 🎨 主题适配机制（Theme 模块）
 
-[nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 的每个主题会在 `<html>` 上留下官方预留的检测标记（见其 `shared/bootstrap/prepaint.ts`），助手据此自动适配，**无需任何配置**：
+[nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 的每个主题会在 `<html>` 上设置自身使用的标记（见其 `shared/bootstrap/prepaint.ts`），助手读取这些已有标记自动适配，**无需任何配置**：
 
 | 检测标记 | 说明 |
 | :--- | :--- |
@@ -86,6 +86,14 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.7.10
+
+- **更清晰的卡片边界**：浅色中性灰 / 深色浅灰 1px 实线边框，配合轻投影；保持 340px 面板宽度、原有圆角和收展动画，不修改主题脚本。
+- **长标题按宽度省略**：关键字、交易、抽奖保留完整标题，仅由 CSS 根据可用空间显示省略号；悬浮仍可查看全文。
+- **折叠状态记忆**：「面板设置」首次默认折叠，各功能卡片的展开 / 折叠状态都会保存；标题支持 `Enter` / 空格切换。
+- **悬浮防误触**：入口停留约 150ms 才展开；鼠标与面板内键盘焦点均离开约 400ms 后收起，编辑关键字时移开鼠标不会打断。点击固定、外部点击、`Esc` 和帖子原地导航行为保留。
+- 新增离线浏览器回归页面，覆盖三主题标记 × 深浅色、长标题、折叠持久化、悬浮 / 焦点及导航交互。
 
 ### v2.7.9
 
@@ -145,6 +153,18 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 5. **小修复**：抽奖卡片的标签此前渲染成 `ns-tag 抽奖`（无背景色的死类名），现在正确映射为 `ns-tag.lottery` 绿色标签。
 
 以上改动均只涉及助手脚本，[nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 仓库保持上游原样。
+
+---
+
+## 🧪 本地回归验证
+
+需要 Node.js 18+。在仓库根目录运行：
+
+```bash
+node nodeseek-enhance-helper/tests/serve.mjs
+```
+
+打开终端输出的本机地址，点击「运行回归测试」，使页面获得真实焦点后验证输入交互；也可点击预览链接检查深浅色外观。测试使用真实助手脚本和浏览器 DOM，仅以离线示例替代 GM 存储、通知及论坛请求，不访问 NodeSeek。三主题验证基于激活标记与深浅色切换，不替代登录态主题的端到端验证。
 
 ---
 

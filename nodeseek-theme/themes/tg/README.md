@@ -4,16 +4,18 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的 Telegram Desktop / Web A 原生三栏客户端油猴主题**
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0-3390EC?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.1.4-3390EC?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-4FAE4E?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Day_Classic_%7C_Night_Deep-17212B?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-6C7883?style=flat-square)](../../LICENSE)
 
-[**一键安装 `nodeseek-tg.user.js`**](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/tg/dist/nodeseek-tg.user.js) · [返回仓库主页](../../README.md) · [主题开发文档](../../docs/THEME_DEVELOPMENT.md) · [问题反馈](https://github.com/youbilin/nodeseek-theme/issues)
+[**一键安装 `nodeseek-tg.user.js`**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) · [返回仓库主页](../../README.md) · [主题开发文档](../../docs/THEME_DEVELOPMENT.md) · [问题反馈](https://github.com/youbilin/nodeseek-theme/issues)
 
 </div>
 
 ---
+
+> 本页安装的是 NodeSeek Toolkit 局部修复版；保留上游主题设计与署名，修复记录见[更新日志](../../CHANGELOG.md)。
 
 ## 效果预览
 
@@ -40,7 +42,7 @@
 ## 快速安装
 
 1. 浏览器需已安装 **Tampermonkey**、**Violentmonkey** 或 **ScriptCat**。
-2. 点击 [**安装 `nodeseek-tg.user.js`**](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/tg/dist/nodeseek-tg.user.js)，确认安装即可支持自动更新。
+2. 点击 [**安装 `nodeseek-tg.user.js`**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js)，确认安装即可支持自动更新。
 3. 访问 [nodeseek.com](https://www.nodeseek.com/) 立即生效；按 **`Alt + Shift + O`** 或在左上角汉堡菜单中可随时临时切回原版。
 
 > [!NOTE]

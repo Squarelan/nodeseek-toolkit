@@ -4,16 +4,18 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的极简 Apple 风格全站重构油猴主题**
 
-[![Version](https://img.shields.io/badge/Version-v1.5.7-0071E3?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.6.1-0071E3?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-1d8a3a?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Ceramic_Light_%7C_Obsidian_Dark-1d1d1f?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-6e6e73?style=flat-square)](../../LICENSE)
 
-[**一键安装 `nodeseek-apple-ui.user.js`**](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js) · [返回仓库主页](../../README.md) · [主题开发文档](../../docs/THEME_DEVELOPMENT.md) · [问题反馈](https://github.com/youbilin/nodeseek-theme/issues)
+[**一键安装 `nodeseek-apple-ui.user.js`**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) · [返回仓库主页](../../README.md) · [主题开发文档](../../docs/THEME_DEVELOPMENT.md) · [问题反馈](https://github.com/youbilin/nodeseek-theme/issues)
 
 </div>
 
 ---
+
+> 本页安装的是 NodeSeek Toolkit 局部修复版；保留上游主题设计与署名，修复记录见[更新日志](../../CHANGELOG.md)。
 
 ## 效果预览
 
@@ -51,7 +53,7 @@
 ## 快速安装
 
 1. 浏览器需已安装 **Tampermonkey**、**Violentmonkey** 或 **ScriptCat**。
-2. 点击 [**安装 `nodeseek-apple-ui.user.js`**](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/apple-ui/dist/nodeseek-apple-ui.user.js)，在脚本管理器中确认安装即可自动跟随 GitHub Raw 更新。
+2. 点击 [**安装 `nodeseek-apple-ui.user.js`**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js)，在脚本管理器中确认安装即可自动跟随 GitHub Raw 更新。
 3. 打开 [nodeseek.com](https://www.nodeseek.com/) 立即生效；需要临时切回原版界面时，可在右上角头像菜单点击切换，或直接按 **`Alt + Shift + O`**。
 
 > [!NOTE]

@@ -4,16 +4,18 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的全屏左右分屏工作台油猴主题（Linear / Studio 桌面应用架构）**
 
-[![Version](https://img.shields.io/badge/Version-v2.0.4-2F5BEA?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v2.0.8-2F5BEA?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-189852?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Studio_Paper_%7C_Linear_Graphite-111318?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-646B7D?style=flat-square)](../../LICENSE)
 
-[**一键安装 `nodeseek-modern-board.user.js`**](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/modern-board/dist/nodeseek-modern-board.user.js) · [返回仓库主页](../../README.md) · [主题开发文档](../../docs/THEME_DEVELOPMENT.md) · [问题反馈](https://github.com/youbilin/nodeseek-theme/issues)
+[**一键安装 `nodeseek-modern-board.user.js`**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) · [返回仓库主页](../../README.md) · [主题开发文档](../../docs/THEME_DEVELOPMENT.md) · [问题反馈](https://github.com/youbilin/nodeseek-theme/issues)
 
 </div>
 
 ---
+
+> 本页安装的是 NodeSeek Toolkit 局部修复版；保留上游主题设计与署名，修复记录见[更新日志](../../CHANGELOG.md)。
 
 ## 效果预览
 
@@ -59,7 +61,7 @@
 ## 快速安装
 
 1. 浏览器需已安装 **Tampermonkey**、**Violentmonkey** 或 **ScriptCat**。
-2. 点击 [**安装 `nodeseek-modern-board.user.js`**](https://raw.githubusercontent.com/youbilin/nodeseek-theme/main/themes/modern-board/dist/nodeseek-modern-board.user.js)，确认安装即可支持自动更新。
+2. 点击 [**安装 `nodeseek-modern-board.user.js`**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js)，确认安装即可支持自动更新。
 3. 打开 [nodeseek.com](https://www.nodeseek.com/) 立即生效；按 **`Alt + Shift + O`** 或在左下角头像菜单可随时临时切回原版。
 
 > [!NOTE]

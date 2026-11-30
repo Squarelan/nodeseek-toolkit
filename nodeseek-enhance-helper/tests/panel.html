@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NodeSeek 助手面板回归测试</title>
+    <style>
+        body { margin: 24px; font: 14px/1.6 system-ui, sans-serif; color: #1d1d1f; background: #f6f6f9; }
+        main { display: grid; grid-template-columns: minmax(360px, 1fr) 900px; gap: 24px; }
+        iframe { width: 900px; height: 860px; border: 1px solid #bbb; border-radius: 12px; }
+        a { color: #0071e3; margin-right: 12px; }
+        pre { white-space: pre-wrap; }
+        .pass { color: #1d8a3a; }
+        .fail { color: #d92d20; }
+    </style>
+    <script src="/panel-tests.js" defer></script>
+</head>
+<body>
+    <h1>助手面板回归测试</h1>
+    <p>运行真实助手脚本与浏览器 DOM；仅替代油猴存储、通知和远端请求。不会访问 NodeSeek。</p>
+    <p>
+        <a href="/fixture.html?theme=apple-ui&mode=light&visible=true">Apple 浅色预览</a>
+        <a href="/fixture.html?theme=apple-ui&mode=dark&visible=true">Apple 深色预览</a>
+        <a href="/fixture.html?theme=modern-board&mode=dark&visible=true">Board 深色预览</a>
+        <a href="/fixture.html?theme=tg&mode=light&visible=true">TG 浅色预览</a>
+    </p>
+    <button id="run" type="button">运行回归测试</button>
+    <main>
+        <section>
+            <p id="status" role="status">请点击运行，确保浏览器获得真实焦点后验证输入交互。</p>
+            <ol id="results"></ol>
+            <pre id="summary"></pre>
+        </section>
+        <iframe title="真实助手脚本测试页面"></iframe>
+    </main>
+</body>
+</html>

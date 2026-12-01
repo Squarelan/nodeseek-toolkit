@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的 Telegram Desktop / Web A 原生三栏客户端油猴主题**
 
-[![Version](https://img.shields.io/badge/Version-v1.1.4-3390EC?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.1.6-3390EC?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-4FAE4E?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Day_Classic_%7C_Night_Deep-17212B?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-6C7883?style=flat-square)](../../LICENSE)
@@ -15,7 +15,7 @@
 
 ---
 
-> 本页安装的是 NodeSeek Toolkit 局部修复版；保留上游主题设计与署名，修复记录见[更新日志](../../CHANGELOG.md)。
+> 本页安装的是 NodeSeek Toolkit 局部修复版；保留上游主题设计与署名，修复记录见[更新日志](../../CHANGELOG.md)。搭配增强助手 2.8.0 时，可从帖子行「预览」、从阅读页切换「树状视图」；用户资料指标、浏览历史与配置备份见[助手使用指南](../../../nodeseek-enhance-helper/README.md#新版使用指南)。
 
 ## 效果预览
 

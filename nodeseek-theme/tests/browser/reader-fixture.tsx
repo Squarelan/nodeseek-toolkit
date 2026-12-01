@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { DEFAULT_SETTINGS, configureStorageNamespace, loadDraft } from '../../shared/services/storage';
 import { seedPostCache } from '../../shared/services/api/post';
 import { seedUserBadge } from '../../shared/services/user-badges';
-import type { NsCommentItem, NsPostDetail, NsUser, SpaceTab } from '../../shared/types/nodeseek';
+import type { NsCommentItem, NsPostDetail, NsPostListItem, NsUser, SpaceTab } from '../../shared/types/nodeseek';
 
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme') || 'apple-ui';
@@ -23,13 +23,20 @@ window.addEventListener('unhandledrejection', event => { errors.push(String(even
 
 const avatar = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="%23aad4ee"/%3E%3C/svg%3E';
 const user: NsUser = { member_id: 900, member_name: '离线测试用户', rank: 1, coin: 100, stardust: 0, roles: [] };
+const listItems: NsPostListItem[] = [101, 202].map(postId => ({
+  postId, title: `离线主题回归 · 帖子 ${postId}`, href: `/post-${postId}-1`, authorUid: 901,
+  authorName: '离线楼主', authorAvatar: avatar, views: 120, commentsCount: 300, lastActiveRel: '离线示例',
+  categoryKey: 'tech', categoryName: '技术',
+}));
+const quoteTarget = (postId: number) => `/post-${postId}-1#1`;
 const comment = (postId: number, floor: number): NsCommentItem => ({
   commentId: postId * 1000 + floor,
   floorIndex: floor,
   poster: { uid: floor % 3 === 0 ? 901 : 902, name: floor % 3 === 0 ? '离线楼主' : '离线回复者', avatar, profile: '/space/901', roles: [] },
   time: { createdDate: '2026-11-30T00:00:00.000Z', createdDateFormated: '2026-11-30', createdDateRel: '离线示例' },
   markdown: floor === 0 ? `离线主题回归正文 ${postId}。\n\n只运行真实阅读组件，不连接 NodeSeek。` : `第 ${floor} 楼离线示例回复`,
-  html: `<p>${floor === 0 ? `离线主题回归正文 ${postId}。` : `第 ${floor} 楼离线示例回复`}</p>`,
+  html: (floor === 2 ? `<blockquote><p>@离线回复者 <a href="${quoteTarget(postId)}">#1</a></p></blockquote>` : '')
+    + `<p>${floor === 0 ? `离线主题回归正文 ${postId}。` : `第 ${floor} 楼离线示例回复`}</p>`,
   liked: false, disliked: false, upvoted: false, likeCount: 0, dislikeCount: 0, upvoteCount: 0,
 });
 const post = (postId: number, page = 1): NsPostDetail => ({
@@ -83,7 +90,8 @@ window.fetch = async (input, init) => {
     const config = { postData: post(Number(match[1]), Number(match[2])), commmentPerPage: 10 };
     const bytes = new TextEncoder().encode(JSON.stringify(config));
     const encoded = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
-    return new Response(`<script id="temp-script" type="text/plain">${encoded}</script>`, { headers: { 'Content-Type': 'text/html' } });
+    const floorHtml = helperMode ? config.postData.comments.map(c => `<div class="content-item" id="${c.floorIndex}" data-comment-id="${c.commentId}"><div class="info-author"><a href="/space/${c.poster.uid}">${c.poster.name}</a></div><article class="post-content">${c.html}</article></div>`).join('') : '';
+    return new Response(`<script id="temp-script" type="text/plain">${encoded}</script>${floorHtml}`, { headers: { 'Content-Type': 'text/html' } });
   }
   if (url.pathname === '/api/statistics/collection') {
     record('收藏请求已延迟；切到帖子 B 后点击「返回延迟收藏响应」。');
@@ -94,7 +102,10 @@ window.fetch = async (input, init) => {
   }
   if (/^\/api\/account\/getInfo\/\d+$/.test(url.pathname)) {
     const uid = Number(url.pathname.split('/').pop());
-    const detail = { ...user, member_id: uid };
+    const detail = { ...user, member_id: uid, rank: uid === 902 ? 2 : 5,
+      nPost: uid === 902 ? 0 : 3, nComment: uid === 902 ? 0 : 8,
+      created_at: new Date(Date.now() - (uid === 902 ? 4.5 : 8.5) * 86_400_000).toISOString(),
+    };
     if (helperMode && url.search === '?readme=1') {
       if (uid === 901) detail.member_name = '离线楼主';
       if (uid === 902) detail.member_name = '离线回复者';
@@ -124,6 +135,9 @@ if (theme === 'apple-ui') {
   ({ TgChatCanvas: Reader } = await import('../../themes/tg/src/components/TgChatCanvas'));
   if (helperMode) ({ SpaceSheet } = await import('../../themes/tg/src/components/SpaceSheet'));
 }
+const List: any = !helperMode ? null : theme === 'apple-ui' ? (await import('../../themes/apple-ui/src/components/FeedView')).FeedView
+  : theme === 'modern-board' ? (await import('../../themes/modern-board/src/components/StreamPane')).StreamPane
+  : (await import('../../themes/tg/src/components/TgChatListPane')).TgChatListPane;
 document.documentElement.setAttribute('data-ns-theme', mode);
 
 function Fixture() {
@@ -152,8 +166,20 @@ function Fixture() {
     onToast={(message: string) => record(message)}
   />;
   const activeStage = theme === 'tg' ? 'has-active-canvas' : theme === 'modern-board' ? 'has-active-post' : undefined;
+  const list = helperMode && List ? <List activeCategory="all" categories={[]} items={listItems} hotItems={[]} hotSort="composite" hotTimeRange="24h"
+    hotCategoryFilter="all" hotSampledCount={0} hotFetchedAt={null} rotateTopics={[]} loading={false} loadingMore={false}
+    hasMore={false} error={null} sort="replyTime" selectedIndex={-1} activePostId={null} readMap={{}}
+    settings={settings} officialBlockedNames={new Set<string>()} width={420} user={user} inboxMode={false} inboxTab="message"
+    activeDmPeerUid={null} inboxRefreshSeq={0} unreadCounts={{ message: 0, atMe: 0, reply: 0, all: 0 }}
+    onOpenPost={(id: number) => open(id)} onOpenSpace={noop} onOpenSettings={noop} onUpdateSettings={noop}
+    onChangeSort={noop} onChangeSearchCategory={noop} onChangeHotSort={noop} onChangeHotTimeRange={noop}
+    onChangeHotCategory={noop} onRefresh={noop} onLoadMore={noop} onOpenSpotlight={noop} onOpenCommunity={noop}
+    onOpenAssets={noop} onSelectCategory={noop} onToggleMobileMenu={noop} onOpenDrawer={noop} onChangeInboxTab={noop}
+    onSelectDmPeer={noop} onRefreshUnread={noop} onDecrementUnread={noop} onClearChannelUnread={noop}
+    onSearchPosts={noop} onOpenNewPost={noop} onToast={record} /> : null;
   return <div id={rootId} class={helperMode ? activeStage : undefined} data-theme={mode} data-reader-post={space ? undefined : selected.id}>
     {theme === 'apple-ui' ? reader : <main class={theme === 'tg' ? 'tg-stage-pane' : 'wb-stage-pane'} style={{ marginLeft: helperMode || focused ? 0 : '420px', minHeight: '100vh' }}>{reader}</main>}
+    {list}
     {SpaceSheet && <SpaceSheet uid={space?.uid ?? null} initialTab={space?.tab} me={user} extendedLevelEnabled={settings.extendedLevelEnabled}
       onClose={() => setSpace(null)} onOpenPost={(id, _title, floor) => open(id, floor)} onOpenLightbox={noop}
       onMessageUser={noop} onTransferUser={noop} onOpenAssets={noop} onToast={record} />}
@@ -238,6 +264,47 @@ async function runHelperRegressions(test: RunTest) {
     editor.value = text;
     editor.dispatchEvent(new Event('input', { bubbles: true }));
   };
+
+  await test('真实主题阅读器按同帖引用归组，并显示作者资料指标', async () => {
+    await openPost(101);
+    const root = element(`#${rootId}`);
+    const treeButton = () => root.querySelector<HTMLButtonElement>('.ns-pp-reader > button');
+    await until(() => treeButton()?.textContent === '树状视图', '阅读页缺少树状视图入口');
+    treeButton()!.click();
+    try {
+      await until(() => root.querySelector('.ns-pp-reader [data-pp-floor="1"] [data-pp-floor="2"]'), '第 2 楼未归入引用的第 1 楼');
+    } finally {
+      if (treeButton()?.textContent === '平铺视图') treeButton()!.click();
+    }
+    for (const [floor, uid, level, score] of [[1, 902, 2, 0], [3, 901, 5, 11]]) {
+      const author = element(`[data-floor="${floor}"] [data-author-uid="${uid}"]`, root);
+      author.scrollIntoView({ block: 'center' });
+      await until(() => {
+        const badge = author.nextElementSibling;
+        return badge?.matches('.ns-helper-profile-stats') && badge.textContent?.includes(`等级 ${level}`) &&
+          badge.textContent?.includes(`助手活跃分 ${score}`) && /注册 \d+ 天/.test(badge.textContent);
+      }, `第 ${floor} 楼 UID ${uid} 的等级、天数或活跃分错误`);
+    }
+  });
+
+  await test('列表展开预览后留在原帖，原标题仍能导航', async () => {
+    await openPost(101);
+    const root = element(`#${rootId}`);
+    const title = () => theme === 'apple-ui' ? root.querySelector<HTMLElement>('[data-post-id="202"] .ns-post-title') :
+      root.querySelector<HTMLElement>('a:is(.wb-row-title,.tg-chat-title)[href="/post-202-1"]');
+    await until(title, '缺少帖子 B 的原标题');
+    const row = title()!.closest<HTMLElement>('article, .tg-chat-row')!;
+    const preview = () => row.querySelector<HTMLButtonElement>('.ns-pp-trigger');
+    await until(preview, '列表行缺少预览按钮');
+    preview()!.click();
+    const panel = () => row.nextElementSibling?.matches('.ns-pp-panel') ? row.nextElementSibling : null;
+    await until(() => panel()?.textContent?.includes('离线主题回归正文 202') && panel()?.textContent?.includes('第 1 楼离线示例回复'), '预览未显示 B 的正文与评论');
+    assert(root.dataset.readerPost === '101', '展开预览误切换阅读器');
+    panel()!.querySelectorAll<HTMLButtonElement>('button').forEach(button => { if (button.textContent === '收起') button.click(); });
+    assert(!panel(), '预览未收起');
+    title()!.click();
+    await until(() => root.dataset.readerPost === '202', '原标题未打开 B');
+  });
 
   await test('常用回复替换选区，保留引用并按帖继续草稿', async () => {
     await openPost(101);

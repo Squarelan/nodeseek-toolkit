@@ -721,6 +721,7 @@ export function FeedView({
                   key={item.postId}
                   role="listitem"
                   data-row-idx={idx}
+                  data-post-id={item.postId}
                   data-author-uid={item.authorUid || undefined}
                   class={`ns-post-row${isRead && unreadDelta === 0 && !isHotView ? ' is-read' : ''}${isSelected ? ' is-selected' : ''}${isHotView ? ' is-hot-row' : ''}${endedLottery ? ' is-ended-lottery' : ''}`}
                   onMouseEnter={() => schedulePrefetch(item.postId)}
@@ -795,7 +796,7 @@ export function FeedView({
                           if (item.authorUid) onOpenSpace(item.authorUid);
                         }}
                       >
-                        <span class="ns-post-author">{item.authorName}</span>
+                        <span class="ns-post-author" data-author-uid={item.authorUid || undefined}>{item.authorName}</span>
                         <UserInlineBadges
                           uid={item.authorUid}
                           extendedLevelEnabled={settings.extendedLevelEnabled}

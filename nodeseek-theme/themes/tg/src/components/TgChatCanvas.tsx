@@ -309,7 +309,6 @@ export function TgChatCanvas({
       const hasFloorTarget = Boolean((expectedFloor && expectedFloor > 0) || (expectedCommentId && expectedCommentId > 0));
 
       setError(null);
-      setReplyTarget(null);
       setOnlyOp(false);
       if (progressBarRef.current) progressBarRef.current.style.transform = 'scaleX(0)';
       quickJumpRef.current?.classList.remove('is-visible');
@@ -436,6 +435,7 @@ export function TgChatCanvas({
   useEffect(() => {
     const hasFloorTarget = Boolean((targetFloor && targetFloor > 0) || (targetCommentId && targetCommentId > 0));
     const initialPage = targetFloor && targetFloor > 0 ? Math.floor((targetFloor - 1) / 10) + 1 : 1;
+    setReplyTarget(target => target?.postId === postId ? target : null);
     void loadPost(postId, initialPage, hasFloorTarget, targetFloor, targetCommentId);
     return () => {
       abortRef.current?.abort();
@@ -1674,6 +1674,7 @@ export function TgChatCanvas({
                           <div class="tg-op-author-line">
                             <span
                               class="tg-peer-name"
+                              data-author-uid={opComment.poster.uid}
                               style={{ color: peerColorVar(opComment.poster.uid) }}
                             >
                               {opComment.poster.name}
@@ -1816,6 +1817,7 @@ export function TgChatCanvas({
                           class="tg-msg-act"
                           onClick={() =>
                             setReplyTarget({
+                              postId: activePost.postId,
                               mode: 'quote',
                               floorIndex: 0,
                               commentId: opComment.commentId,
@@ -1832,6 +1834,7 @@ export function TgChatCanvas({
                           class="tg-msg-act is-primary"
                           onClick={() =>
                             setReplyTarget({
+                              postId: activePost.postId,
                               mode: 'reply',
                               floorIndex: 0,
                               commentId: opComment.commentId,
@@ -1891,6 +1894,7 @@ export function TgChatCanvas({
                   {replyComments.map((c) => (
                     <TgMessageBubble
                       key={c.commentId}
+                      postId={activePost.postId}
                       comment={c}
                       isOutgoing={Boolean(alignMeRight && c.poster.isMe)}
                       highlighted={highlightedFloor === c.floorIndex}
@@ -1966,12 +1970,13 @@ export function TgChatCanvas({
       {/* Docked Telegram Bottom Reply Composer */}
       <div class="tg-composer-wrap">
         <ReplyComposer
+          key={postId}
           postId={postId}
           locked={Boolean(activePost?.locked)}
           isLoggedIn={Boolean(user)}
-          replyTarget={replyTarget}
+          replyTarget={replyTarget?.postId === postId ? replyTarget : null}
           settings={settings}
-          onClearTarget={() => setReplyTarget(null)}
+          onClearTarget={() => setReplyTarget(target => target?.postId === postId ? null : target)}
           onSubmitComment={handleSubmitComment}
           onSaveNodeImageKey={onSaveNodeImageKey}
           onToast={onToast}

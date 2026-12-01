@@ -12,10 +12,10 @@
 
 | 脚本 | 版本 | 说明 | 安装 |
 | :--- | :-: | :--- | :-: |
-| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.1 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
-| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.8 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
-| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.4 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手 | v2.7.11 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.2 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
+| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.9 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
+| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.5 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| 🧩 增强助手 | v2.7.12 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -24,8 +24,8 @@
 | 组合 | 效果 |
 | :--- | :--- |
 | 只装主题 | 纯主题体验（零闪现 SPA 壳层，自带签到、收件箱等） |
-| 只装助手 | 原版站点 + 助手侧边栏（签到 / 交易 / 抽奖 / 关键字监控 / 自动翻页） |
-| 两者同装 | 主题界面 + 助手面板，深浅色自动跟随主题，已浏览标红作用于主题渲染的链接 |
+| 只装助手 | 原版站点 + 助手面板，可设置常用回复、用户备注与好友星标 |
+| 两者同装 | 深浅色随主题切换，常用回复接入主题编辑器，用户标记显示在主题资料卡和楼层旁 |
 
 ---
 
@@ -48,7 +48,7 @@
 
 ## 🔧 适配原则
 
-- **最小侵入适配**：助手读取主题已有的前缀类 `ns-apple-*` / `ns-board-*` / `ns-tg-*`、`data-ns-theme` 属性和 `#ns-*-mount` 挂载容器，主题无需为助手增加专用接口。`nodeseek-theme/` 仅包含已确认缺陷的局部修复，详见[主题更新日志](nodeseek-theme/CHANGELOG.md)。
+- **最小侵入适配**。助手读取主题的前缀类、`data-ns-theme` 和挂载容器，复用回复框原有输入事件。主题在楼层用户名上提供 `data-author-uid`，供助手匹配本地备注与好友星标。 [主题更新日志](nodeseek-theme/CHANGELOG.md)
 - **助手模块化**：功能按模块分区，可单独裁剪，详见 [nodeseek-enhance-helper/README.md](nodeseek-enhance-helper/README.md)。
 
 ---

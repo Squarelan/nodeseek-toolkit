@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.11
+// @version      2.7.12
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -34,6 +34,8 @@
  *   WinCheck    中奖检测
  *   Keyword     关键字监控
  *   AutoPage    自动翻页（支持 NodeSeek 路径分页 /page-{n}）
+ *   ReplyTemplates  常用回复模板及编辑器入口
+ *   UserMarks   按 UID 管理本地备注和好友星标
  *   Sidebar     侧边栏 UI
  *   Main        初始化编排
  *
@@ -53,6 +55,8 @@
         WIN_CHECK_KEY: 'ns_win_check',
         KEYWORD_KEY: 'ns_keywords',
         SETTINGS_KEY: 'ns_settings',
+        REPLY_TEMPLATES_KEY: 'ns_reply_templates',
+        USER_MARKS_KEY: 'ns_user_marks',
         KEYWORD_NOTIFIED_KEY: 'ns_keyword_notified',
         RANDOM_MODE: true,
         TRADE_COUNT: 5,
@@ -102,14 +106,39 @@
             GM_setValue(Config.KEYWORD_KEY, { exact, fuzzy });
         };
 
-        return { getSettings, saveSetting, getSetting, getScale, getSidebarVisible, setSidebarVisible, getKeywords, saveKeywords };
+        const getReplyTemplates = () => {
+            try {
+                const saved = GM_getValue(Config.REPLY_TEMPLATES_KEY);
+                return Array.isArray(saved) ? saved.filter(item =>
+                    typeof item?.id === 'string' && typeof item.name === 'string' && typeof item.text === 'string') : [];
+            } catch { return []; }
+        };
+        const saveReplyTemplates = (templates) => GM_setValue(Config.REPLY_TEMPLATES_KEY, templates);
+
+        const getUserMarks = () => {
+            try {
+                const saved = GM_getValue(Config.USER_MARKS_KEY);
+                return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+            } catch { return {}; }
+        };
+        const saveUserMark = (uid, mark) => {
+            const marks = { ...getUserMarks() };
+            if (mark) marks[uid] = mark;
+            else delete marks[uid];
+            GM_setValue(Config.USER_MARKS_KEY, marks);
+        };
+
+        return {
+            getSettings, saveSetting, getSetting, getScale, getSidebarVisible, setSidebarVisible, getKeywords, saveKeywords,
+            getReplyTemplates, saveReplyTemplates, getUserMarks, saveUserMark
+        };
     })();
 
     // ==================== 模块：Theme（主题适配桥） ====================
     // 注册表与上游仓库 nodeseek-theme 的 shared/bootstrap/prepaint.ts 对齐：
     // 每个主题会在 <html> 上打前缀类（xxx-active / xxx-tier3）并在切换深浅色时
     // 更新 <html data-ns-theme="light|dark">，这是官方预留的检测接口。
-    // 因此适配全部在助手侧完成，主题脚本零改动。
+    // 回复模板复用主题编辑器，楼层标记通过用户名上的 data-author-uid 定位。
     const Theme = (() => {
         const REGISTRY = [
             { id: 'apple-ui',     prefix: 'ns-apple', mount: 'ns-apple-mount', name: 'Apple UI',     stateKey: 'nsApple' },
@@ -205,7 +234,7 @@
     //     助手必须高于它才能在主题下显示
     GM_addStyle(`
         /* ===== 设计变量（浅色 Ceramic / 深色 Obsidian） ===== */
-        .ns-sidebar, .ns-toggle-btn {
+        .ns-sidebar, .ns-toggle-btn, .ns-helper-reply-menu {
             --ns-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
             --ns-surface: #ffffff;
             --ns-elevated: #f6f6f9;
@@ -235,7 +264,8 @@
             --ns-shadow-pill: 0 1px 3px rgba(0,0,0,0.1), 0 0.5px 1px rgba(0,0,0,0.06);
         }
         :where(html.ns-helper-dark) .ns-sidebar,
-        :where(html.ns-helper-dark) .ns-toggle-btn {
+        :where(html.ns-helper-dark) .ns-toggle-btn,
+        :where(html.ns-helper-dark) .ns-helper-reply-menu {
             --ns-surface: #1c1c1e;
             --ns-elevated: #252528;
             --ns-hover: rgba(255,255,255,0.05);
@@ -355,6 +385,71 @@
         .ns-card.collapsed .ns-card-body { display: none; }
         .ns-card.collapsed .ns-card-header { border-bottom: none; }
         .ns-card-body { min-width: 0; }
+
+        .ns-sidebar .ns-form-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .ns-sidebar .ns-form-actions button:disabled { opacity: 0.5; cursor: default; }
+        .ns-sidebar .ns-form-status { display: block; color: var(--ns-text-2); }
+        .ns-sidebar .ns-form-status:not(:empty) { margin-top: 6px; }
+        .ns-sidebar textarea.ns-input { display: block; resize: vertical; }
+
+        /* ===== 回复模板菜单 ===== */
+        .ns-helper-reply-menu {
+            position: fixed;
+            z-index: 100000;
+            color: var(--ns-text);
+            font: 500 12px/1.4 var(--ns-font);
+        }
+        .ns-helper-reply-menu summary, .ns-helper-reply-options {
+            background: var(--ns-surface);
+            border: 1px solid var(--ns-card-outline);
+            border-radius: 8px;
+            box-shadow: var(--ns-shadow);
+        }
+        .ns-helper-reply-menu summary { cursor: pointer; padding: 5px 9px; }
+        .ns-helper-reply-options {
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 4px);
+            box-sizing: border-box;
+            width: min(210px, calc(100vw - 16px));
+            max-height: var(--ns-reply-menu-height, 200px);
+            overflow-y: auto;
+            padding: 4px;
+        }
+        .ns-helper-reply-menu.ns-open-down .ns-helper-reply-options { top: calc(100% + 4px); bottom: auto; }
+        .ns-helper-reply-options button {
+            display: block;
+            width: 100%;
+            padding: 6px 8px;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            text-align: start;
+            overflow-wrap: anywhere;
+            cursor: pointer;
+        }
+        .ns-helper-reply-options button:hover { background: var(--ns-hover); }
+
+        /* ===== 本地用户标记 ===== */
+        [data-ns-helper-user-label]::after {
+            content: attr(data-ns-helper-user-label);
+            display: inline-block;
+            flex-shrink: 1;
+            max-width: min(11em, 36vw);
+            margin-inline-start: 5px;
+            padding: 0 5px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            vertical-align: middle;
+            border-radius: 5px;
+            background: #e5f0fc;
+            color: #0054a5;
+            font: 500 11px/1.6 system-ui, sans-serif;
+        }
+        :where(html.ns-helper-dark) [data-ns-helper-user-label]::after { background: #1c3551; color: #afd6ff; }
 
         /* ===== 列表条目 ===== */
         .ns-item {
@@ -904,6 +999,291 @@
         return { getAutoPageInterval, goToNextPage, startAutoPage, stopAutoPage };
     })();
 
+    // ==================== 模块：ReplyTemplates（常用回复） ====================
+    const ReplyTemplates = (() => {
+        const installCard = (card) => {
+            const select = card.querySelector('#ns-reply-template-select');
+            const name = card.querySelector('#ns-reply-template-name');
+            const text = card.querySelector('#ns-reply-template-text');
+            const remove = card.querySelector('#ns-reply-template-delete');
+            const status = card.querySelector('[role="status"]');
+            const load = () => {
+                const template = Store.getReplyTemplates().find(item => item.id === select.value);
+                name.value = template?.name ?? '';
+                text.value = template?.text ?? '';
+                remove.disabled = !template;
+                status.textContent = '';
+            };
+            const render = (selected = '') => {
+                select.replaceChildren(new Option('新建模板', ''), ...Store.getReplyTemplates().map(item => new Option(item.name, item.id)));
+                select.value = selected;
+                load();
+            };
+            select.addEventListener('change', load);
+            card.querySelector('#ns-reply-template-save').onclick = () => {
+                const title = name.value.trim();
+                if (!title || !text.value.trim()) {
+                    status.textContent = '请填写模板名称和内容。';
+                    return;
+                }
+                const templates = Store.getReplyTemplates();
+                const index = templates.findIndex(item => item.id === select.value);
+                const template = { id: index < 0 ? crypto.randomUUID() : templates[index].id, name: title, text: text.value };
+                if (index < 0) templates.push(template);
+                else templates[index] = template;
+                Store.saveReplyTemplates(templates);
+                render(template.id);
+                status.textContent = '已保存。';
+            };
+            remove.onclick = () => {
+                if (!select.value) return;
+                Store.saveReplyTemplates(Store.getReplyTemplates().filter(item => item.id !== select.value));
+                render();
+                status.textContent = '已删除。';
+            };
+            render();
+        };
+
+        const isReplyEditor = (field) => {
+            if (!(field instanceof HTMLTextAreaElement) || !field.isConnected || field.matches(':disabled, [readonly]') ||
+                field.closest('.ns-sidebar, [aria-hidden="true"], [inert]')) return false;
+            const themeRoot = field.closest('#ns-apple-root, #ns-board-root, #ns-tg-root');
+            if (themeRoot) {
+                return field.matches('.ns-composer-textarea') &&
+                    !!field.closest('.ns-sheet-panel, .tg-composer-wrap') &&
+                    !field.closest('[aria-label="收件箱与私信"]');
+            }
+            // 原站用用户主动聚焦的帖子文本域，跳过已由主题接管的页面。
+            return !Theme.active && /^\/post-\d+(?:-\d+)?(?:\.html)?\/?$/.test(location.pathname);
+        };
+
+        const installMenu = () => {
+            const menu = document.createElement('details');
+            menu.className = 'ns-helper-reply-menu';
+            menu.hidden = true;
+            menu.innerHTML = '<summary>常用回复</summary><div class="ns-helper-reply-options"></div>';
+            const trigger = menu.querySelector('summary');
+            const options = menu.querySelector('.ns-helper-reply-options');
+            document.body.appendChild(menu);
+            let target = null;
+            let frame = null;
+            const clear = () => {
+                target = null;
+                menu.hidden = true;
+                menu.open = false;
+                observer.disconnect();
+                resizeObserver?.disconnect();
+            };
+            const isCurrent = () => target && target.path === location.pathname && isReplyEditor(target.editor);
+            const positionMenu = () => {
+                if (!isCurrent()) { clear(); return; }
+                const rect = target.editor.getBoundingClientRect();
+                const viewport = window.visualViewport;
+                const left = viewport?.offsetLeft ?? 0;
+                const top = viewport?.offsetTop ?? 0;
+                const width = viewport?.width ?? document.documentElement.clientWidth;
+                const height = viewport?.height ?? window.innerHeight;
+                if (!rect.width || !rect.height || rect.bottom <= top || rect.top >= top + height ||
+                    rect.right <= left || rect.left >= left + width || getComputedStyle(target.editor).visibility !== 'visible') {
+                    menu.hidden = true;
+                    menu.open = false;
+                    return;
+                }
+                menu.hidden = false;
+                const menuWidth = Math.min(210, width - 16);
+                const anchorRight = Math.max(left + menuWidth + 8, Math.min(left + width - 8, rect.right));
+                const triggerHeight = trigger.offsetHeight;
+                const y = Math.max(top + 8, Math.min(top + height - triggerHeight - 8, rect.top - triggerHeight - 4));
+                const spaceAbove = y - top - 12;
+                const spaceBelow = top + height - y - triggerHeight - 12;
+                menu.style.right = `${document.documentElement.clientWidth - anchorRight}px`;
+                menu.style.top = `${y}px`;
+                menu.classList.toggle('ns-open-down', spaceBelow > spaceAbove);
+                options.style.width = `${menuWidth}px`;
+                menu.style.setProperty('--ns-reply-menu-height', `${Math.min(220, Math.max(spaceAbove, spaceBelow))}px`);
+            };
+            const schedulePosition = () => {
+                if (!target || frame !== null) return;
+                frame = window.requestAnimationFrame(() => { frame = null; if (target) positionMenu(); });
+            };
+            const observer = new MutationObserver(() => {
+                if (!isCurrent()) clear();
+                else schedulePosition();
+            });
+            const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedulePosition);
+
+            const activate = (editor) => {
+                if (target?.editor === editor && target.path === location.pathname) return;
+                clear();
+                const templates = Store.getReplyTemplates();
+                if (!templates.length) return;
+                const context = { editor, path: location.pathname };
+                target = context;
+                options.replaceChildren(...templates.map(item => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.textContent = item.name;
+                    button.onclick = () => {
+                        if (target !== context) return;
+                        // 点击时复核视口和可见性，关闭中的编辑器可能仍在 DOM 里。
+                        positionMenu();
+                        if (menu.hidden) { clear(); return; }
+                        const template = Store.getReplyTemplates().find(saved => saved.id === item.id);
+                        if (!template) { clear(); return; }
+                        const { selectionStart, selectionEnd } = editor;
+                        menu.open = false;
+                        editor.focus({ preventScroll: true });
+                        editor.setRangeText(template.text, selectionStart, selectionEnd, 'end');
+                        editor.dispatchEvent(new Event('input', { bubbles: true }));
+                    };
+                    return button;
+                }));
+                observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-hidden', 'disabled', 'readonly', 'inert'] });
+                resizeObserver?.observe(editor);
+                positionMenu();
+            };
+            document.addEventListener('focusin', (event) => {
+                if (isReplyEditor(event.target)) activate(event.target);
+                else if (!menu.contains(event.target)) clear();
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key !== 'ArrowDown' || !event.altKey || event.target !== target?.editor || menu.hidden) return;
+                event.preventDefault();
+                menu.open = true;
+                options.querySelector('button')?.focus();
+            });
+            trigger.title = '常用回复（Alt + ↓）';
+            document.addEventListener('pointerdown', (event) => {
+                if (target && event.target !== target.editor && !menu.contains(event.target)) clear();
+            }, true);
+            menu.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape' || !menu.open) return;
+                event.preventDefault();
+                event.stopPropagation();
+                menu.open = false;
+                if (isCurrent()) target.editor.focus({ preventScroll: true });
+            });
+            window.addEventListener('popstate', clear);
+            window.addEventListener('scroll', schedulePosition, true);
+            window.addEventListener('resize', schedulePosition);
+            window.visualViewport?.addEventListener('resize', schedulePosition);
+            window.visualViewport?.addEventListener('scroll', schedulePosition);
+            if (isReplyEditor(document.activeElement)) activate(document.activeElement);
+        };
+
+        return { installCard, installMenu };
+    })();
+
+    // ==================== 模块：UserMarks（本地用户备注与好友标记） ====================
+    const UserMarks = (() => {
+        const authorSelector = ':is(a, button, span)[data-author-uid]:not(article *, .post-content *, .ns-prose *)';
+        const nativeAuthorSelector = '.info-author a[href*="/space/"], .user-card .Username[href*="/space/"], ' +
+            '.user-card .Username a[href*="/space/"], .hover-user-card a[href*="/space/"], ' +
+            '.content-item a[href*="/space/"]:not(article *, .post-content *)';
+        const profileHeaderSelector = '.ns-sheet-layer.is-open [role="dialog"][aria-label="用户主页"] .ns-sheet-header';
+        const labelAttribute = 'data-ns-helper-user-label';
+
+        const normalizeUid = (value) => {
+            if (!/^\d+$/.test(value)) return '';
+            const number = Number(value);
+            return Number.isSafeInteger(number) && number > 0 ? String(number) : '';
+        };
+        const uidFromPath = (path) => normalizeUid(/^\/space\/(\d+)(?:\.html)?\/?$/.exec(path)?.[1] ?? '');
+        const uidFromLink = (link) => {
+            if (!link?.getAttribute('href')) return '';
+            try {
+                const url = new URL(link.href, location.origin);
+                return url.origin === location.origin ? uidFromPath(url.pathname) : '';
+            } catch { return ''; }
+        };
+        const profileUid = (header) => uidFromLink(header?.querySelector(':scope > a[href]'));
+        const label = (mark) => [mark?.friend === true ? '★ 好友' : '', typeof mark?.note === 'string' ? mark.note : ''].filter(Boolean).join(' · ');
+
+        const refresh = () => {
+            const marks = Store.getUserMarks();
+            const labels = new Map();
+            if (Object.keys(marks).length) {
+                for (const author of document.querySelectorAll(`${authorSelector}, ${nativeAuthorSelector}`)) {
+                    const uid = author.matches(authorSelector) ? normalizeUid(author.dataset.authorUid) : uidFromLink(author);
+                    const text = label(marks[uid]);
+                    if (text) labels.set(author, text);
+                }
+                for (const header of document.querySelectorAll(profileHeaderSelector)) {
+                    const title = header.querySelector('.ns-sheet-header-left strong');
+                    const text = label(marks[profileUid(header)]);
+                    if (title && text) labels.set(title, text);
+                }
+            }
+            for (const node of document.querySelectorAll(`[${labelAttribute}]`)) {
+                if (!labels.has(node)) node.removeAttribute(labelAttribute);
+            }
+            for (const [node, text] of labels) {
+                if (node.getAttribute(labelAttribute) !== text) node.setAttribute(labelAttribute, text);
+            }
+        };
+
+        const installCard = (card) => {
+            const select = card.querySelector('#ns-user-mark-select');
+            const uidInput = card.querySelector('#ns-user-mark-uid');
+            const note = card.querySelector('#ns-user-mark-note');
+            const friend = card.querySelector('#ns-user-mark-friend');
+            const status = card.querySelector('[role="status"]');
+            const load = (uid) => {
+                const mark = Store.getUserMarks()[uid];
+                uidInput.value = uid;
+                note.value = typeof mark?.note === 'string' ? mark.note : '';
+                friend.checked = mark?.friend === true;
+                note.defaultValue = note.value;
+                friend.defaultChecked = friend.checked;
+                select.value = mark ? uid : '';
+                status.textContent = '';
+            };
+            const render = (uid = '') => {
+                const options = Object.entries(Store.getUserMarks()).filter(([id]) => normalizeUid(id) === id)
+                    .map(([id, mark]) => new Option(`UID ${id} · ${label(mark)}`, id));
+                select.replaceChildren(new Option('选择已保存用户', ''), ...options);
+                load(uid);
+            };
+            select.addEventListener('change', () => load(select.value));
+            uidInput.addEventListener('change', () => {
+                const uid = normalizeUid(uidInput.value.trim());
+                const hasEdits = note.value !== note.defaultValue || friend.checked !== friend.defaultChecked;
+                if (uid && !hasEdits) load(uid);
+                else select.value = '';
+            });
+            card.querySelector('#ns-user-mark-current').onclick = () => {
+                const header = document.querySelector(profileHeaderSelector);
+                const uid = profileUid(header) || uidFromPath(location.pathname);
+                if (uid) load(uid);
+                else status.textContent = '打开用户资料，或输入 UID。';
+            };
+            card.querySelector('#ns-user-mark-save').onclick = () => {
+                const uid = normalizeUid(uidInput.value.trim());
+                if (!uid) { status.textContent = '请输入有效的数字 UID。'; return; }
+                const mark = { note: note.value.trim(), friend: friend.checked };
+                if (!mark.note && !mark.friend) { status.textContent = '填写备注或勾选好友。'; return; }
+                Store.saveUserMark(uid, mark);
+                render(uid);
+                refresh();
+                status.textContent = '已保存。';
+            };
+            card.querySelector('#ns-user-mark-delete').onclick = () => {
+                const uid = normalizeUid(uidInput.value.trim());
+                if (!uid || !Store.getUserMarks()[uid]) { status.textContent = '该 UID 没有已保存的标记。'; return; }
+                Store.saveUserMark(uid, null);
+                render();
+                refresh();
+                status.textContent = '已删除。';
+            };
+            render();
+            refresh();
+            const observer = new MutationObserver(refresh);
+            observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-author-uid', 'href', 'aria-hidden'] });
+        };
+
+        return { installCard };
+    })();
+
     // ==================== 模块：Sidebar（侧边栏 UI） ====================
     const Sidebar = (() => {
         let sidebarInstance = null;
@@ -928,21 +1308,27 @@
             const x = clamp(position ? position.x : width - 8 - btn.offsetWidth, 8, width - 8 - btn.offsetWidth);
             const y = clamp(position ? position.y : 60, 8, height - 8 - btn.offsetHeight);
             if (position) position = { x, y };
-            btn.style.left = x + 'px';
-            btn.style.right = 'auto';
-            btn.style.top = y + 'px';
+            // 尺寸事件有时延迟到下一次绘制。视口约束交给 CSS，回调只需重新选择展开方向。
+            const buttonWidth = btn.offsetWidth, buttonHeight = btn.offsetHeight;
+            const anchorX = `clamp(8px, ${x}px, 100% - ${buttonWidth + 8}px)`;
+            const anchorY = `clamp(8px, ${y}px, 100% - ${buttonHeight + 8}px)`;
+            btn.style.left = position ? anchorX : 'auto';
+            btn.style.right = position ? 'auto' : '8px';
+            btn.style.top = anchorY;
             const scale = Store.getScale() / 100;
-            sidebar.style.maxWidth = Math.max(1, (width - 16) / scale) + 'px';
-            const below = Math.max(0, height - y - btn.offsetHeight - 16);
-            const above = Math.max(0, y - 16);
+            sidebar.style.maxWidth = `calc((100% - 16px) / ${scale})`;
+            const below = height - y - buttonHeight - 16;
+            const above = y - 16;
             const upwards = below < Math.min(240, sidebar.scrollHeight * scale) && above > below;
-            sidebar.style.maxHeight = Math.max(1, (upwards ? above : below) / scale) + 'px';
-            const panelWidth = sidebar.offsetWidth, panelHeight = sidebar.offsetHeight;
-            const alignRight = x + panelWidth * scale > width - 8;
-            const left = clamp(alignRight ? x + btn.offsetWidth - panelWidth * scale : x, 8, width - 8 - panelWidth * scale);
-            sidebar.style.left = (left + (alignRight ? panelWidth * scale - panelWidth : 0)) + 'px';
-            sidebar.style.right = 'auto';
-            sidebar.style.top = (upwards ? y - 8 - panelHeight : y + btn.offsetHeight + 8) + 'px';
+            const availableHeight = upwards ? `${anchorY} - 16px` : `100% - ${anchorY} - ${buttonHeight + 16}px`;
+            sidebar.style.maxHeight = `max(1px, (${availableHeight}) / ${scale})`;
+            const panelWidth = sidebar.offsetWidth * scale;
+            const alignRight = !position || x + panelWidth > width - 8;
+            const endInset = position ? `100% - ${anchorX} - ${buttonWidth}px` : '8px';
+            sidebar.style.left = alignRight ? 'auto' : `clamp(8px, ${anchorX}, 100% - ${panelWidth + 8}px)`;
+            sidebar.style.right = alignRight ? `clamp(8px, ${endInset}, 100% - ${panelWidth + 8}px)` : 'auto';
+            sidebar.style.top = upwards ? 'auto' : `calc(${anchorY} + ${buttonHeight + 8}px)`;
+            sidebar.style.bottom = upwards ? `calc(100% - ${anchorY} + 8px)` : 'auto';
             sidebar.style.transformOrigin = `${upwards ? 'bottom' : 'top'} ${alignRight ? 'right' : 'left'}`;
             sidebar.style.setProperty('--ns-slide-x', alignRight ? '16px' : '-16px');
         };
@@ -1181,6 +1567,56 @@
                         </div>
                     </div>
                 </div>
+                <div class="ns-card" data-card="reply-templates">
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>💬 常用回复</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-body">
+                        <div class="ns-panel">
+                            <div class="ns-group">
+                                <label class="ns-label" for="ns-reply-template-select">回复模板</label>
+                                <select class="ns-input" id="ns-reply-template-select"></select>
+                            </div>
+                            <div class="ns-group">
+                                <label class="ns-label" for="ns-reply-template-name">模板名称</label>
+                                <input class="ns-input" type="text" id="ns-reply-template-name">
+                            </div>
+                            <div class="ns-group">
+                                <label class="ns-label" for="ns-reply-template-text">模板内容</label>
+                                <textarea class="ns-input" id="ns-reply-template-text" rows="3"></textarea>
+                            </div>
+                            <div class="ns-form-actions">
+                                <button class="ns-btn green" type="button" id="ns-reply-template-save">保存模板</button>
+                                <button class="ns-btn" type="button" id="ns-reply-template-delete">删除模板</button>
+                            </div>
+                            <span class="ns-form-status" role="status"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="ns-card" data-card="user-marks">
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>☆ 用户标记</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-body">
+                        <div class="ns-panel">
+                            <div class="ns-group">
+                                <label class="ns-label" for="ns-user-mark-select">已标记的用户</label>
+                                <select class="ns-input" id="ns-user-mark-select"></select>
+                            </div>
+                            <div class="ns-group">
+                                <label class="ns-label" for="ns-user-mark-uid">用户 UID</label>
+                                <input class="ns-input" id="ns-user-mark-uid" type="text" inputmode="numeric">
+                            </div>
+                            <div class="ns-group">
+                                <label class="ns-label" for="ns-user-mark-note">本地备注</label>
+                                <textarea class="ns-input" id="ns-user-mark-note" rows="2"></textarea>
+                            </div>
+                            <div class="ns-group"><label><input id="ns-user-mark-friend" type="checkbox"> 标为好友</label></div>
+                            <div class="ns-form-actions">
+                                <button class="ns-btn green" type="button" id="ns-user-mark-save">保存标记</button>
+                                <button class="ns-btn" type="button" id="ns-user-mark-current">使用当前资料的 UID</button>
+                                <button class="ns-btn" type="button" id="ns-user-mark-delete">删除标记</button>
+                            </div>
+                            <span class="ns-form-status" role="status"></span>
+                        </div>
+                    </div>
+                </div>
                 <div class="ns-card keyword" data-card="keyword">
                     <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>🔍 关键字监控</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body"><div class="ns-empty ns-loading">监控中...</div></div>
@@ -1212,7 +1648,8 @@
                 collapse();
             });
 
-            // 卡片折叠记忆：设置默认收起，其余卡片默认展开。
+            // 新增的设置入口默认收起，各卡片沿用独立的折叠记忆。
+            const collapsedByDefault = ['settings', 'reply-templates', 'user-marks'];
             sidebar.querySelectorAll('.ns-card-header').forEach(h => {
                 const card = h.closest('.ns-card'), toggle = h.querySelector('.ns-card-toggle');
                 const saved = Store.getSetting('collapsedCards', {});
@@ -1223,7 +1660,7 @@
                 };
                 h.setAttribute('role', 'button');
                 h.tabIndex = 0;
-                updateCollapsed(saved?.[card.dataset.card] ?? (card.dataset.card === 'settings'));
+                updateCollapsed(saved?.[card.dataset.card] ?? collapsedByDefault.includes(card.dataset.card));
                 h.onclick = () => {
                     const collapsed = !card.classList.contains('collapsed');
                     updateCollapsed(collapsed);
@@ -1261,6 +1698,8 @@
                 setTimeout(() => e.target.textContent = '保存关键字', 1500);
             };
 
+            ReplyTemplates.installCard(sidebar.querySelector('[data-card="reply-templates"]'));
+            UserMarks.installCard(sidebar.querySelector('[data-card="user-marks"]'));
             sidebarInstance = sidebar;
             return sidebar;
         };
@@ -1329,7 +1768,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.11' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.7.12' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         Visited.trackCurrentPost();
@@ -1353,6 +1792,7 @@
             Sidebar.installPositioning();
             Sidebar.installOutsideClose(toggleBtn);
             Sidebar.installHoverPeek();
+            ReplyTemplates.installMenu();
             await Sidebar.loadSidebarData(sidebar);
             if (Config.AUTO_PAGE_ENABLED) AutoPage.startAutoPage();
         }, 500);

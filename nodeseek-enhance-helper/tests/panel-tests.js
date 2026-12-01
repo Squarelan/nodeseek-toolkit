@@ -315,11 +315,18 @@ document.querySelector('#run').addEventListener('click', async () => {
         button.click();
         button.click();
         drag(page, 5000, 5000);
+        let resizeObserved = false;
+        page.addEventListener('resize', () => { resizeObserved = true; }, { once: true });
         try {
+            frame.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             frame.style.width = '360px';
             frame.style.height = '400px';
             await until(() => page.innerWidth === 360 && page.innerHeight === 400, '测试窗口没有缩小');
-            await until(() => page.document.querySelector('.ns-toggle-btn').getBoundingClientRect().right <= 353, '缩小后入口仍在屏幕外');
+            try {
+                await until(() => button.getBoundingClientRect().right <= 353, '缩小后入口仍在屏幕外');
+            } catch (error) {
+                throw new Error(`${error.message}（视口 ${page.innerWidth}×${page.innerHeight}，文档宽 ${page.document.documentElement.clientWidth}，resize 事件 ${resizeObserved}，按钮 left ${button.style.left}、right ${button.getBoundingClientRect().right}）`);
+            }
             const sidebar = page.document.querySelector('.ns-sidebar');
             await settled(sidebar);
             inside(page, button);
@@ -434,6 +441,169 @@ document.querySelector('#run').addEventListener('click', async () => {
             frame.style.width = width;
             frame.style.height = height;
         }
+    });
+
+    const replyControls = page => {
+        const get = id => page.document.getElementById(`ns-reply-template-${id}`);
+        const select = get('select');
+        assert(select, '助手缺少常用回复管理入口');
+        return { select, name: get('name'), text: get('text'), save: get('save'), remove: get('delete') };
+    };
+    const addTemplate = (page, name, text) => {
+        const controls = replyControls(page);
+        controls.select.value = '';
+        controls.select.dispatchEvent(new page.Event('change'));
+        controls.name.value = name;
+        controls.text.value = text;
+        controls.save.click();
+        return controls;
+    };
+    const focusReply = async (page, editor) => {
+        editor.focus();
+        const menu = page.document.querySelector('.ns-helper-reply-menu');
+        assert(menu, '回复框缺少常用回复菜单');
+        await until(() => !menu.hidden, '聚焦回复框后没有显示菜单');
+        menu.querySelector('summary').click();
+        return menu.querySelector('button');
+    };
+
+    await test('回复模板可以新增、修改、刷新恢复与删除', async () => {
+        const { page, session } = await fixture({ visible: 'true' });
+        const controls = addTemplate(page, '致谢', '谢谢分享');
+        addTemplate(page, '确认', '已收到');
+        controls.select.value = Array.from(controls.select.options).find(option => option.textContent === '致谢').value;
+        controls.select.dispatchEvent(new page.Event('change'));
+        controls.name.value = '感谢';
+        controls.text.value = '多谢分享';
+        controls.save.click();
+
+        const { page: restored } = await fixture({ session, theme: 'tg' });
+        const saved = replyControls(restored);
+        const updated = Array.from(saved.select.options).find(option => option.textContent === '感谢');
+        assert(updated && saved.select.options.length === 3, '刷新后模板丢失或修改变成重复新增');
+        saved.select.value = updated.value;
+        saved.select.dispatchEvent(new restored.Event('change'));
+        assert(saved.text.value === '多谢分享', '修改后的正文未保存');
+        saved.remove.click();
+        assert(Array.from(saved.select.options).map(option => option.textContent).includes('确认') && saved.select.options.length === 2, '删除模板影响了其他记录');
+        const { page: reloaded } = await fixture({ session });
+        assert(replyControls(reloaded).select.options.length === 2, '删除未写入存储');
+    });
+
+    await test('原站回复在选区插入模板并保留引用和草稿', async () => {
+        const { page } = await fixture({ theme: 'none', visible: 'true' });
+        addTemplate(page, '确认', '**收到**');
+        page.history.replaceState(null, '', '/post-101-1.html');
+        const form = page.document.createElement('form');
+        const editor = page.document.createElement('textarea');
+        editor.value = '引用\n旧文\n末尾';
+        form.append(editor);
+        page.document.querySelector('h1').after(form);
+        let inputEvents = 0;
+        let submissions = 0;
+        form.addEventListener('input', () => { inputEvents++; });
+        form.addEventListener('submit', event => { event.preventDefault(); submissions++; });
+        const insert = await focusReply(page, editor);
+        editor.setSelectionRange(3, 5);
+        assert(insert?.textContent === '确认', '菜单未加载已保存模板');
+        insert.click();
+        assert(editor.value === '引用\n**收到**\n末尾' && editor.selectionStart === 9 && editor.selectionEnd === 9, '未在原选区替换文字并恢复光标');
+        assert(page.document.activeElement === editor && inputEvents === 1 && submissions === 0, '插入未走输入更新或触发了提交');
+    });
+
+    await test('切帖时旧快捷回复不能写入复用的编辑器', async () => {
+        const { page } = await fixture({ visible: 'true' });
+        addTemplate(page, '示例', '旧帖模板');
+        page.history.replaceState(null, '', '/post-101-1.html');
+        const root = page.document.createElement('div');
+        root.id = 'ns-apple-root';
+        root.innerHTML = '<section class="ns-sheet-panel"><div class="ns-composer-dock"><textarea class="ns-composer-textarea">初始草稿</textarea></div></section>';
+        page.document.querySelector('h1').after(root);
+        const editor = root.querySelector('textarea');
+        const oldOption = await focusReply(page, editor);
+        page.history.pushState(null, '', '/post-202-1.html');
+        editor.value = '新帖草稿';
+        oldOption.click();
+        assert(editor.value === '新帖草稿' && oldOption.closest('details').hidden, '旧菜单在切帖后仍可写入');
+    });
+
+    await test('资料卡填写 UID，标记随楼层重绘更新并区分同名用户', async () => {
+        const { page, session } = await fixture({ theme: 'modern-board', visible: 'true' });
+        const root = page.document.createElement('div');
+        root.id = 'ns-board-root';
+        root.innerHTML = `<button class="fixture-author" data-author-uid="42">同名用户</button>
+            <button class="fixture-author" data-author-uid="43">同名用户</button>
+            <div class="ns-sheet-layer is-open"><section role="dialog" aria-label="用户主页">
+                <div class="ns-sheet-header"><div class="ns-sheet-header-left"><strong>同名用户</strong></div>
+                    <a href="/space/42">原主页</a></div>
+            </section></div>`;
+        page.document.querySelector('h1').after(root);
+        const get = id => page.document.getElementById(`ns-user-mark-${id}`);
+        assert(get('current'), '用户标记缺少使用当前资料的入口');
+        get('current').click();
+        assert(get('uid').value === '42', '未从当前资料卡获取 UID');
+        get('note').value = '<b>老朋友</b>';
+        get('friend').checked = true;
+        get('save').click();
+        const label = node => node.getAttribute('data-ns-helper-user-label');
+        const first = root.querySelector('[data-author-uid="42"]');
+        const other = root.querySelector('[data-author-uid="43"]');
+        assert(label(first)?.includes('<b>老朋友</b>') && label(first).includes('★') && !first.querySelector('b'), '楼层标记没有按纯文本显示备注与好友');
+        assert(!label(other) && label(root.querySelector('strong'))?.includes('老朋友'), '标记串到同名用户或未显示在资料卡');
+        other.dataset.authorUid = '42';
+        await until(() => label(other) === label(first), '复用楼层节点后限制在当前 UID 的标记没有更新');
+        const { page: restored } = await fixture({ theme: 'none', session });
+        const card = restored.document.createElement('div');
+        card.className = 'user-card-wrapper';
+        card.innerHTML = '<div class="user-card"><a class="Username" href="/space/42">用户</a><a class="Username" href="https://example.org/space/42">其他站点</a></div>';
+        restored.document.querySelector('h1').after(card);
+        const [native, external] = card.querySelectorAll('a');
+        await until(() => label(native)?.includes('老朋友'), '刷新后原站资料卡未读到相同记录');
+        assert(!label(external), '外站链接被当成 NodeSeek 用户');
+        restored.document.getElementById('ns-user-mark-uid').value = '42';
+        restored.document.getElementById('ns-user-mark-delete').click();
+        assert(!label(native), '删除记录后仍保留标记');
+    });
+
+    await test('编辑器不可见时旧菜单不能继续插入', async () => {
+        const { page } = await fixture({ theme: 'none', visible: 'true' });
+        addTemplate(page, '示例', '不应插入的文字');
+        page.history.replaceState(null, '', '/post-101-1.html');
+        const editor = page.document.createElement('textarea');
+        editor.value = '旧草稿';
+        page.document.querySelector('h1').after(editor);
+        const oldOption = await focusReply(page, editor);
+        editor.style.visibility = 'hidden';
+        oldOption.click();
+        assert(editor.value === '旧草稿' && oldOption.closest('details').hidden, '保留尺寸的隐藏编辑器仍被写入');
+    });
+
+    await test('键盘可进入模板菜单，焦点离开后不能写回旧草稿', async () => {
+        const { page } = await fixture({ theme: 'none' });
+        addTemplate(page, '问候', '你好');
+        page.history.replaceState(null, '', '/post-101-1.html');
+        const editor = page.document.createElement('textarea');
+        page.document.querySelector('h1').after(editor);
+        editor.focus();
+        editor.dispatchEvent(new page.KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }));
+        const menu = page.document.querySelector('.ns-helper-reply-menu');
+        const option = menu.querySelector('button');
+        assert(menu.open && page.document.activeElement === option, '键盘无法选取回复模板');
+        page.document.querySelector('#outside').focus();
+        option.click();
+        assert(menu.hidden && editor.value === '', '焦点移到其他控件后旧选项仍能插入');
+    });
+
+    await test('后填 UID 后保存时保留未保存的备注和星标', async () => {
+        const { page } = await fixture({ theme: 'none', visible: 'true' });
+        const get = id => page.document.getElementById(`ns-user-mark-${id}`);
+        get('note').value = '待保存的备注';
+        get('friend').checked = true;
+        get('uid').value = '56';
+        get('uid').dispatchEvent(new page.Event('change', { bubbles: true }));
+        get('save').click();
+        assert(get('select').value === '56' && get('note').value === '待保存的备注' && get('friend').checked,
+            '填写 UID 时清除了未保存的备注或星标');
     });
 
     const passed = results.filter(result => result.passed).length;

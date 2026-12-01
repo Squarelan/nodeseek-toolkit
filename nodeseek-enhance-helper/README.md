@@ -1,6 +1,6 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.7.11-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.7.12-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**。适配读取主题已有标记，主题另行维护本仓库的局部缺陷修复。
@@ -11,6 +11,8 @@
 
 | 功能 | 说明 |
 | :--- | :--- |
+| 💬 常用回复 | 在助手内管理模板，从回复框旁插入到光标或选区，保留草稿与引用 |
+| ☆ 用户标记 | 按 UID 保存本地备注和好友星标，在资料卡及楼层作者旁显示 |
 | 📌 自动签到 | 每日自动签到，随机模式领鸡腿，成功后桌面通知 |
 | 💰 交易监控 | 侧边栏实时展示最新出售 / 求购帖，过滤已成交 |
 | 🎁 抽奖追踪 | 抓取进行中的抽奖帖并解析开奖时间，自动跟踪是否中奖 |
@@ -29,10 +31,10 @@
 
 | 脚本 | 版本 | 说明 | 安装 |
 | :--- | :-: | :--- | :-: |
-| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.1 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
-| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.8 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
-| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.4 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手（本脚本） | v2.7.11 | 签到 · 交易 · 抽奖 · 关键字监控 · 自动翻页 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.2 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
+| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.9 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
+| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.5 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| 🧩 增强助手（本脚本） | v2.7.12 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -59,6 +61,8 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 | `WinCheck` | 中奖检测 |
 | `Keyword` | 关键字监控 |
 | `AutoPage` | 自动翻页（支持 NodeSeek 路径分页 `/page-{n}`） |
+| `ReplyTemplates` | 管理模板并插入当前回复草稿 |
+| `UserMarks` | 按 UID 管理和显示本地备注与好友星标 |
 | `Sidebar` | 侧边栏 UI |
 | `Main` | 初始化编排 |
 
@@ -87,6 +91,11 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.7.12
+
+- **常用回复**。展开助手的「常用回复」卡片，保存模板名称和正文。打开帖子并聚焦回复框后，点击回复框旁的「常用回复」或按 `Alt + ↓` 选择模板。文字会插入光标处或替换选区，仍由原回复框发送。
+- **用户备注与好友星标**。展开「用户标记」，输入 UID 或打开用户资料后点「使用当前资料的 UID」。备注与星标保存在助手本地，切换主题后继续使用。主题楼层旁的标记需要 Apple UI v1.6.2、Modern Board v2.0.9 或 TG v1.1.5。
 
 ### v2.7.11
 

@@ -27,6 +27,16 @@ await build({
 const server = await preview({
   configFile: false,
   root,
+  plugins: [{
+    name: 'fixture-profile-avatars',
+    configurePreviewServer({ middlewares }) {
+      middlewares.use((req, res, next) => {
+        if (req.method !== 'GET' || !/^\/avatar\/90[12]\.png$/.test(req.url || '')) return next();
+        res.setHeader('Content-Type', 'image/svg+xml');
+        res.end('<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"><rect width="72" height="72" fill="#aad4ee"/></svg>');
+      });
+    },
+  }],
   build: { outDir },
   preview: { host: '127.0.0.1', port: 0, strictPort: true, headers },
 });

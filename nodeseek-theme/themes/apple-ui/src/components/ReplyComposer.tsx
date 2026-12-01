@@ -11,6 +11,7 @@ import { clearDraft, loadDraft, saveDraft } from '../services/storage';
 import { IconClose, IconEye, IconImage, IconSend, IconSmile } from './Icons';
 
 export interface ReplyTarget {
+  postId: number;
   mode: 'reply' | 'quote' | 'edit';
   floorIndex: number;
   commentId: number;
@@ -60,14 +61,6 @@ export function ReplyComposer({
       if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current);
     };
   }, []);
-
-  // Sync draft when switching posts
-  useEffect(() => {
-    setContent(loadDraft(`post:${postId}`));
-    setExpanded(false);
-    setShowStickers(false);
-    setShowPreview(false);
-  }, [postId]);
 
   // React to reply/quote/edit target selection
   useEffect(() => {

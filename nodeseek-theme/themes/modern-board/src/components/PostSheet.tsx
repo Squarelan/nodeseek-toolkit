@@ -300,7 +300,6 @@ export function PostSheet({
       const hasFloorTarget = Boolean((expectedFloor && expectedFloor > 0) || (expectedCommentId && expectedCommentId > 0));
 
       setError(null);
-      setReplyTarget(null);
       setOnlyOp(false);
       setShowHeaderTitle(false);
       if (progressBarRef.current) progressBarRef.current.style.transform = 'scaleX(0)';
@@ -483,6 +482,7 @@ export function PostSheet({
     }
     const targetPage = targetFloor && targetFloor > 0 ? Math.floor((targetFloor - 1) / 10) + 1 : 1;
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    setReplyTarget(target => target?.postId === postId ? target : null);
     void loadPost(postId, targetPage, false, targetFloor, targetCommentId);
     return () => {
       abortRef.current?.abort();
@@ -1700,7 +1700,7 @@ export function PostSheet({
                       />
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                          <span class="ns-author-name">{opComment.poster.name}</span>
+                          <span class="ns-author-name" data-author-uid={opComment.poster.uid}>{opComment.poster.name}</span>
                           <span class="ns-role-tag">楼主</span>
                           <UserInlineBadges
                             uid={opComment.poster.uid}
@@ -1871,6 +1871,7 @@ export function PostSheet({
                         class="ns-react-btn"
                         onClick={() =>
                           setReplyTarget({
+                            postId: activePost.postId,
                             mode: 'quote',
                             floorIndex: 0,
                             commentId: opComment.commentId,
@@ -1887,6 +1888,7 @@ export function PostSheet({
                         class="ns-react-btn"
                         onClick={() =>
                           setReplyTarget({
+                            postId: activePost.postId,
                             mode: 'reply',
                             floorIndex: 0,
                             commentId: opComment.commentId,
@@ -1960,7 +1962,7 @@ export function PostSheet({
                             loading="lazy"
                             decoding="async"
                           />
-                          <span class="ns-author-name" style={{ fontSize: '13.5px' }}>
+                          <span class="ns-author-name" data-author-uid={c.poster.uid} style={{ fontSize: '13.5px' }}>
                             {c.poster.name}
                           </span>
                           {c.poster.isOp && <span class="ns-role-tag">楼主</span>}
@@ -2046,6 +2048,7 @@ export function PostSheet({
                                 class="ns-react-btn"
                                 onClick={() =>
                                   setReplyTarget({
+                                    postId: activePost.postId,
                                     mode: 'edit',
                                     floorIndex: c.floorIndex,
                                     commentId: c.commentId,
@@ -2063,6 +2066,7 @@ export function PostSheet({
                               class="ns-react-btn"
                               onClick={() =>
                                 setReplyTarget({
+                                  postId: activePost.postId,
                                   mode: 'quote',
                                   floorIndex: c.floorIndex,
                                   commentId: c.commentId,
@@ -2079,6 +2083,7 @@ export function PostSheet({
                               class="ns-react-btn"
                               onClick={() =>
                                 setReplyTarget({
+                                  postId: activePost.postId,
                                   mode: 'reply',
                                   floorIndex: c.floorIndex,
                                   commentId: c.commentId,
@@ -2155,12 +2160,13 @@ export function PostSheet({
         {/* Docked Elastic Bottom Composer */}
         {postId && (
           <ReplyComposer
+            key={postId}
             postId={postId}
             locked={Boolean(activePost?.locked)}
             isLoggedIn={Boolean(user)}
-            replyTarget={replyTarget}
+            replyTarget={replyTarget?.postId === postId ? replyTarget : null}
             settings={settings}
-            onClearTarget={() => setReplyTarget(null)}
+            onClearTarget={() => setReplyTarget(target => target?.postId === postId ? null : target)}
             onSubmitComment={handleSubmitComment}
             onSaveNodeImageKey={onSaveNodeImageKey}
             onToast={onToast}

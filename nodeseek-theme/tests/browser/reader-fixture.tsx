@@ -1,14 +1,14 @@
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
-import { act } from 'preact/test-utils';
-import { DEFAULT_SETTINGS, configureStorageNamespace } from '../../shared/services/storage';
+import { DEFAULT_SETTINGS, configureStorageNamespace, loadDraft } from '../../shared/services/storage';
 import { seedPostCache } from '../../shared/services/api/post';
 import { seedUserBadge } from '../../shared/services/user-badges';
-import type { NsCommentItem, NsPostDetail, NsUser } from '../../shared/types/nodeseek';
+import type { NsCommentItem, NsPostDetail, NsUser, SpaceTab } from '../../shared/types/nodeseek';
 
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme') || 'apple-ui';
 const mode = params.get('mode') === 'dark' ? 'dark' : 'light';
+const helperMode = params.get('helper') === 'on';
 const roots = { 'apple-ui': 'ns-apple-root', 'modern-board': 'ns-board-root', tg: 'ns-tg-root' };
 if (!(theme in roots)) throw new Error('Unknown fixture theme');
 const rootId = roots[theme as keyof typeof roots];
@@ -40,14 +40,44 @@ const post = (postId: number, page = 1): NsPostDetail => ({
   hasVote: false, voteIds: [],
 });
 for (const uid of [900, 901, 902]) seedUserBadge({ uid, name: '离线用户', roles: [] });
-configureStorageNamespace(`ns_fixture_${theme}`);
+configureStorageNamespace(`ns_fixture_${theme}${helperMode ? '_helper' : ''}`);
 for (const id of [101, 202]) seedPostCache(post(id));
 
-// Only the network boundary is substituted. Parsing, caching, state and rendering stay real.
+if (helperMode) {
+  const prefix = `ns_reader_fixture_helper:${theme}:`;
+  const getValue = (key: string, fallback?: unknown) => {
+    const value = localStorage.getItem(prefix + key);
+    return value === null ? fallback : JSON.parse(value);
+  };
+  const setValue = (key: string, value: unknown) => localStorage.setItem(prefix + key, JSON.stringify(value));
+  Object.assign(window, {
+    GM_getValue: getValue,
+    GM_setValue: setValue,
+    GM_addStyle(css: string) {
+      const style = document.createElement('style');
+      style.textContent = css;
+      document.head.appendChild(style);
+      return style;
+    },
+    GM_notification() {},
+  });
+  setValue('ns_last_checkin', new Date().toISOString().slice(0, 10));
+  if (!getValue('ns_settings')) setValue('ns_settings', { sidebarVisible: false });
+  document.documentElement.classList.add(rootId.replace(/-root$/, '-active'));
+  document.querySelector<HTMLElement>('#fixture-controls')!.dataset.helper = 'on';
+}
+
+// All requests terminate here. Helper mode only permits reads from defined fixtures.
 window.fetch = async (input, init) => {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.origin);
+  const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+  if (helperMode && method !== 'GET') throw new Error(`Fixture write blocked: ${method} ${url.pathname}`);
+  if (helperMode && (url.href === 'https://www.nodeseek.com/' || url.href === 'https://www.nodeseek.com/categories/trade')) {
+    requests.push(`${method} ${url.href}`);
+    return new Response('<main></main>', { headers: { 'Content-Type': 'text/html' } });
+  }
   if (url.origin !== location.origin) throw new Error(`External fixture request blocked: ${url.origin}`);
-  requests.push(`${init?.method || 'GET'} ${url.pathname}`);
+  requests.push(`${method} ${url.pathname}`);
   const match = /^\/post-(\d+)-(\d+)$/.exec(url.pathname);
   if (match) {
     const config = { postData: post(Number(match[1]), Number(match[2])), commmentPerPage: 10 };
@@ -59,27 +89,40 @@ window.fetch = async (input, init) => {
     record('收藏请求已延迟；切到帖子 B 后点击「返回延迟收藏响应」。');
     return new Promise(resolve => pendingCollections.push(() => resolve(Response.json({ success: true, postCollectionCount: 1 }))));
   }
+  if (helperMode && url.pathname === '/api/content/list-discussions' && /^\?uid=90[12]&page=1$/.test(url.search)) {
+    return Response.json({ success: true, discussions: [] });
+  }
   if (/^\/api\/account\/getInfo\/\d+$/.test(url.pathname)) {
-    return Response.json({ success: true, detail: { ...user, member_id: Number(url.pathname.split('/').pop()), roles: [] } });
+    const uid = Number(url.pathname.split('/').pop());
+    const detail = { ...user, member_id: uid };
+    if (helperMode && url.search === '?readme=1') {
+      if (uid === 901) detail.member_name = '离线楼主';
+      if (uid === 902) detail.member_name = '离线回复者';
+    }
+    return Response.json({ success: true, detail });
   }
   throw new Error(`Unexpected fixture request: ${url.pathname}`);
 };
 
 let Reader: any;
+let SpaceSheet: typeof import('../../themes/apple-ui/src/components/SpaceSheet').SpaceSheet | undefined;
 if (theme === 'apple-ui') {
   await import('../../themes/apple-ui/src/styles/tokens.css');
   await import('../../themes/apple-ui/src/styles/shell.css');
   ({ PostSheet: Reader } = await import('../../themes/apple-ui/src/components/PostSheet'));
+  if (helperMode) ({ SpaceSheet } = await import('../../themes/apple-ui/src/components/SpaceSheet'));
 } else if (theme === 'modern-board') {
   await import('../../themes/modern-board/src/styles/tokens.css');
   await import('../../themes/modern-board/src/styles/overlays.css');
   await import('../../themes/modern-board/src/styles/workbench.css');
   ({ PostSheet: Reader } = await import('../../themes/modern-board/src/components/PostSheet'));
+  if (helperMode) ({ SpaceSheet } = await import('../../themes/modern-board/src/components/SpaceSheet'));
 } else {
   await import('../../themes/tg/src/styles/tokens.css');
   await import('../../themes/tg/src/styles/overlays.css');
   await import('../../themes/tg/src/styles/tg.css');
   ({ TgChatCanvas: Reader } = await import('../../themes/tg/src/components/TgChatCanvas'));
+  if (helperMode) ({ SpaceSheet } = await import('../../themes/tg/src/components/SpaceSheet'));
 }
 document.documentElement.setAttribute('data-ns-theme', mode);
 
@@ -87,7 +130,11 @@ function Fixture() {
   const [selected, setSelected] = useState({ id: 101, floor: undefined as number | undefined, seq: 1 });
   const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, theme: mode, postSheetExpanded: true, extendedLevelEnabled: false, autoSplitReportTabs: false });
   const [focused, setFocused] = useState(false);
-  const open = (id: number, floor?: number) => setSelected(old => ({ id, floor, seq: old.seq + 1 }));
+  const [space, setSpace] = useState<{ uid: number; tab?: SpaceTab } | null>(null);
+  const open = (id: number, floor?: number) => {
+    setSpace(null);
+    setSelected(old => ({ id, floor, seq: old.seq + 1 }));
+  };
   document.querySelector<HTMLButtonElement>('#open-a')!.onclick = () => open(101);
   document.querySelector<HTMLButtonElement>('#open-b')!.onclick = () => open(202);
   document.querySelector<HTMLButtonElement>('#jump')!.onclick = () => open(101, 85);
@@ -95,7 +142,8 @@ function Fixture() {
   const reader = <Reader
     postId={selected.id} targetFloor={selected.floor} openSeq={selected.seq} user={user} settings={settings}
     inline={theme === 'modern-board'} focusMode={focused} wallpaper="pattern" canPrev={false} canNext={false}
-    onPrevPost={noop} onNextPost={noop} onClose={noop} onOpenPost={open} onOpenSpace={noop} onSelectCategory={noop}
+    onPrevPost={noop} onNextPost={noop} onClose={noop} onOpenPost={open} onSelectCategory={noop}
+    onOpenSpace={helperMode ? (uid: number, tab?: SpaceTab) => setSpace({ uid, tab }) : noop}
     onOpenCommunity={noop} onOpenAssets={noop} onOpenInbox={noop} onOpenTransfer={noop} onEditDiscussion={noop}
     onOpenLightbox={noop} onMarkRead={noop} onRecordHistory={noop} onUpdateUser={noop} onBlockUser={noop}
     onToggleExpanded={(expanded: boolean) => setSettings(old => ({ ...old, postSheetExpanded: expanded }))}
@@ -103,8 +151,12 @@ function Fixture() {
     onToggleFocus={() => setFocused(value => !value)} onOpenSettings={noop} onSaveNodeImageKey={noop}
     onToast={(message: string) => record(message)}
   />;
-  return <div id={rootId} data-theme={mode}>
-    {theme === 'apple-ui' ? reader : <main class={theme === 'tg' ? 'tg-stage-pane' : 'wb-stage-pane'} style={{ marginLeft: focused ? 0 : '420px', minHeight: '100vh' }}>{reader}</main>}
+  const activeStage = theme === 'tg' ? 'has-active-canvas' : theme === 'modern-board' ? 'has-active-post' : undefined;
+  return <div id={rootId} class={helperMode ? activeStage : undefined} data-theme={mode} data-reader-post={space ? undefined : selected.id}>
+    {theme === 'apple-ui' ? reader : <main class={theme === 'tg' ? 'tg-stage-pane' : 'wb-stage-pane'} style={{ marginLeft: helperMode || focused ? 0 : '420px', minHeight: '100vh' }}>{reader}</main>}
+    {SpaceSheet && <SpaceSheet uid={space?.uid ?? null} initialTab={space?.tab} me={user} extendedLevelEnabled={settings.extendedLevelEnabled}
+      onClose={() => setSpace(null)} onOpenPost={(id, _title, floor) => open(id, floor)} onOpenLightbox={noop}
+      onMessageUser={noop} onTransferUser={noop} onOpenAssets={noop} onToast={record} />}
   </div>;
 }
 render(<Fixture />, document.querySelector('#app')!);
@@ -135,13 +187,13 @@ document.addEventListener('click', event => {
 const fixtureState = { requests, errors, pendingCollections, downloads, results: [] as Array<{ name: string; passed: boolean; error?: string }> };
 Object.assign(window, { themeFixture: fixtureState });
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const until = async (predicate: () => unknown, message: string) => {
+const until = async (predicate: () => unknown, message: string | (() => string)) => {
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
     if (predicate()) return;
     await delay(20);
   }
-  throw new Error(message);
+  throw new Error(typeof message === 'string' ? message : message());
 };
 const assert = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
 const exportButton = () => document.querySelector<HTMLButtonElement>(exportButtonSelector)!;
@@ -152,19 +204,141 @@ const openMenu = async () => {
   await delay(240);
 };
 const closeMenu = () => document.querySelector<HTMLElement>('.ns-popover-backdrop')?.click();
-document.querySelector<HTMLButtonElement>('#run-regressions')!.onclick = async event => {
-  const control = event.currentTarget as HTMLButtonElement;
-  control.disabled = true;
-  fixtureState.results = [];
-  const test = async (name: string, run: () => Promise<void>) => {
-    try {
-      await run();
-      fixtureState.results.push({ name, passed: true });
-    } catch (error) {
-      fixtureState.results.push({ name, passed: false, error: String(error) });
-    }
-    record({ theme, results: fixtureState.results });
+
+type RunTest = (name: string, run: () => Promise<void>) => Promise<void>;
+
+async function runHelperRegressions(test: RunTest) {
+  const element = <T extends HTMLElement,>(selector: string, parent: ParentNode = document) => {
+    const match = parent.querySelector<T>(selector);
+    if (!match) throw new Error(`找不到 ${selector}`);
+    return match;
   };
+  const composer = () => element<HTMLTextAreaElement>('textarea.ns-composer-textarea');
+  const setSidebarOpen = (open: boolean) => {
+    if (element('.ns-sidebar').classList.contains('ns-hidden') === open) element('.ns-toggle-btn').click();
+  };
+  const openHelperCard = async (control: string) => {
+    await until(() => document.querySelector(control), '助手面板未加载');
+    setSidebarOpen(true);
+    const card = element(control).closest<HTMLElement>('.ns-card');
+    if (card?.classList.contains('collapsed')) element('.ns-card-header', card).click();
+  };
+  const openPost = async (id: 101 | 202) => {
+    const root = element(`#${rootId}`);
+    if (root.dataset.readerPost !== String(id)) {
+      const button = element(id === 101 ? '#open-a' : '#open-b');
+      button.focus();
+      button.click();
+    }
+    await until(() => root.querySelector('[data-floor="0"]')?.textContent?.includes(`离线主题回归正文 ${id}`), `帖子 ${id} 的正文未加载`);
+    await until(() => root.querySelector(`[data-floor="1"][data-comment-id="${id * 1000 + 1}"]`), `帖子 ${id} 的第 1 楼未加载`);
+    await until(() => root.querySelector('textarea.ns-composer-textarea'), `帖子 ${id} 的回复框未加载`);
+  };
+  const writeDraft = (editor: HTMLTextAreaElement, text: string) => {
+    editor.value = text;
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  await test('常用回复替换选区，保留引用并按帖继续草稿', async () => {
+    await openPost(101);
+    await openHelperCard('#ns-reply-template-select');
+    const select = element<HTMLSelectElement>('#ns-reply-template-select');
+    const runId = crypto.randomUUID().slice(0, 8);
+    const title = `离线模板 ${runId}`;
+    const template = '多谢分享\n已记下。';
+    select.value = '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    element<HTMLInputElement>('#ns-reply-template-name').value = title;
+    element<HTMLTextAreaElement>('#ns-reply-template-text').value = template;
+    element('#ns-reply-template-save').click();
+    assert(Array.from(select.options).some(option => option.value && option.text === title), '新建模板未保存');
+    setSidebarOpen(false);
+
+    const editor = composer();
+    const prefix = '草稿开头 ';
+    const selected = '待替换';
+    const suffix = ' 草稿结尾';
+    const draft = prefix + selected + suffix;
+    writeDraft(editor, draft);
+    const floor = element('[data-floor="1"]');
+    const quote = Array.from(floor.querySelectorAll('button')).find(button => button.title === '引用' || button.textContent?.trim() === '引用');
+    if (!quote) throw new Error('第 1 楼引用入口缺失');
+    quote.focus();
+    quote.click();
+    const quoteLink = '[#1](https://www.nodeseek.com/post-101-1#1)';
+    const replyBar = () => document.querySelector('.ns-composer-reply-bar');
+    const hasQuoteTarget = () => replyBar()?.textContent?.includes('引用回复 @离线回复者 (#1)');
+    await until(() => document.activeElement === editor && editor.value.includes(quoteLink) && hasQuoteTarget(),
+      () => `第 1 楼引用未就绪：链接${editor.value.includes(quoteLink) ? '正确' : '缺失'}，引用栏=${replyBar()?.textContent ?? '无'}，回复框${editor.isConnected ? '已挂载' : '已替换'}，焦点=${document.activeElement === editor ? '回复框' : document.activeElement?.outerHTML.slice(0, 100)}`);
+    assert(editor.value.startsWith(draft), '引用覆盖了原草稿');
+    const reference = editor.value.slice(draft.length);
+    editor.setSelectionRange(prefix.length, prefix.length + selected.length);
+
+    const menu = element<HTMLDetailsElement>('details.ns-helper-reply-menu');
+    await until(() => !menu.hidden && menu.getBoundingClientRect().width > 0, '聚焦回复框后未显示常用回复');
+    const summary = element('summary', menu);
+    assert(summary.textContent?.trim() === '常用回复', '常用回复菜单名称不正确');
+    summary.click();
+    assert(menu.open, '常用回复菜单未展开');
+    const option = Array.from(menu.querySelectorAll('button')).find(button => button.textContent?.trim() === title);
+    if (!option) throw new Error('菜单中找不到刚保存的模板');
+    option.click();
+    const replacement = prefix + template + suffix + reference;
+    const caret = prefix.length + template.length;
+    assert(editor.value === replacement, '模板未准确替换选区或改变了引用');
+    assert(document.activeElement === editor && editor.selectionStart === caret && editor.selectionEnd === caret, '插入后无法从模板末尾继续输入');
+    assert(replyBar()?.textContent?.includes('引用回复 @离线回复者 (#1)'), '插入后丢失了主题引用对象');
+    await until(() => loadDraft('post:101') === replacement, '模板插入未通过 ReplyComposer 的 onInput 保存草稿');
+
+    const continuation = '（补充）';
+    editor.setRangeText(continuation, editor.selectionStart, editor.selectionEnd, 'end');
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    const draftA = prefix + template + continuation + suffix + reference;
+    await until(() => loadDraft('post:101') === draftA, '引用草稿的后续输入未保存');
+
+    const previousB = loadDraft('post:202');
+    await openPost(202);
+    await until(() => composer().value === previousB && !replyBar(),
+      () => `切到 B 后回复框状态不符：预期草稿=${JSON.stringify(previousB)}，实际草稿=${JSON.stringify(composer().value)}，引用栏=${replyBar()?.textContent ?? '无'}`);
+    const draftB = `帖子 B 的独立草稿 ${runId}`;
+    writeDraft(composer(), draftB);
+    await until(() => loadDraft('post:202') === draftB, 'B 的草稿未保存');
+    await openPost(101);
+    await until(() => composer().value === draftA, '返回 A 后未恢复原草稿和引用内容');
+    assert(loadDraft('post:202') === draftB, '返回 A 时覆盖了 B 的草稿');
+  });
+
+  await test('楼层作者打开资料，按当前 UID 显示好友和备注', async () => {
+    await openPost(101);
+    const author = element('[data-floor="1"] [data-author-uid="902"]');
+    author.click();
+    const profile = () => document.querySelector<HTMLElement>('.ns-sheet-layer.is-open [role="dialog"][aria-label="用户主页"]');
+    await until(() => profile()?.textContent?.includes('离线回复者')
+      && profile()?.querySelector('a[aria-label="在新标签打开原主页"]')?.getAttribute('href') === '/space/902', '作者没有打开 UID 902 的真实资料卡');
+    await openHelperCard('#ns-user-mark-current');
+    const uid = element<HTMLInputElement>('#ns-user-mark-uid');
+    uid.value = '';
+    element('#ns-user-mark-current').click();
+    assert(uid.value === '902', `使用当前资料得到的 UID 不正确（${uid.value}）`);
+    const note = `离线标记 ${crypto.randomUUID().slice(0, 8)}`;
+    element<HTMLTextAreaElement>('#ns-user-mark-note').value = note;
+    element<HTMLInputElement>('#ns-user-mark-friend').checked = true;
+    element('#ns-user-mark-save').click();
+    setSidebarOpen(false);
+
+    const marker = 'data-ns-helper-user-label';
+    const hasMark = (node: Element) => {
+      const label = node.getAttribute(marker);
+      return label?.includes(note) && label.includes('好友');
+    };
+    await until(() => hasMark(author), '楼层作者没有显示好友和备注');
+    await until(() => Array.from(profile()?.querySelectorAll(`[${marker}]`) ?? []).some(hasMark), '资料卡没有显示好友和备注');
+    const otherAuthor = element('[data-floor="3"] [data-author-uid="901"]');
+    assert(!hasMark(otherAuthor), 'UID 902 的标记串到 UID 901');
+  });
+}
+
+async function runReaderRegressions(test: RunTest) {
   await until(() => exportButton(), '阅读组件未加载');
   for (const palette of ['light', 'dark']) {
     await test(`${palette} 菜单与按钮对齐且不溢出`, async () => {
@@ -224,10 +398,43 @@ document.querySelector<HTMLButtonElement>('#run-regressions')!.onclick = async e
       await delay(40);
     });
   }
-  document.getElementById(rootId)!.setAttribute('data-theme', mode);
-  document.documentElement.setAttribute('data-ns-theme', mode);
-  const passed = fixtureState.results.filter(result => result.passed).length;
-  record({ theme, viewport: innerWidth, passed, failed: fixtureState.results.length - passed, results: fixtureState.results, runtimeErrors: errors });
-  control.disabled = false;
+}
+
+const runButton = document.querySelector<HTMLButtonElement>('#run-regressions')!;
+if (helperMode) {
+  runButton.textContent = '运行助手集成回归';
+  document.querySelector<HTMLButtonElement>('#finish-collect')!.hidden = true;
+  const { default: helperUrl } = await import('../../../nodeseek-enhance-helper/nodeseek-enhance-helper.user.js?url');
+  await new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = helperUrl;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('本地助手脚本未加载'));
+    document.head.appendChild(script);
+  });
+}
+runButton.onclick = async () => {
+  runButton.disabled = true;
+  fixtureState.results = [];
+  const test: RunTest = async (name, run) => {
+    try {
+      await run();
+      fixtureState.results.push({ name, passed: true });
+    } catch (error) {
+      fixtureState.results.push({ name, passed: false, error: String(error) });
+    }
+    record({ theme, results: fixtureState.results });
+  };
+  try {
+    await (helperMode ? runHelperRegressions(test) : runReaderRegressions(test));
+    const passed = fixtureState.results.filter(result => result.passed).length;
+    record({ theme, viewport: innerWidth, passed, failed: fixtureState.results.length - passed, results: fixtureState.results, runtimeErrors: errors });
+  } finally {
+    document.getElementById(rootId)!.setAttribute('data-theme', mode);
+    document.documentElement.setAttribute('data-ns-theme', mode);
+    runButton.disabled = false;
+  }
 };
-record(`${theme} / ${mode} 已加载；点击「运行组件回归」验证真实 DOM、菜单、收藏与分页。`);
+record(helperMode
+  ? `${theme} / ${mode} 已加载；点击「运行助手集成回归」验证模板、草稿和用户标记。`
+  : `${theme} / ${mode} 已加载；点击「运行组件回归」验证真实 DOM、菜单、收藏与分页。`);

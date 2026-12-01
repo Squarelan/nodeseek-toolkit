@@ -83,8 +83,11 @@ function extractReader(path) {
   const component = source.statements.find((node) => ts.isFunctionDeclaration(node) &&
     (node.name?.text === 'PostSheet' || node.name?.text === 'TgChatCanvas'));
   assert.ok(component?.body, 'reader component must exist');
-  let menu;
+  let menu, composerTarget;
   function findMenu(node) {
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === 'ReplyComposer') {
+      composerTarget = node.attributes.properties.find(attr => attr.name?.getText(source) === 'replyTarget')?.initializer?.expression;
+    }
     if (ts.isJsxExpression(node) && node.expression && identifiers(node).has('exportMenuOpen')) {
       let hasMenuRole = false;
       function findRole(child) {
@@ -103,7 +106,8 @@ function extractReader(path) {
     ...component.body.statements.filter((node) => !ts.isReturnStatement(node))];
   const byName = declarations(statements);
   const roots = ['handleCollect', 'handleExportMarkdown', 'openExportMenu', 'prevUnloadedPage', 'nextUnloadedPage'];
-  const selected = closeDependencies([...roots, ...identifiers(menu)], byName);
+  assert.ok(composerTarget, 'reader must pass a target to its composer');
+  const selected = closeDependencies([...roots, ...identifiers(menu), ...identifiers(composerTarget)], byName);
   // Retain the actual navigation/unmount/menu effects and synchronous ref writes.
   for (const statement of statements) {
     if (ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression) &&
@@ -127,7 +131,7 @@ function extractReader(path) {
   const body = statements.filter((node) => selected.has(node)).map((node) => text(node, source)).join('\n');
   return (environment) => compile(`return function ${component.name.text}(${text(component.parameters[0], source)}) {
     ${body}
-    return {${exposed.join(',')}, renderMenu: () => (${text(menu, source)})};
+    return {${exposed.join(',')}, composerTarget: (${text(composerTarget, source)}), renderMenu: () => (${text(menu, source)})};
   };`, environment);
 }
 
@@ -267,6 +271,24 @@ function walkVnodes(vnode, predicate) {
 }
 
 for (const theme of themes) {
+  test(`${theme.name}: composer target belongs to the selected post before effects run`, () => {
+    const reader = createReader(theme);
+    const quote = { postId: 101, mode: 'quote', floorIndex: 1, commentId: 1001, authorName: 'A' };
+    reader.state.setReplyTarget(quote);
+    assert.equal(reader.render().composerTarget, quote);
+    assert.equal(reader.render({ postId: 202 }).composerTarget, null);
+    reader.flush();
+    assert.equal(reader.render({ postId: 101 }).composerTarget, null);
+  });
+  test(`${theme.name}: navigating floors keeps the current edit target and its unsaved text`, () => {
+    const reader = createReader(theme);
+    const edit = { postId: 101, mode: 'edit', floorIndex: 1, commentId: 1001, authorName: 'A', initialMarkdown: 'original' };
+    reader.state.setReplyTarget(edit);
+    assert.equal(reader.render().composerTarget, edit);
+    reader.render({ targetFloor: 1 });
+    reader.flush();
+    assert.equal(reader.render().composerTarget, edit, 'unchanged target identity keeps the editor from reinserting the initial markdown');
+  });
   test(`${theme.name}: viewport-positioned MD menu escapes the transformed panel through its theme root`, () => {
     // Break caught: rendering viewport coordinates inside the transformed panel.
     const reader = createReader(theme);

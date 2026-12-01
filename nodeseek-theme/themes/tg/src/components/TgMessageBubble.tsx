@@ -19,6 +19,7 @@ export function peerColorVar(uid: number): string {
 }
 
 export interface TgMessageBubbleProps {
+  postId: number;
   comment: NsCommentItem;
   isOutgoing: boolean;
   highlighted: boolean;
@@ -43,6 +44,7 @@ export interface TgMessageBubbleProps {
  * stable-callback based so `memo` actually short-circuits.
  */
 function TgMessageBubbleImpl({
+  postId,
   comment: c,
   isOutgoing,
   highlighted,
@@ -84,6 +86,7 @@ function TgMessageBubbleImpl({
             <button
               type="button"
               class="tg-peer-name"
+              data-author-uid={c.poster.uid}
               style={isOutgoing ? undefined : { color: peerColorVar(c.poster.uid) }}
               onClick={() => onOpenSpace(c.poster.uid)}
             >
@@ -159,6 +162,7 @@ function TgMessageBubbleImpl({
                   class="tg-msg-act is-sm"
                   onClick={() =>
                     onSetReplyTarget({
+                      postId,
                       mode: 'edit',
                       floorIndex: c.floorIndex,
                       commentId: c.commentId,
@@ -176,6 +180,7 @@ function TgMessageBubbleImpl({
                 class="tg-msg-act is-sm"
                 onClick={() =>
                   onSetReplyTarget({
+                    postId,
                     mode: 'quote',
                     floorIndex: c.floorIndex,
                     commentId: c.commentId,
@@ -192,6 +197,7 @@ function TgMessageBubbleImpl({
                 class="tg-msg-act is-sm"
                 onClick={() =>
                   onSetReplyTarget({
+                    postId,
                     mode: 'reply',
                     floorIndex: c.floorIndex,
                     commentId: c.commentId,

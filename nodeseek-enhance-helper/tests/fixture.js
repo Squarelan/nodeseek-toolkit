@@ -20,6 +20,20 @@
     // Geometry checks use final layout; manual previews retain the real transitions.
     if (params.get('motion') === 'off') GM_addStyle('.ns-sidebar, .ns-toggle-btn { transition: none !important; }');
     if (params.get('resizeObserver') === 'off') window.ResizeObserver = undefined;
+    // Profile-stat regression pages emulate only the observer signal, before the userscript installs it.
+    if (params.get('profileStatsTest') === 'true') {
+        window.IntersectionObserver = class {
+            constructor(callback) { this.callback = callback; this.targets = new Set(); }
+            observe(target) {
+                this.targets.add(target);
+                const rect = target.getBoundingClientRect();
+                queueMicrotask(() => this.callback([{ target, isIntersecting: true,
+                    intersectionRect: { width: rect.width, height: rect.height } }]));
+            }
+            unobserve(target) { this.targets.delete(target); }
+            disconnect() { this.targets.clear(); }
+        };
+    }
     if (!GM_getValue('ns_settings')) {
         GM_setValue('ns_settings', { sidebarVisible: params.get('visible') !== 'false', sidebarScale: 100 });
     }

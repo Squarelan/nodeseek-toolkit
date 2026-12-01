@@ -609,7 +609,7 @@ export function StreamPane({
                         decoding="async"
                         class="wb-row-avatar"
                       />
-                      <span>{item.authorName}</span>
+                      <span data-author-uid={item.authorUid || undefined}>{item.authorName}</span>
                     </button>
                     <UserInlineBadges
                       uid={item.authorUid}

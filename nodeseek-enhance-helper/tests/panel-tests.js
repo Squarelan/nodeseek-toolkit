@@ -63,7 +63,10 @@ document.querySelector('#run').addEventListener('click', async () => {
         mouse(button, 'mouseleave');
         mouse(page.document.querySelector('.ns-sidebar'), 'mouseenter');
     };
+    const group = document.querySelector('#suite').value;
+    let activeGroup = 'panel';
     const test = async (name, run) => {
+        if (group && group !== activeGroup) return;
         document.querySelector('#status').textContent = `测试中：${name}`;
         const row = document.createElement('li');
         document.querySelector('#results').appendChild(row);
@@ -606,6 +609,66 @@ document.querySelector('#run').addEventListener('click', async () => {
             '填写 UID 时清除了未保存的备注或星标');
     });
 
+    await test('历史记录从旧版迁移，搜索、删除和清空后跨加载保持', async () => {
+        const { page, session } = await fixture({ theme: 'none' });
+        const now = Date.now();
+        page.GM_setValue('ns_visited_posts', { 123: now - 2000, 456: now - 1000 });
+        // 模拟升级前只有已读时间戳的用户。
+        page.localStorage.removeItem(`ns-helper-panel-test:${session}:ns_reading_history`);
+        const restored = (await fixture({ theme: 'none', session })).page;
+        const card = restored.document.querySelector('[data-card="history"]');
+        assert(card, '缺少浏览历史卡片');
+        card.querySelector('.ns-card-header').click();
+        const search = card.querySelector('input[type="search"]');
+        search.value = '456';
+        search.dispatchEvent(new restored.Event('input'));
+        const links = () => Array.from(card.querySelectorAll('a[href]'));
+        assert(links().length === 1 && links()[0].pathname === '/post-456-1.html', '旧记录无法按 ID 检索');
+        card.querySelector('[data-remove-post]').click();
+        assert(!links().length, '已删除条目仍可检索');
+        search.value = '';
+        search.dispatchEvent(new restored.Event('input'));
+        assert(links().length === 1, '删除单条影响了其他记录');
+        card.querySelector('[data-clear-history]').click();
+        card.querySelector('[data-confirm-clear]').click();
+        const next = (await fixture({ theme: 'none', session })).page;
+        next.document.querySelector('[data-card="history"] .ns-card-header').click();
+        assert(!next.document.querySelector('[data-card="history"] a[href]'), '清空后旧记录再次被导入');
+    });
+
+    await test('主题 SPA 切帖、翻页和跳楼按帖去重，异步标题与帖子 ID 配对', async () => {
+        const { page } = await fixture({ theme: 'apple-ui' });
+        const card = page.document.querySelector('[data-card="history"]');
+        assert(card, '缺少历史记录入口');
+        card.querySelector('.ns-card-header').click();
+        const reader = page.document.createElement('section');
+        reader.className = 'ns-sheet-panel';
+        reader.innerHTML = '<a aria-label="在新标签打开" href="/post-11-1"></a><h1 class="ns-article-title">十一号帖子</h1>';
+        page.history.pushState({}, '', '/post-11-2.html#12');
+        page.document.body.append(reader);
+        await until(() => card.querySelector('a')?.textContent === '十一号帖子', '主题阅读事件未记录标题');
+        page.history.pushState({}, '', '/post-22-1.html');
+        page.dispatchEvent(new page.PopStateEvent('popstate'));
+        await sleep(120);
+        assert(!Array.from(card.querySelectorAll('a')).some(a => a.pathname.includes('-22-') && a.textContent === '十一号帖子'), '旧渲染标题串帖');
+        reader.querySelector('a').href = '/post-22-1';
+        reader.querySelector('h1').textContent = '二十二号帖子';
+        await until(() => card.textContent.includes('二十二号帖子'), '迟到的标题未补齐');
+        page.history.replaceState({}, '', '/post-22-3.html#21');
+        page.dispatchEvent(new page.PopStateEvent('popstate'));
+        await until(() => card.querySelector('a')?.getAttribute('href') === '/post-22-3.html#21', '最近页码或楼层未更新');
+        assert(card.querySelectorAll('a').length === 2, '同帖翻页产生重复历史');
+        const search = card.querySelector('input[type="search"]');
+        search.value = '二十二';
+        search.dispatchEvent(new page.Event('input'));
+        assert(card.querySelectorAll('a').length === 1, '按标题搜索未过滤其他帖子');
+    });
+
+    for (const suite of ['testPostPreview', 'testProfileStats', 'testConfigBackup']) {
+        activeGroup = suite;
+        if (typeof window[suite] === 'function') await window[suite]({ test, fixture, until, assert });
+        else await test(suite, () => { throw new Error('测试脚本未加载'); });
+    }
     const passed = results.filter(result => result.passed).length;
     document.querySelector('#status').textContent = `测试完成：${passed}/${results.length} 通过`;
     document.querySelector('#summary').textContent = JSON.stringify({ passed, failed: results.length - passed, results }, null, 2);

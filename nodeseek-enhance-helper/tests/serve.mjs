@@ -5,7 +5,8 @@ const files = new Map([
     ['/', ['panel.html', 'text/html']],
     ['/fixture.html', ['fixture.html', 'text/html']],
     ['/fixture.js', ['fixture.js', 'text/javascript']],
-    ['/panel-tests.js', ['panel-tests.js', 'text/javascript']],
+    ...['panel-tests.js', 'post-preview-tests.js', 'profile-stats-tests.js', 'config-backup-tests.js']
+        .map(name => [`/${name}`, [name, 'text/javascript']]),
     ['/helper.user.js', ['../nodeseek-enhance-helper.user.js', 'text/javascript']]
 ]);
 

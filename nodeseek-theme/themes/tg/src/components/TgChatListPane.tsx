@@ -1019,6 +1019,7 @@ export function TgChatListPane({
                           <div class="tg-chat-subline">
                             <span
                               class="tg-chat-author"
+                              data-author-uid={item.authorUid || undefined}
                               style={isOpen ? undefined : { color: peerColorVar(item.authorUid) }}
                             >
                               {item.authorName}

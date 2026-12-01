@@ -1,6 +1,6 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.7.12-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.8.0-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**。适配读取主题已有标记，主题另行维护本仓库的局部缺陷修复。
@@ -31,16 +31,28 @@
 
 | 脚本 | 版本 | 说明 | 安装 |
 | :--- | :-: | :--- | :-: |
-| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.2 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
-| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.9 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
-| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.5 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手（本脚本） | v2.7.12 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.3 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
+| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.10 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
+| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.6 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| 🧩 增强助手（本脚本） | v2.8.0 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
 > 本页主题为 Toolkit 修复版，主题与助手的 `@updateURL` 均指向本仓库。已装上游主题的用户需从本页重新安装一次修复版，之后由脚本管理器按其更新设置检查本仓库。
 
 ---
+
+## 新版使用指南
+
+原站可单独使用助手；搭配主题时，建议同时更新助手与当前启用的那一套主题。
+
+| 想做什么 | 从哪里操作 |
+| --- | --- |
+| 不离开列表读帖 | 点击帖子行的「预览」，展开主帖和当前页回复。用「上一页」「下一页」翻回复，点「收起」回到列表；点击原标题仍按原方式打开帖子。加载失败可在原处重试。 |
+| 顺着引用读评论 | 在列表预览或已打开的帖子中点「树状视图」。只有明确引用同帖楼层的回复才归到父楼；尚未加载父楼的回复仍可读。点分支可折叠，点「定位」回到原楼层。树只整理已加载的回复，不会为建树下载整帖。 |
+| 找回读过的帖子 | 展开助手的「浏览历史」，输入标题片段或帖子 ID，点击记录回到上次阅读的页码，也可删除单条或清空。最近 14 天最多保留 500 条，同帖再次阅读会更新原记录；旧记录仍可按 ID 查找，再读时补上标题。 |
+| 迁移助手设置 | 在「配置备份」点「下载配置 JSON」。到目标浏览器选择本地备份，先核对设置、关键词、常用回复和用户标记的恢复范围，再点「确认恢复并刷新」。取消不会写入；恢复不是合并两套模板或好友列表。文件含个人备注，请自行保管。浏览历史、签到状态和主题自身的设置不随文件迁移。 |
+| 看懂作者名旁的标识 | 助手只为能确认 UID 的可见作者或已打开的资料卡显示指标。「等级」取自站方，「注册天数」按注册日期推算，「助手活跃分」是发帖数加评论数，不是站方信誉分。资料缺项显示「未知」，真实的 0 仍显示为 0。要写自己的备注或加好友星标，请用「用户标记」输入 UID，或打开资料后点「使用当前资料的 UID」。 |
 
 ## 🧱 模块结构
 
@@ -91,6 +103,12 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.8.0
+
+- 列表新增「预览」，预览与阅读页新增「树状视图」；原标题和原楼层仍可使用。
+- 新增「浏览历史」和「配置备份」两张助手卡片。迁移配置不会迁移阅读记录。
+- 可识别作者旁新增等级、注册天数及助手活跃分，与手动设置的好友星标和备注分别展示。操作和计算口径见[新版使用指南](#新版使用指南)。
 
 ### v2.7.12
 

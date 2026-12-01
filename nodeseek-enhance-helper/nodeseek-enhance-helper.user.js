@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.7.12
+// @version      2.8.0
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -386,6 +386,10 @@
         .ns-card.collapsed .ns-card-header { border-bottom: none; }
         .ns-card-body { min-width: 0; }
 
+        .ns-history-list { max-height: 16rem; overflow: auto; margin: 8px 0; }
+        .ns-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 6px; padding: 5px 0; }
+        .ns-history-row a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ns-accent); }
+        .ns-history-row small { color: var(--ns-text-2); }
         .ns-sidebar .ns-form-actions { display: flex; flex-wrap: wrap; gap: 6px; }
         .ns-sidebar .ns-form-actions button:disabled { opacity: 0.5; cursor: default; }
         .ns-sidebar .ns-form-status { display: block; color: var(--ns-text-2); }
@@ -646,6 +650,8 @@
             // 严格验证 postId 必须是纯数字
             if (!postId || !/^\d+$/.test(String(postId))) return;
             postId = String(postId);
+            // 其他标签页可能已写入新帖子，写回前读取最新记录。
+            visitedCache = null;
             const visited = getVisitedPosts();
             // 防止重复标记同一秒内的操作
             if (visited[postId] && Date.now() - visited[postId] < 1000) return;
@@ -687,12 +693,123 @@
             }, 100);
         };
 
-        const trackCurrentPost = () => {
-            const postId = Util.extractPostId(location.href);
-            if (postId) markAsVisited(postId);
-        };
+        return { getVisitedPosts, markAsVisited, isVisited, clearVisitedCache, markVisitedPostsOnPage };
+    })();
 
-        return { getVisitedPosts, markAsVisited, isVisited, clearVisitedCache, markVisitedPostsOnPage, trackCurrentPost };
+    // ==================== 模块：ReadingHistory（浏览历史） ====================
+    const ReadingHistory = (() => {
+        const key = 'ns_reading_history';
+        const postPath = /^\/post-([1-9]\d*)(?:-([1-9]\d*))?(?:\.html)?\/?$/;
+        const recent = items => items.filter(item => item && typeof item.id === 'string' && /^[1-9]\d*$/.test(item.id) &&
+            Number.isFinite(item.time) && item.time >= Date.now() - 14 * 86400000)
+            .sort((a, b) => b.time - a.time).slice(0, 500);
+        const read = () => {
+            const saved = GM_getValue(key, null);
+            if (Array.isArray(saved)) return recent(saved);
+            const migrated = recent(Object.entries(Visited.getVisitedPosts()).map(([id, time]) => ({ id, time, page: 1, title: '', hash: '' })));
+            GM_setValue(key, migrated);
+            return migrated;
+        };
+        const titleFor = id => {
+            if (!Theme.active) {
+                const title = document.querySelector('#nsk-frame h1, main h1, .post-title h1')?.textContent || document.title;
+                return title.replace(/\s*[-|·]\s*NodeSeek\s*$/i, '').trim();
+            }
+            // 原帖链接与标题都切换完毕后，才把主题异步渲染的标题记到当前帖子。
+            for (const heading of document.querySelectorAll('h1.ns-article-title, h1.tg-op-title')) {
+                const link = heading.closest('.ns-sheet-panel, section')?.querySelector('a[aria-label="在新标签打开"][href]');
+                if (link?.origin === location.origin && postPath.exec(link.pathname)?.[1] === id) return heading.textContent.trim();
+            }
+            return '';
+        };
+        let notify = () => {};
+        const watch = () => {
+            let lastRoute = '', lastTitle = '', timer = 0;
+            const track = () => {
+                timer = 0;
+                const match = postPath.exec(location.pathname);
+                if (!match) { lastRoute = ''; lastTitle = ''; return; }
+                const id = match[1], page = Number(match[2] || 1);
+                const hash = /^#\d+$/.test(location.hash) ? location.hash : '';
+                const route = `${id}/${page}${hash}`;
+                const title = titleFor(id).slice(0, 500);
+                if (lastRoute === route && (!title || title === lastTitle)) return;
+                const changed = lastRoute !== route;
+                lastRoute = route;
+                lastTitle = title;
+                const entries = read();
+                const old = entries.find(item => item.id === id);
+                if (!changed && !old) return;
+                const item = { id, page, hash, title: title || old?.title || '', time: changed ? Date.now() : old.time };
+                GM_setValue(key, recent([item, ...entries.filter(entry => entry.id !== id)]));
+                if (changed) Visited.markAsVisited(id);
+                notify();
+            };
+            const schedule = () => { if (!timer) timer = window.setTimeout(track, 60); };
+            new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
+            window.addEventListener('popstate', schedule);
+            window.addEventListener('hashchange', schedule);
+            window.navigation?.addEventListener('currententrychange', schedule);
+            window.addEventListener('pageshow', schedule);
+            track();
+        };
+        const installCard = body => {
+            body.innerHTML = `<div class="ns-panel">
+                <input type="search" class="ns-input" aria-label="搜索浏览历史" placeholder="搜索标题或帖子 ID">
+                <div class="ns-history-list" aria-label="最近浏览"></div>
+                <button type="button" class="ns-btn" data-clear-history>清空历史</button>
+                <span hidden data-clear-prompt>清空全部浏览历史？ <button type="button" class="ns-btn red" data-confirm-clear>确认清空</button> <button type="button" class="ns-btn" data-cancel-clear>取消</button></span>
+            </div>`;
+            const search = body.querySelector('input'), list = body.querySelector('.ns-history-list');
+            const clear = body.querySelector('[data-clear-history]'), prompt = body.querySelector('[data-clear-prompt]');
+            const render = () => {
+                const query = search.value.trim().toLowerCase();
+                const all = read(), fragment = document.createDocumentFragment();
+                for (const entry of all) {
+                    const title = entry.title || `帖子 #${entry.id}`;
+                    if (!title.toLowerCase().includes(query) && !entry.id.includes(query)) continue;
+                    const row = document.createElement('div');
+                    row.className = 'ns-history-row';
+                    const link = document.createElement('a');
+                    link.href = `/post-${entry.id}-${entry.page || 1}.html${entry.hash || ''}`;
+                    link.textContent = title;
+                    link.title = title;
+                    const time = document.createElement('small');
+                    time.textContent = `${new Date(entry.time).toLocaleDateString()} · 第 ${entry.page || 1} 页`;
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'ns-btn';
+                    remove.dataset.removePost = entry.id;
+                    remove.textContent = '删除';
+                    remove.setAttribute('aria-label', `删除历史：${title}`);
+                    row.append(link, remove, time);
+                    fragment.append(row);
+                }
+                if (!fragment.childElementCount) fragment.append(query ? '没有匹配的帖子' : '暂无浏览历史');
+                list.replaceChildren(fragment);
+                clear.disabled = !all.length;
+            };
+            search.addEventListener('input', render);
+            list.addEventListener('click', event => {
+                const id = event.target.closest('button[data-remove-post]')?.dataset.removePost;
+                if (!id) return;
+                GM_setValue(key, read().filter(item => item.id !== id));
+                render();
+            });
+            clear.onclick = () => { prompt.hidden = false; clear.hidden = true; };
+            body.querySelector('[data-cancel-clear]').onclick = () => { prompt.hidden = true; clear.hidden = false; };
+            body.querySelector('[data-confirm-clear]').onclick = () => {
+                GM_setValue(key, []);
+                prompt.hidden = true;
+                clear.hidden = false;
+                render();
+            };
+            const card = body.closest('.ns-card');
+            notify = () => { if (!card.classList.contains('collapsed')) render(); };
+            card.querySelector('.ns-card-header').addEventListener('click', notify);
+            notify();
+        };
+        return { watch, installCard };
     })();
 
     // ==================== 模块：Checkin（自动签到） ====================
@@ -945,7 +1062,9 @@
     const AutoPage = (() => {
         let autoPageTimer = null, autoPageCountdown = 0, autoPageRunning = false;
 
-        const getAutoPageInterval = () => Store.getSetting('autoPageInterval', Config.AUTO_PAGE_INTERVAL);
+        const normalizeInterval = seconds => Number.isFinite(seconds)
+            ? Math.max(10, Math.min(300, Math.round(seconds))) : Config.AUTO_PAGE_INTERVAL;
+        const getAutoPageInterval = () => normalizeInterval(Store.getSetting('autoPageInterval', Config.AUTO_PAGE_INTERVAL));
 
         const goToNextPage = () => {
             // 1) 显式的「下一页」链接（原站/主题均可能渲染）
@@ -981,7 +1100,7 @@
         const startAutoPage = (interval) => {
             if (autoPageRunning) return;
             autoPageRunning = true;
-            autoPageCountdown = interval || getAutoPageInterval();
+            autoPageCountdown = interval === undefined ? getAutoPageInterval() : normalizeInterval(interval);
             autoPageTimer = setInterval(() => {
                 autoPageCountdown--;
                 updateAutoPageUI();
@@ -996,7 +1115,163 @@
             updateAutoPageUI();
         };
 
-        return { getAutoPageInterval, goToNextPage, startAutoPage, stopAutoPage };
+        return { normalizeInterval, getAutoPageInterval, goToNextPage, startAutoPage, stopAutoPage };
+    })();
+
+    // ==================== 模块：ConfigBackup（本地配置备份） ====================
+    const ConfigBackup = (() => {
+        const MAX_BYTES = 4 * 1024 * 1024;
+        const settingsKeys = ['sidebarScale', 'sidebarVisible', 'sidebarPosition', 'collapsedCards', 'autoPageInterval', 'showProfileStats'];
+        const cardKeys = ['autopage', 'settings', 'reply-templates', 'user-marks', 'keyword', 'trade', 'lottery', 'history', 'config-backup'];
+        const requireValue = (valid, message) => { if (!valid) throw new Error(message); };
+        const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+        const keys = (obj, allowed, label, optional = false) => {
+            requireValue(record(obj) && Object.keys(obj).every(k => allowed.includes(k)) &&
+                (optional || allowed.every(k => Object.hasOwn(obj, k))), `${label}字段不正确`);
+        };
+        const pick = (obj, allowed) => {
+            requireValue(record(obj), '本地配置格式不正确');
+            return Object.fromEntries(allowed.filter(k => Object.hasOwn(obj, k) && obj[k] !== undefined).map(k => [k, obj[k]]));
+        };
+        const nonblank = s => typeof s === 'string' && s.trim().length > 0;
+        const boolean = v => typeof v === 'boolean';
+        const inRange = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+        const validate = data => {
+            keys(data, ['version', 'ns_settings', 'keywords', 'reply_templates', 'user_marks'], '备份');
+            requireValue(data.version === 1, '不支持此备份版本');
+            const { ns_settings: s, keywords, reply_templates, user_marks } = data;
+            keys(s, settingsKeys, '面板设置', true);
+            for (const [k, v] of Object.entries(s)) {
+                if (k === 'collapsedCards') {
+                    keys(v, cardKeys, '折叠状态', true);
+                    requireValue(Object.values(v).every(boolean), '折叠状态必须是开关');
+                } else if (k === 'sidebarPosition') {
+                    if (v !== null) {
+                        keys(v, ['x', 'y'], '面板位置');
+                        requireValue(Number.isFinite(v.x) && Number.isFinite(v.y), '面板坐标无效');
+                    }
+                } else {
+                    const valid = k === 'sidebarScale' ? inRange(v, 50, 150) : k === 'autoPageInterval' ? v === AutoPage.normalizeInterval(v) : boolean(v);
+                    requireValue(valid, `面板设置 ${k} 无效`);
+                }
+            }
+            keys(keywords, ['exact', 'fuzzy'], '关键词');
+            for (const list of [keywords.exact, keywords.fuzzy]) requireValue(Array.isArray(list) && list.every(nonblank), '关键词列表无效');
+            requireValue(Array.isArray(reply_templates) && Array.isArray(user_marks), '模板或用户标记不是列表');
+            const ids = new Set();
+            for (const item of reply_templates) {
+                keys(item, ['id', 'name', 'text'], '回复模板');
+                requireValue(nonblank(item.id) && item.id === item.id.trim() && nonblank(item.name) && nonblank(item.text), '模板 ID、名称或内容无效');
+                requireValue(!ids.has(item.id), '模板 ID 重复');
+                ids.add(item.id);
+            }
+            const uids = new Set();
+            for (const item of user_marks) {
+                keys(item, ['uid', 'friend', 'note'], '用户标记');
+                requireValue(typeof item.uid === 'string' && /^[1-9]\d*$/.test(item.uid) && String(Number(item.uid)) === item.uid &&
+                    Number.isSafeInteger(Number(item.uid)) && !uids.has(item.uid), 'UID 无效或重复');
+                requireValue(boolean(item.friend) && typeof item.note === 'string' && (item.friend || nonblank(item.note)), '用户备注或好友标记无效');
+                uids.add(item.uid);
+            }
+            return data;
+        };
+        const storageKeys = [Config.SETTINGS_KEY, Config.KEYWORD_KEY, Config.REPLY_TEMPLATES_KEY, Config.USER_MARKS_KEY];
+        const defaults = () => [{}, { exact: [...Config.KEYWORDS_EXACT], fuzzy: [...Config.KEYWORDS_FUZZY] }, [], {}];
+        const readCurrent = () => {
+            const fallback = defaults();
+            return storageKeys.map((k, i) => GM_getValue(k, fallback[i]) ?? fallback[i]);
+        };
+        const snapshot = () => {
+            const [settings, keywords, templates, marks] = readCurrent();
+            const s = pick(settings, settingsKeys);
+            if (s.autoPageInterval !== undefined) s.autoPageInterval = AutoPage.normalizeInterval(s.autoPageInterval);
+            if (s.collapsedCards !== undefined) s.collapsedCards = pick(s.collapsedCards, cardKeys);
+            if (s.sidebarPosition != null) s.sidebarPosition = pick(s.sidebarPosition, ['x', 'y']);
+            requireValue(Array.isArray(templates) && record(marks), '本地模板或用户标记无效');
+            return validate({ version: 1, ns_settings: s, keywords: pick(keywords, ['exact', 'fuzzy']),
+                reply_templates: templates.map(t => pick(t, ['id', 'name', 'text'])),
+                user_marks: Object.entries(marks).map(([uid, mark]) => ({ uid, ...pick(mark, ['friend', 'note']) })) });
+        };
+        const restore = data => {
+            // 在确认时重新读取；保留本机未导入的偏好及未知设置，不用旧预览覆盖它们。
+            const before = readCurrent();
+            requireValue(record(before[0]), '本机面板设置无法合并');
+            const settings = { ...before[0], ...data.ns_settings };
+            if (data.ns_settings.collapsedCards) settings.collapsedCards = { ...before[0].collapsedCards, ...data.ns_settings.collapsedCards };
+            const values = [settings, data.keywords, data.reply_templates,
+                Object.fromEntries(data.user_marks.map(({ uid, note, friend }) => [uid, { note, friend }]))];
+            let index = 0;
+            try {
+                for (; index < values.length; index++) GM_setValue(storageKeys[index], values[index]);
+            } catch {
+                let incomplete = false;
+                // 含可能写入后才抛错的当前项。无 delete 权限时，未初始化的项恢复为原有效默认值。
+                for (let i = index; i >= 0; i--) {
+                    try {
+                        const now = GM_getValue(storageKeys[i]);
+                        if (now !== undefined && JSON.stringify(now) !== JSON.stringify(before[i])) GM_setValue(storageKeys[i], before[i]);
+                    } catch { incomplete = true; }
+                }
+                throw new Error(incomplete ? '回滚未完成，请检查本地配置' : '已撤销本次更改');
+            }
+        };
+        const installCard = card => {
+            const body = card.matches('.ns-card-body') ? card : card.querySelector('.ns-card-body');
+            body.innerHTML = `<div class="ns-panel">
+                <div class="ns-group"><button class="ns-btn" type="button" id="ns-backup-export">下载配置 JSON</button></div>
+                <div class="ns-group"><label class="ns-label" for="ns-backup-file">选择本地备份</label>
+                    <input class="ns-input" type="file" id="ns-backup-file" accept=".json,application/json"></div>
+                <div class="ns-info" id="ns-backup-status" role="status"></div>
+                <div class="ns-row"><button class="ns-btn green" type="button" id="ns-backup-confirm" disabled>确认恢复并刷新</button>
+                    <button class="ns-btn" type="button" id="ns-backup-cancel" disabled>取消</button></div></div>`;
+            const get = id => body.querySelector(`#ns-backup-${id}`);
+            const file = get('file'), confirm = get('confirm'), cancel = get('cancel'), status = get('status');
+            let generation = 0, pending = null;
+            const clear = () => { generation++; pending = null; confirm.disabled = cancel.disabled = true; };
+            get('export').onclick = () => {
+                clear(); file.value = '';
+                try {
+                    const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' });
+                    requireValue(blob.size <= MAX_BYTES, '备份超过 4 MiB');
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    try {
+                        link.download = `nodeseek-helper-v1-${new Date().toISOString().slice(0, 10)}.json`;
+                        document.body.appendChild(link); link.click();
+                    } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
+                    status.textContent = '已生成配置备份。';
+                } catch (e) { status.textContent = `导出失败：${e.message}`; }
+            };
+            cancel.onclick = () => { clear(); file.value = ''; status.textContent = '已取消，未更改配置。'; };
+            file.onchange = async () => {
+                clear();
+                const selected = file.files[0], ticket = generation;
+                if (!selected) { status.textContent = ''; return; }
+                cancel.disabled = false;
+                status.textContent = '正在校验备份…';
+                try {
+                    requireValue(selected.size <= MAX_BYTES, '文件超过 4 MiB');
+                    const raw = await selected.text();
+                    if (ticket !== generation) return;
+                    const data = validate(JSON.parse(raw));
+                    const { ns_settings: s, keywords: k, reply_templates: t, user_marks: m } = data;
+                    status.textContent = `将合并 ${Object.keys(s).length} 项面板设置（其余保留）；将替换全部关键词（精准 ${k.exact.length}、模糊 ${k.fuzzy.length}）、回复模板（${t.length} 条）和用户标记（${m.length} 人）。确认后刷新当前页，未保存的编辑不会保留。`;
+                    pending = data; confirm.disabled = false;
+                } catch (e) {
+                    if (ticket !== generation) return;
+                    clear(); file.value = ''; status.textContent = `导入失败：${e instanceof SyntaxError ? '不是有效 JSON' : e.message}`;
+                }
+            };
+            confirm.onclick = () => {
+                if (!pending) return;
+                const data = pending;
+                clear(); file.value = '';
+                try { restore(data); } catch (e) { status.textContent = `恢复失败：${e.message}`; return; }
+                status.textContent = '已恢复，正在刷新；如未自动刷新，请手动刷新本页。';
+                location.reload();
+            };
+        };
+        return { installCard };
     })();
 
     // ==================== 模块：ReplyTemplates（常用回复） ====================
@@ -1174,6 +1449,165 @@
         return { installCard, installMenu };
     })();
 
+    // ==================== 模块：ProfileStats（可见作者资料统计） ====================
+    const ProfileStats = (() => {
+        const authors = '.ns-post-author[data-author-uid], .wb-row-author > span[data-author-uid], ' +
+            '.tg-chat-author[data-author-uid], .ns-author-name[data-author-uid], .tg-peer-name[data-author-uid]';
+        const native = '.info-author a[href], .user-card a.Username[href], .user-card .Username a[href], ' +
+            '.hover-user-card a[href*="/space/"], .content-item a[href*="/space/"]';
+        const header = '.ns-sheet-layer.is-open [role="dialog"][aria-label="用户主页"] .ns-sheet-header';
+        const title = `${header} .ns-sheet-header-left strong`;
+        const candidates = `${authors}, ${native}, ${title}`;
+        const badgeClass = 'ns-helper-profile-stats';
+        const explanation = '等级取自 rank；注册天数为自 created_at 起已满的天数；助手活跃分 = 发帖数（nPost）+ 评论数（nComment），不是官方积分。';
+        const setting = 'showProfileStats';
+        const count = value => (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) &&
+            Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+        const uidOf = value => String(count(value) || '');
+        const identity = node => {
+            if (!node.isConnected || node.closest('.post-content, .ns-prose, .tg-bubble-body, [aria-hidden="true"], [hidden], [inert]')) return '';
+            if (node.matches(authors)) return uidOf(node.dataset.authorUid);
+            const link = node.matches(title) ? node.closest('.ns-sheet-header').querySelector(':scope > a[href]') : node.matches(native) ? node : null;
+            if (!link || link.origin !== location.origin || (!node.matches(title) && !node.textContent.trim())) return '';
+            return uidOf(/^\/space\/(\d+)(?:\.html)?\/?$/.exec(link.pathname)?.[1]);
+        };
+        const summarize = p => {
+            const ts = typeof p.created_at === 'string' && /^\d{4}-\d\d-\d\d(?:$|[T ])/.test(p.created_at) ? Date.parse(p.created_at) : NaN;
+            const days = Math.floor((Date.now() - ts) / 86400000);
+            const posts = count(p.nPost), comments = count(p.nComment);
+            const score = posts !== null && comments !== null ? count(posts + comments) : null;
+            return `等级 ${count(p.rank) ?? '未知'} · 注册 ${days >= 0 ? days + ' 天' : '未知'} · 助手活跃分 ${score ?? '未知'}`;
+        };
+
+        let installed = false;
+        const install = () => {
+            if (installed) return;
+            const toggle = document.getElementById('ns-show-profile-stats');
+            if (!toggle) return;
+            installed = true;
+            GM_addStyle(`.${badgeClass} { display:inline; margin-inline-start:.35em; font-size:11px; font-weight:normal; line-height:1.4; opacity:.8; white-space:normal; overflow-wrap:anywhere; }`);
+            toggle.title = explanation;
+            toggle.checked = Store.getSetting(setting, true) === true;
+            const bindings = new Map(), cache = new Map(), inFlight = new Map();
+            let scanTimer = 0, blockedUntil = 0, resumeTimer = 0;
+            const remember = (uid, text, ttl) => {
+                cache.delete(uid);
+                cache.set(uid, { text, until: Date.now() + ttl });
+                if (cache.size > 256) cache.delete(cache.keys().next().value);
+            };
+            const render = (node, state, text) => {
+                if (!text || !state.visible || identity(node) !== state.uid) return;
+                if (!state.badge) {
+                    state.badge = document.createElement('small');
+                    state.badge.className = badgeClass;
+                    state.badge.title = explanation;
+                }
+                if (state.badge.textContent !== text) state.badge.textContent = text;
+                if (node.nextSibling !== state.badge) node.after(state.badge);
+            };
+            const load = async uid => {
+                const control = new AbortController();
+                inFlight.set(uid, control);
+                const timeout = setTimeout(() => control.abort(), 10000);
+                try {
+                    const res = await fetch(new URL(`/api/account/getInfo/${uid}`, location.origin), {
+                        method: 'GET', mode: 'same-origin', credentials: 'same-origin', redirect: 'error', signal: control.signal
+                    });
+                    if (!res.ok) throw new Error('资料读取失败');
+                    const body = await res.json();
+                    const p = body?.detail ?? body?.data ?? body;
+                    if (body?.success === false || uidOf(p?.member_id) !== uid) throw new Error('无法确认资料 UID');
+                    if (control.signal.aborted) return;
+                    const text = summarize(p);
+                    remember(uid, text, 10 * 60000);
+                    for (const [node, state] of bindings) {
+                        if (state.uid === uid) render(node, state, text);
+                    }
+                } catch {
+                    if (toggle.checked && inFlight.get(uid) === control) {
+                        remember(uid, null, 60000);
+                        blockedUntil = Date.now() + 3000;
+                    }
+                } finally {
+                    clearTimeout(timeout);
+                    if (inFlight.get(uid) === control) inFlight.delete(uid);
+                    pump();
+                }
+            };
+            // 每个可见绑定仅主动尝试一次；缓存淘汰、其他组件重绘都不会触发重复查询。
+            const pump = () => {
+                if (!toggle.checked || document.hidden) return;
+                for (const [node, state] of bindings) {
+                    if (!state.visible || state.attempted || identity(node) !== state.uid) continue;
+                    const hit = cache.get(state.uid);
+                    if (hit && hit.until > Date.now()) {
+                        state.attempted = true;
+                        render(node, state, hit.text);
+                    } else if (inFlight.has(state.uid)) state.attempted = true;
+                    else if (inFlight.size < 2) {
+                        if (Date.now() < blockedUntil) {
+                            if (!resumeTimer) resumeTimer = setTimeout(() => { resumeTimer = 0; pump(); }, blockedUntil - Date.now());
+                            return;
+                        }
+                        if (getComputedStyle(node).visibility !== 'visible' || !node.getClientRects().length) continue;
+                        state.attempted = true;
+                        void load(state.uid);
+                    }
+                }
+            };
+            const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+                for (const e of entries) {
+                    const state = bindings.get(e.target);
+                    if (!state) continue;
+                    state.visible = e.isIntersecting && e.intersectionRect.width > 0 && e.intersectionRect.height > 0;
+                    if (!state.visible) state.attempted = false;
+                }
+                pump();
+            }) : null;
+            const scan = () => {
+                scanTimer = 0;
+                if (!io || !toggle.checked) return;
+                for (const [node, state] of bindings) {
+                    if (identity(node) !== state.uid) {
+                        io.unobserve(node);
+                        state.badge?.remove();
+                        bindings.delete(node);
+                    } else if (state.badge && node.nextSibling !== state.badge) node.after(state.badge);
+                }
+                for (const node of document.querySelectorAll(candidates)) {
+                    if (bindings.has(node)) continue;
+                    const uid = identity(node);
+                    if (!uid) continue;
+                    bindings.set(node, { uid, visible: false, attempted: false, badge: null });
+                    io.observe(node);
+                }
+                pump();
+            };
+            const schedule = () => { if (!scanTimer && toggle.checked) scanTimer = setTimeout(scan, 60); };
+            const mutations = new MutationObserver(schedule);
+            const apply = () => {
+                mutations.disconnect();
+                if (toggle.checked && io) {
+                    mutations.observe(document.body, { subtree: true, childList: true, attributes: true,
+                        attributeFilter: ['data-author-uid', 'href', 'aria-hidden', 'hidden', 'inert', 'class', 'style'] });
+                    schedule();
+                } else {
+                    io?.disconnect();
+                    clearTimeout(scanTimer); scanTimer = 0;
+                    clearTimeout(resumeTimer); resumeTimer = 0;
+                    for (const state of bindings.values()) state.badge?.remove();
+                    bindings.clear();
+                    for (const control of inFlight.values()) control.abort();
+                    inFlight.clear();
+                }
+            };
+            toggle.addEventListener('change', () => { Store.saveSetting(setting, toggle.checked); apply(); });
+            document.addEventListener('visibilitychange', schedule);
+            apply();
+        };
+        return { install };
+    })();
+
     // ==================== 模块：UserMarks（本地用户备注与好友标记） ====================
     const UserMarks = (() => {
         const authorSelector = ':is(a, button, span)[data-author-uid]:not(article *, .post-content *, .ns-prose *)';
@@ -1282,6 +1716,269 @@
         };
 
         return { installCard };
+    })();
+
+    // ==================== 模块：PostPreview（列表预览与楼层树） ====================
+    const PostPreview = (() => {
+        const rows = '.post-list:not(.topic-carousel-panel) > .post-list-item, .ns-post-row[data-post-id], .wb-thread-row, .tg-chat-row';
+        const floors = '.content-item[id], .ns-prose[data-floor], .ns-comment-item[data-floor], .tg-channel-card[data-floor], .tg-msg-row[data-floor]';
+        const owned = '.ns-pp-panel, .ns-pp-trigger, .ns-pp-reader';
+        const inflight = new Map(), cache = new Map();
+        let preview, reader, observer;
+        const node = (tag, text, cls) => {
+            const n = document.createElement(tag);
+            if (text != null) n.textContent = text;
+            if (cls) n.className = cls;
+            return n;
+        };
+        const button = (text, fn) => {
+            const b = node('button', text); b.type = 'button';
+            b.onclick = e => { e.stopPropagation(); fn(); }; return b;
+        };
+        const path = (id, page) => `/post-${id}-${page}`;
+        const route = (href, base = location.href) => {
+            if (!href) return null;
+            try {
+                const u = new URL(href, base), m = /^\/post-(\d+)-(\d+)(?:\.html)?\/?$/.exec(u.pathname);
+                if (u.origin === location.origin && m && +m[1] > 0 && +m[2] > 0) return { id: m[1], page: +m[2], hash: u.hash };
+            } catch { /* Not a post link. */ }
+            return null;
+        };
+        const floorNo = v => /^\d+$/.test(v) && Number.isSafeInteger(+v) ? +v : null;
+        function reference(body, text, id) {
+            // Ordinary links in prose are not replies. Only inspect a leading quote or reply mention.
+            const first = body?.firstElementChild;
+            const link = first?.matches('blockquote') && first.querySelector('a[href*="#"]');
+            const md = /^>\s*@[^\n]*?\s+\[#(\d+)\]\(([^)\s]+)\)/.exec(text);
+            if (link || md) {
+                const r = route(link ? link.getAttribute('href') : md[2], location.origin + path(id, 1));
+                const n = floorNo(r?.hash.slice(1));
+                return r?.id === id && n !== null && (link ? link.textContent.trim() === `#${n}` : +md[1] === n) ? n : null;
+            }
+            return floorNo(/^@[^\s#]+\s+#(\d+)(?=\s|$)/.exec(text)?.[1]);
+        }
+        const floorNodes = root => [...root.querySelectorAll(floors)].filter(n => !n.closest('.ns-pp-panel, .ns-pp-reader'));
+        function fromNode(el, id, page) {
+            const floor = floorNo(el.dataset.floor ?? el.id);
+            const body = el.matches('.ns-prose') ? el : el.querySelector('article.post-content, .ns-prose');
+            if (floor === null || !body) return null;
+            const text = body.textContent.trim();
+            const author = el.querySelector('.info-author a, [data-author-uid], .author-info a[href*="/space/"]')?.textContent.trim() || '';
+            return { floor, page, text, author, parent: reference(body, text, id) };
+        }
+        function parse(root, id, page) {
+            let pd;
+            const encoded = root.querySelector('#temp-script')?.textContent.trim();
+            if (encoded) {
+                try { pd = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)))).postData; }
+                catch { /* Older pages can still be read from floor markup. */ }
+            }
+            if (pd && (String(pd.postId) !== id || (pd.postPage != null && +pd.postPage !== page))) throw Error('返回的帖子或页码不符');
+            const items = new Map();
+            for (const c of Array.isArray(pd?.comments) ? pd.comments : []) {
+                const floor = floorNo(c?.floorIndex);
+                if (floor === null) continue;
+                const text = String(c.markdown || '').trim();
+                items.set(floor, { floor, page, text, author: String(c.poster?.name || ''), parent: reference(null, text, id) });
+            }
+            for (const el of floorNodes(root)) {
+                const c = fromNode(el, id, page); if (!c) continue;
+                const raw = items.get(c.floor);
+                items.set(c.floor, { ...c, text: c.text || raw?.text || '', author: c.author || raw?.author || '', parent: c.parent ?? raw?.parent ?? null });
+            }
+            if (!items.size && !Array.isArray(pd?.comments)) throw Error('未找到可读取的帖子');
+            let total = Math.max(page, floorNo(pd?.postPageCount) || 1);
+            for (const a of root.querySelectorAll('.nsk-pager a[href]')) {
+                const r = route(a.getAttribute('href')); if (r?.id === id) total = Math.max(total, r.page);
+            }
+            return { items, total };
+        }
+        function load(id, page) {
+            const key = path(id, page), hit = cache.get(key);
+            if (hit?.expires > Date.now()) return Promise.resolve(hit.data);
+            if (!inflight.has(key)) {
+                const promise = (async () => {
+                    const res = await fetch(key, { credentials: 'same-origin', mode: 'same-origin' });
+                    const final = res.url && route(res.url);
+                    if (!res.ok || (res.url && (final?.id !== id || final.page !== page))) throw Error('帖子加载失败');
+                    // Inert template: no scripts, subresource loads, or remote nodes in the live DOM.
+                    const template = node('template'); template.innerHTML = await res.text();
+                    const data = parse(template.content, id, page);
+                    cache.delete(key); cache.set(key, { data, expires: Date.now() + 60_000 });
+                    if (cache.size > 48) cache.delete(cache.keys().next().value);
+                    return data;
+                })().finally(() => inflight.delete(key));
+                inflight.set(key, promise);
+            }
+            return inflight.get(key);
+        }
+        function renderFloors(root, list, tree, locate, collapsed) {
+            const branches = new Map();
+            for (const c of [...list.values()].sort((a, b) => a.floor - b.floor)) {
+                const el = node('div', null, 'ns-pp-floor'); el.dataset.ppFloor = c.floor;
+                const head = node('div', `#${c.floor}${c.author ? ' · ' + c.author : ''}`, 'ns-pp-meta');
+                if (tree) head.append(button('定位', () => locate(c)));
+                el.append(head, node('div', c.text || '（无文字内容）', 'ns-pp-text'));
+                // Only earlier floors can own children: malformed references cannot form cycles.
+                const parent = tree && branches.get(c.parent);
+                if (parent) {
+                    if (!parent.children) {
+                        const d = node('details'); d.open = !collapsed.has(c.parent);
+                        d.append(node('summary', '分支回复')); parent.el.append(d); parent.children = d;
+                        d.ontoggle = () => { if (d.isConnected) d.open ? collapsed.delete(c.parent) : collapsed.add(c.parent); };
+                    }
+                    parent.children.append(el);
+                } else root.append(el);
+                branches.set(c.floor, { el });
+            }
+            if (![...list.keys()].some(n => n > 0)) root.append(node('p', '本页暂无回复'));
+        }
+        function reveal(el) {
+            if (!el) return;
+            el.scrollIntoView({ block: 'center' });
+            el.animate?.([{ outline: '2px solid currentColor' }, { outline: '2px solid transparent' }], 1100);
+        }
+        function closePreview() {
+            if (!preview) return;
+            preview.trigger.setAttribute('aria-expanded', 'false'); preview.box.remove(); preview = null;
+        }
+        async function show(s, page, targetFloor) {
+            const token = ++s.token; s.page = page;
+            const bar = node('div', null, 'ns-pp-bar'), content = node('div', '正在加载…');
+            const close = button('收起', () => { closePreview(); s.trigger.focus({ preventScroll: true }); });
+            const original = node('a', '打开原帖'); original.href = path(s.id, page);
+            original.addEventListener('click', e => {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                if (Theme.navigateInPlace(original.href)) e.preventDefault();
+            });
+            bar.append(close, original); s.box.replaceChildren(bar, content);
+            const current = () => preview === s && s.token === token && s.box.isConnected;
+            try {
+                const data = s.pages.get(page) || await load(s.id, page);
+                if (!current()) return;
+                s.pages.set(page, data);
+                const prev = button('上一页', () => show(s, page - 1)), next = button('下一页', () => show(s, page + 1));
+                prev.disabled = page <= 1; next.disabled = page >= data.total;
+                bar.prepend(prev, node('span', `${page} / ${data.total}`), next, button(s.tree ? '平铺视图' : '树状视图', () => { s.tree = !s.tree; show(s, page); }));
+                const list = new Map();
+                if (s.tree) for (const p of s.pages.values()) for (const [n, c] of p.items) list.set(n, c);
+                else {
+                    const op = s.pages.get(1)?.items.get(0); if (op) list.set(0, op);
+                    for (const [n, c] of data.items) list.set(n, c);
+                }
+                content.replaceChildren();
+                renderFloors(content, list, s.tree, c => { s.tree = false; show(s, c.page, c.floor); }, s.collapsed);
+                if (targetFloor != null) reveal(content.querySelector(`[data-pp-floor="${targetFloor}"]`));
+            } catch {
+                if (current()) content.replaceChildren(node('span', '无法读取本页。'), button('重试', () => show(s, page)));
+            }
+        }
+        const rowId = row => row.matches('.ns-post-row') ? (/^[1-9]\d*$/.test(row.dataset.postId) && row.dataset.postId) :
+            route(row.querySelector('.post-title a[href], a.wb-row-title, a.tg-chat-title')?.getAttribute('href'))?.id;
+        function wire(row) {
+            if (!rowId(row)) return;
+            const mount = row.querySelector('.ns-post-meta, .wb-row-foot, .tg-chat-badges, .post-title') || row;
+            if (mount.querySelector(':scope > .ns-pp-trigger')) return;
+            const trigger = button('预览', () => {
+                const id = rowId(row), same = preview?.trigger === trigger;
+                closePreview(); if (!id || same) return;
+                const box = node(row.tagName === 'LI' ? 'li' : 'section', null, 'ns-pp-panel');
+                row.after(box); trigger.setAttribute('aria-expanded', 'true');
+                preview = { id, row, trigger, box, token: 0, tree: false, pages: new Map(), collapsed: new Set() };
+                show(preview, 1);
+            });
+            trigger.className = 'ns-pp-trigger'; trigger.setAttribute('aria-expanded', 'false'); mount.append(trigger);
+        }
+        function removeReader() {
+            if (!reader) return;
+            reader.root.classList.remove('ns-pp-tree-on'); reader.box.remove(); reader = null;
+        }
+        function paintReader(s) {
+            const sources = new Map();
+            for (const el of floorNodes(s.root)) {
+                const c = fromNode(el, s.id, s.page);
+                if (c) { s.items.set(c.floor, c); sources.set(c.floor, el); }
+            }
+            s.root.classList.toggle('ns-pp-tree-on', s.tree);
+            s.toggle.textContent = s.tree ? '平铺视图' : '树状视图'; s.toggle.setAttribute('aria-pressed', String(s.tree));
+            s.body.replaceChildren();
+            if (!s.tree) return;
+            renderFloors(s.body, s.items, true, c => {
+                const original = sources.get(c.floor);
+                if (!original?.isConnected) { location.assign(`${path(s.id, c.page)}#${c.floor}`); return; }
+                s.tree = false; paintReader(s); reveal(original);
+            }, s.collapsed);
+            // Native pagination normally unloads the document. Fetch adjacent pages into this tree on demand.
+            if (!s.native) return;
+            const total = s.total || (s.total = parse(document, s.id, s.page).total);
+            const bar = node('div', null, 'ns-pp-bar'); s.body.prepend(bar);
+            const adjacent = [Math.min(...s.loaded) - 1, Math.max(...s.loaded) + 1];
+            adjacent.forEach((p, i) => {
+                if (p < 1 || p > total) return;
+                const b = button(s.failed === p ? '重试' : i ? '加载下一页' : '加载上一页', async () => {
+                    if (s.pending) return;
+                    s.pending = p; b.disabled = true;
+                    try {
+                        const data = await load(s.id, p);
+                        if (reader !== s) return;
+                        for (const [n, c] of data.items) if (!s.items.has(n)) s.items.set(n, c);
+                        s.loaded.add(p); s.total = data.total; s.failed = null;
+                    } catch { s.failed = p; }
+                    finally { s.pending = null; if (reader === s) paintReader(s); }
+                });
+                b.disabled = !!s.pending; bar.append(b);
+            });
+        }
+        function syncReader(dirty) {
+            let root = document.querySelector('.ns-sheet-panel .ns-article-wrap:has([data-floor]), .tg-chat-canvas:has(.tg-msg-row) .tg-stream-inner');
+            let r, native = false;
+            if (root && !root.closest('[aria-hidden="true"]')) {
+                const panel = root.closest('.ns-sheet-panel, .tg-chat-canvas');
+                r = route(panel.querySelector('.ns-sheet-header a[href*="/post-"], .tg-chat-header a[href*="/post-"]')?.getAttribute('href')) || route(location.href);
+            } else {
+                native = true; r = route(location.href);
+                root = r && document.querySelector('.content-item[id]:has(article.post-content)')?.parentElement;
+            }
+            if (!root || !r) { removeReader(); return; }
+            if (reader?.root === root && reader.id === r.id && reader.page === r.page && reader.box.isConnected) {
+                if (dirty && reader.tree) paintReader(reader);
+                return;
+            }
+            removeReader();
+            const box = node('section', null, 'ns-pp-reader'), body = node('div');
+            const s = { root, box, body, id: r.id, page: r.page, tree: false, native, loaded: new Set([r.page]), items: new Map(), collapsed: new Set() };
+            s.toggle = button('树状视图', () => { s.tree = !s.tree; paintReader(s); });
+            s.toggle.setAttribute('aria-pressed', 'false'); box.append(s.toggle, body);
+            const first = floorNodes(root)[0]; if (!first) return;
+            const tgStream = root.matches('.tg-stream-inner');
+            if (tgStream) root.closest('.tg-chat-canvas').querySelector('.tg-chat-header')?.after(box);
+            else if (!native) root.prepend(box); else first.before(box);
+            reader = s;
+        }
+        function install() {
+            if (observer) return;
+            GM_addStyle(`.ns-pp-trigger,.ns-pp-bar button,.ns-pp-reader button,.ns-pp-panel button{font:inherit;font-size:12px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 32%,transparent);border-radius:4px;padding:2px 7px;cursor:pointer}.ns-pp-trigger{flex:none;margin-inline:4px}.ns-pp-panel,.ns-pp-reader{box-sizing:border-box;min-width:0;max-width:100%;padding:8px 12px;color:inherit;list-style:none}.ns-pp-bar,.ns-pp-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px}.ns-pp-bar button:disabled{opacity:.45;cursor:default}.ns-pp-floor{padding:6px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.ns-pp-meta{font-size:12px}.ns-pp-text{white-space:pre-wrap;overflow-wrap:anywhere}.ns-pp-floor details{border-inline-start:2px solid color-mix(in srgb,currentColor 22%,transparent);padding-inline-start:8px}.ns-pp-floor details details details details{padding-inline-start:0}.ns-pp-floor summary{cursor:pointer;font-size:12px}.ns-pp-tree-on :is(.content-item[id],.ns-prose[data-floor],.ns-comment-item[data-floor],.tg-channel-card[data-floor],.tg-msg-row[data-floor]){display:none!important}`);
+            let timer = 0, dirty = false;
+            const scan = () => {
+                timer = 0;
+                if (preview && (!preview.trigger.isConnected || rowId(preview.row) !== preview.id)) closePreview();
+                for (const row of document.querySelectorAll(rows)) wire(row);
+                syncReader(dirty); dirty = false;
+            };
+            const schedule = () => { if (!timer) timer = setTimeout(scan, 50); };
+            observer = new MutationObserver(records => {
+                for (const rec of records) {
+                    const el = rec.target.nodeType === 1 ? rec.target : rec.target.parentElement;
+                    if (!el || el.closest(owned + ', .ns-sidebar, .ns-pp-floor, .ns-pp-bar')) continue;
+                    if (rec.type === 'childList' && [...rec.addedNodes, ...rec.removedNodes].every(n => n.matches?.(owned))) continue;
+                    if (reader?.root.contains(el)) dirty = true;
+                    schedule();
+                }
+            });
+            observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true, attributeFilter: ['href', 'aria-hidden', 'data-post-id', 'data-floor'] });
+            window.addEventListener('popstate', schedule); scan();
+        }
+        return { install };
     })();
 
     // ==================== 模块：Sidebar（侧边栏 UI） ====================
@@ -1564,6 +2261,7 @@
                                 <input type="text" class="ns-input" id="ns-kw-fuzzy" value="${Util.escapeHtml(kw.fuzzy.join(', '))}" placeholder="优惠, 免费">
                             </div>
                             <button class="ns-btn green" id="ns-save-kw" style="width:100%;margin-top:4px">保存关键字</button>
+                            <div class="ns-group"><label><input type="checkbox" id="ns-show-profile-stats"> 显示作者资料统计</label></div>
                         </div>
                     </div>
                 </div>
@@ -1617,6 +2315,14 @@
                         </div>
                     </div>
                 </div>
+                <div class="ns-card" data-card="history">
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>浏览历史</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-body"></div>
+                </div>
+                <div class="ns-card" data-card="config-backup">
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>配置备份</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-body"></div>
+                </div>
                 <div class="ns-card keyword" data-card="keyword">
                     <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>🔍 关键字监控</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body"><div class="ns-empty ns-loading">监控中...</div></div>
@@ -1649,7 +2355,7 @@
             });
 
             // 新增的设置入口默认收起，各卡片沿用独立的折叠记忆。
-            const collapsedByDefault = ['settings', 'reply-templates', 'user-marks'];
+            const collapsedByDefault = ['settings', 'reply-templates', 'user-marks', 'history', 'config-backup'];
             sidebar.querySelectorAll('.ns-card-header').forEach(h => {
                 const card = h.closest('.ns-card'), toggle = h.querySelector('.ns-card-toggle');
                 const saved = Store.getSetting('collapsedCards', {});
@@ -1674,10 +2380,17 @@
             });
 
             // 自动翻页
-            sidebar.querySelector('.ns-btn.start').onclick = e => { e.stopPropagation(); const v = +document.getElementById('ns-interval').value || 60; Store.saveSetting('autoPageInterval', v); AutoPage.startAutoPage(v); };
+            const intervalInput = sidebar.querySelector('#ns-interval');
+            const saveInterval = () => {
+                const seconds = AutoPage.normalizeInterval(intervalInput.valueAsNumber);
+                intervalInput.valueAsNumber = seconds;
+                Store.saveSetting('autoPageInterval', seconds);
+                return seconds;
+            };
+            intervalInput.onchange = saveInterval;
+            sidebar.querySelector('.ns-btn.start').onclick = e => { e.stopPropagation(); AutoPage.startAutoPage(saveInterval()); };
             sidebar.querySelector('.ns-btn.stop').onclick = e => { e.stopPropagation(); AutoPage.stopAutoPage(); };
             sidebar.querySelector('.ns-btn.next').onclick = e => { e.stopPropagation(); AutoPage.goToNextPage(); };
-            document.getElementById('ns-interval').onchange = e => Store.saveSetting('autoPageInterval', +e.target.value || 60);
 
             // 缩放控制
             const updateZoomDisplay = (val) => { document.getElementById('ns-zoom-value').textContent = val + '%'; };
@@ -1698,6 +2411,8 @@
                 setTimeout(() => e.target.textContent = '保存关键字', 1500);
             };
 
+            ReadingHistory.installCard(sidebar.querySelector('[data-card="history"] .ns-card-body'));
+            ConfigBackup.installCard(sidebar.querySelector('[data-card="config-backup"] .ns-card-body'));
             ReplyTemplates.installCard(sidebar.querySelector('[data-card="reply-templates"]'));
             UserMarks.installCard(sidebar.querySelector('[data-card="user-marks"]'));
             sidebarInstance = sidebar;
@@ -1768,10 +2483,10 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.7.12' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.8.0' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
-        Visited.trackCurrentPost();
+        ReadingHistory.watch();
         Visited.markVisitedPostsOnPage();
         const observer = new MutationObserver(Visited.markVisitedPostsOnPage);
         observer.observe(document.body, { childList: true, subtree: true });
@@ -1793,6 +2508,8 @@
             Sidebar.installOutsideClose(toggleBtn);
             Sidebar.installHoverPeek();
             ReplyTemplates.installMenu();
+            PostPreview.install();
+            ProfileStats.install();
             await Sidebar.loadSidebarData(sidebar);
             if (Config.AUTO_PAGE_ENABLED) AutoPage.startAutoPage();
         }, 500);

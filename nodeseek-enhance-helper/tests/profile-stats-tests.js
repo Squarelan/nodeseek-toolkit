@@ -1,0 +1,68 @@
+window.testProfileStats = async ({ test, fixture, until, assert }) => {
+    const setup = async (html, respond) => {
+        const { page } = await fixture({ profileStatsTest: 'true', visible: 'true' });
+        const root = page.document.createElement('div');
+        root.style.cssText = 'display:block;position:relative;margin:16px;padding:8px;background:white;min-height:180px;overflow:auto';
+        const requests = [];
+        const fallback = page.fetch;
+        page.fetch = async (input, options = {}) => {
+            const url = new URL(input, page.location.href);
+            const uid = /^\/api\/account\/getInfo\/(\d+)$/.exec(url.pathname)?.[1];
+            if (!uid) return fallback(input, options);
+            requests.push({ uid, sameOrigin: url.origin === page.location.origin, method: options.method || 'GET' });
+            return page.Response.json({ success: true, detail: await respond(uid) });
+        };
+        root.innerHTML = html;
+        page.document.body.append(root);
+        return { root, page, requests };
+    };
+    const badges = root => [...root.querySelectorAll('.ns-helper-profile-stats')];
+
+    await test('资料统计：同 UID 的原站、列表、楼层及资料卡共享请求，真实零值保留', async () => {
+        const { root, requests } = await setup(`
+            <div class="info-author"><a href="/space/201">原站作者</a></div>
+            <article class="ns-post-row" data-author-uid="999"><span class="ns-post-author" data-author-uid="201">Apple 作者</span></article>
+            <div class="wb-row-author"><span data-author-uid="201">Board 作者</span></div>
+            <span class="tg-chat-author" data-author-uid="201">TG 作者</span>
+            <div><button class="tg-peer-name" data-author-uid="201">楼层</button></div>
+            <div class="ns-sheet-layer is-open"><section role="dialog" aria-label="用户主页"><div class="ns-sheet-header">
+            <div class="ns-sheet-header-left"><strong>资料卡</strong></div><a href="/space/201">原主页</a></div></section></div>`,
+            async () => ({ member_id: 201, rank: 0, nPost: 0, nComment: 0, created_at: new Date(Date.now() - 3600000).toISOString() }));
+        await until(() => badges(root).length === 6, '六处作者信息未全部显示');
+        assert(requests.length === 1 && requests[0].uid === '201' && requests[0].sameOrigin && requests[0].method === 'GET', '应仅同源读取 UID 201 一次');
+        assert(root.querySelector('.ns-post-author + .ns-helper-profile-stats'), 'Apple 统计未放在作者名旁');
+        assert(badges(root).every(b => /等级 0.*注册 0 天.*活跃分 0/.test(b.textContent)), '零值不应视作未知');
+    });
+
+    await test('资料统计：虚拟节点换 UID，迟到的旧响应不会覆盖，缺失字段不算零', async () => {
+        let release;
+        const { root, requests } = await setup('<span class="ns-author-name" data-author-uid="301">作者</span>',
+            uid => uid === '301' ? new Promise(resolve => { release = resolve; }) : { member_id: 302, rank: 4, nPost: 0 });
+        await until(() => !!release, '未读取初始 UID');
+        const author = root.querySelector('.ns-author-name');
+        author.dataset.authorUid = '302';
+        await until(() => /等级 4.*注册 未知.*活跃分 未知/.test(root.textContent), '新 UID 缺失字段被补零或没有更新');
+        release({ member_id: 301, rank: 99, nPost: 2, nComment: 3 });
+        await new Promise(resolve => setTimeout(resolve, 80));
+        assert(!root.textContent.includes('99') && badges(root).length === 1, '旧 UID 的迟到响应串入新节点');
+        delete author.dataset.authorUid;
+        await until(() => !badges(root).length, '失去 UID 后仍展示旧资料');
+        assert(requests.length === 2, '节点复用引发重复请求');
+    });
+
+    await test('资料统计：不可见或无效 UID 不加载，响应身份不符不展示，设置即时生效', async () => {
+        const { root, page, requests } = await setup(`<span class="ns-author-name" data-author-uid="401" hidden>隐藏</span>
+            <div class="info-author"><a href="https://example.org/space/402">外站</a></div>
+            <div class="post-content"><div class="info-author"><a href="/space/403">正文</a></div></div>
+            <div class="info-author"><a href="/space/404">作者</a></div>`, uid => ({ member_id: uid === '404' ? 999 : uid, rank: 7, nPost: 1, nComment: 2 }));
+        await until(() => requests.some(r => r.uid === '404'), '可见作者未加载');
+        const toggle = page.document.querySelector('#ns-show-profile-stats');
+        toggle.click();
+        root.querySelector('[hidden]').hidden = false;
+        await new Promise(resolve => setTimeout(resolve, 100));
+        assert(requests.length === 1 && !badges(root).length && page.GM_getValue('ns_settings').showProfileStats === false, '关闭、隐藏或身份校验失效');
+        toggle.click();
+        await until(() => /活跃分 3/.test(root.textContent), '开启后未恢复资料加载或未按发帖与评论求和');
+        assert(!root.querySelector('a[href="/space/404"] + .ns-helper-profile-stats'), '未校验响应 UID');
+    });
+};

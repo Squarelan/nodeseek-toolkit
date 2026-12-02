@@ -120,22 +120,25 @@
   align-items: center;
   gap: 4px;
   height: 25px;
-  padding: 0 9px;
+  padding: 0 8px;
   border-radius: 999px;
+  border: 1px solid var(--ns-border-control);
   font-size: 12px;
   font-weight: 500;
   color: var(--tg-ink-2);
   background: var(--tg-input-bg);
-  transition: background 120ms ease, color 120ms ease;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
   white-space: nowrap;
 }
 
 #ns-tg-root .tg-chip:hover {
+  border-color: var(--tg-ink-3);
   background: var(--ns-bg-hover);
   color: var(--tg-ink);
 }
 
 #ns-tg-root .tg-chip.is-active {
+  border-color: var(--tg-accent);
   background: var(--tg-accent-soft);
   color: var(--tg-accent);
   font-weight: 600;
@@ -635,6 +638,7 @@
 }
 
 #ns-tg-root .tg-search-pill {
+  position: relative;
   flex: 1;
   min-width: 0;
   height: 38px;
@@ -700,6 +704,79 @@
 #ns-tg-root .tg-search-kbd:hover {
   color: var(--tg-accent);
   background: var(--tg-accent-soft);
+}
+
+/* Keyword suggestions belong only to the discussion search pill. */
+#ns-tg-root .tg-search-history {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 12;
+  padding: 6px;
+  border: 1px solid var(--tg-sidebar-border);
+  border-radius: 12px;
+  background: var(--tg-sidebar-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  color: var(--tg-ink);
+}
+
+#ns-tg-root .tg-search-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 6px;
+  font-size: 12px;
+  color: var(--tg-ink-3);
+}
+
+#ns-tg-root .tg-search-history-head button {
+  color: var(--tg-accent);
+  padding: 3px 5px;
+}
+
+#ns-tg-root .tg-search-history-list {
+  max-height: min(300px, 50vh);
+  overflow-y: auto;
+}
+
+#ns-tg-root .tg-search-history-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+#ns-tg-root .tg-search-history-term {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 8px;
+  border-radius: 7px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tg-ink);
+}
+
+#ns-tg-root .tg-search-history-term:hover,
+#ns-tg-root .tg-search-history-term.is-active {
+  color: var(--tg-accent);
+  background: var(--tg-accent-soft);
+}
+
+#ns-tg-root .tg-search-history-remove {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--tg-ink-3);
+}
+
+#ns-tg-root .tg-search-history-remove:hover {
+  color: var(--ns-danger);
+  background: var(--tg-sidebar-hover);
 }
 
 /* Sub-Bar */

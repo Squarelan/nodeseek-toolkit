@@ -15,6 +15,7 @@ import type {
 } from '@ns-shared/types/nodeseek';
 import type { ReadRecord } from '@ns-shared/services/storage';
 import { DEFAULT_CATEGORIES } from '@ns-shared/utils/categories';
+import { useSearchHistory } from '@ns-shared/hooks/useSearchHistory';
 import { filterFeedItems } from '@ns-shared/services/filters';
 import {
   apiAtMeList,
@@ -188,6 +189,32 @@ export function TgChatListPane({
   const [showHidden, setShowHidden] = useState(false);
   const [lotteryFilter, setLotteryFilter] = useState<LotteryFilterMode>('all');
   const [quickInput, setQuickInput] = useState('');
+  const { searchHistory, removeSearchHistory, clearSearchHistory } = useSearchHistory();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const composingRef = useRef(false);
+  const quickInputRef = useRef<HTMLInputElement>(null);
+  const historyRef = useRef<HTMLDivElement>(null);
+  const filteredSearchHistory = useMemo(() => {
+    const filter = quickInput.trim().toLowerCase();
+    return searchHistory.filter((term) => term.toLowerCase().includes(filter));
+  }, [searchHistory, quickInput]);
+
+  useEffect(() => {
+    setHistoryIndex(-1);
+  }, [quickInput, searchHistory, inboxMode]);
+
+  useEffect(() => {
+    if (inboxMode) setHistoryOpen(false);
+  }, [inboxMode]);
+
+  useEffect(() => {
+    if (historyOpen && historyIndex >= 0) {
+      historyRef.current?.querySelector<HTMLElement>(`[data-search-history-index="${historyIndex}"]`)
+        ?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [historyOpen, historyIndex]);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const prefetchTimerRef = useRef<number | null>(null);
@@ -452,21 +479,60 @@ export function TgChatListPane({
           <IconMenu size={19} />
         </button>
 
-        <div class="tg-search-pill">
+        <div
+          class="tg-search-pill"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHistoryOpen(false);
+          }}
+        >
           <IconSearch size={15} class="tg-search-ico" />
           <input
+            ref={quickInputRef}
             type="text"
             class="tg-search-input"
             value={quickInput}
+            role={inboxMode ? undefined : 'combobox'}
+            aria-label={inboxMode ? '筛选会话或通知' : '搜索讨论'}
+            aria-autocomplete={inboxMode ? undefined : 'list'}
+            aria-expanded={!inboxMode && historyOpen && filteredSearchHistory.length > 0}
+            aria-controls={!inboxMode && historyOpen && filteredSearchHistory.length > 0 ? 'tg-search-history-list' : undefined}
+            aria-activedescendant={!inboxMode && historyOpen && historyIndex >= 0 ? `tg-search-history-${historyIndex}` : undefined}
             placeholder={inboxMode ? '筛选会话或通知…' : `搜索 ${folderTitle}（回车全站搜）`}
-            onInput={(e) => setQuickInput((e.target as HTMLInputElement).value)}
+            onFocus={() => {
+              if (!inboxMode) {
+                setHistoryOpen(true);
+                setHistoryIndex(-1);
+              }
+            }}
+            onClick={() => { if (!inboxMode) setHistoryOpen(true); }}
+            onCompositionStart={() => { composingRef.current = true; }}
+            onCompositionEnd={() => { composingRef.current = false; }}
+            onInput={(e) => {
+              setQuickInput((e.target as HTMLInputElement).value);
+              setHistoryIndex(-1);
+              if (!inboxMode) setHistoryOpen(true);
+            }}
             onKeyDown={(e) => {
+              if (e.isComposing || e.keyCode === 229 || composingRef.current) return;
               if (e.key === 'Escape') {
+                setHistoryOpen(false);
+                setHistoryIndex(-1);
                 setQuickInput('');
                 (e.target as HTMLInputElement).blur();
-              } else if (e.key === 'Enter' && !inboxMode && quickInput.trim()) {
+              } else if (!inboxMode && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && filteredSearchHistory.length > 0) {
                 e.preventDefault();
-                onSearchPosts(quickInput.trim(), 'all');
+                setHistoryOpen(true);
+                setHistoryIndex((i) => e.key === 'ArrowDown'
+                  ? (i + 1) % filteredSearchHistory.length
+                  : (i <= 0 ? filteredSearchHistory.length - 1 : i - 1));
+              } else if (e.key === 'Enter' && !inboxMode) {
+                const term = (historyOpen && historyIndex >= 0 ? filteredSearchHistory[historyIndex] : '') || quickInput.trim();
+                if (!term) return;
+                e.preventDefault();
+                setQuickInput(term);
+                setHistoryOpen(false);
+                setHistoryIndex(-1);
+                onSearchPosts(term, 'all');
               }
             }}
           />
@@ -474,7 +540,11 @@ export function TgChatListPane({
             <button
               type="button"
               class="tg-search-clear"
-              onClick={() => setQuickInput('')}
+              onClick={() => {
+                setQuickInput('');
+                quickInputRef.current?.focus();
+                if (!inboxMode) setHistoryOpen(true);
+              }}
               aria-label="清除搜索词"
             >
               <IconClose size={13} />
@@ -488,6 +558,48 @@ export function TgChatListPane({
             >
               ⌘K
             </button>
+          )}
+          {!inboxMode && historyOpen && filteredSearchHistory.length > 0 && (
+            <div
+              class="tg-search-history"
+              onMouseDown={(e) => e.preventDefault()}
+              onKeyDown={(e) => {
+                // Keep native button activation without triggering the feed's Enter shortcut.
+                if (e.key === 'Enter') e.stopPropagation();
+              }}
+            >
+              <div class="tg-search-history-head">
+                <span>最近搜索</span>
+                <button type="button" aria-label="清空搜索历史" onClick={clearSearchHistory}>清空</button>
+              </div>
+              <div id="tg-search-history-list" class="tg-search-history-list" role="listbox" aria-label="最近搜索" ref={historyRef}>
+                {filteredSearchHistory.map((term, index) => (
+                  <div key={term} class="tg-search-history-row">
+                    <button
+                      id={`tg-search-history-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={historyIndex === index}
+                      aria-label={`搜索历史词「${term}」`}
+                      data-search-history-index={index}
+                      class={`tg-search-history-term${historyIndex === index ? ' is-active' : ''}`}
+                      onMouseEnter={() => setHistoryIndex(index)}
+                      onClick={() => {
+                        setQuickInput(term);
+                        setHistoryOpen(false);
+                        setHistoryIndex(-1);
+                        onSearchPosts(term, 'all');
+                      }}
+                    >
+                      {term}
+                    </button>
+                    <button type="button" class="tg-search-history-remove" aria-label={`删除搜索词「${term}」`} onClick={() => removeSearchHistory(term)}>
+                      <IconClose size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
 

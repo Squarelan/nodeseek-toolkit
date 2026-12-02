@@ -21,6 +21,7 @@ import {
 } from '@ns-shared/services/nodeseek-api';
 import { hasCheckedInToday, markCheckedInToday } from '@ns-shared/services/storage';
 import { OFFICIAL_MAIL_URL } from '@ns-shared/utils/official-links';
+import { useSearchHistory } from '@ns-shared/hooks/useSearchHistory';
 import {
   fuzzyMatch,
   fuzzyMatchMultiField,
@@ -127,6 +128,7 @@ export function Spotlight({
   onClearHistory,
   onToast,
 }: SpotlightProps) {
+  const { searchHistory, removeSearchHistory, clearSearchHistory } = useSearchHistory();
   const [query, setQuery] = useState('');
   const [scopeCat, setScopeCat] = useState<string>('all');
   const [members, setMembers] = useState<Array<{ uid: number; name: string; avatar: string }>>([]);
@@ -633,6 +635,15 @@ export function Spotlight({
         });
       }
     } else {
+      for (const term of searchHistory) {
+        list.push({
+          key: `search-history:${term}`,
+          run: () => {
+            onSearchPosts(term, scopeCat);
+            onClose();
+          },
+        });
+      }
       for (const h of recentHistory) {
         list.push({
           key: `hist:${h.postId}`,
@@ -658,6 +669,7 @@ export function Spotlight({
     scopeCat,
     fuzzyPostHits,
     members,
+    searchHistory,
     recentHistory,
     commands,
     isTier3,
@@ -678,7 +690,7 @@ export function Spotlight({
 
   useEffect(() => {
     setActiveIdx(0);
-  }, [trimmed, open]);
+  }, [trimmed, open, searchHistory]);
 
   const activeKey = flatActions[activeIdx]?.key || '';
 
@@ -724,6 +736,7 @@ export function Spotlight({
             placeholder="模糊搜索帖子、拼音首字母 (如 bwg/rb/qd)、用户、版块或命令…"
             onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => {
+              if (e.isComposing || e.keyCode === 229) return;
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 if (flatActions.length > 0) setActiveIdx((i) => (i + 1) % flatActions.length);
@@ -877,6 +890,49 @@ export function Spotlight({
                 </span>
                 <span style={{ fontSize: '12px', color: 'var(--ns-text-tertiary)' }}>Google</span>
               </a>
+            </div>
+          )}
+
+          {/* Submitted keywords are separate from visited posts and always use the current scope. */}
+          {!trimmed && searchHistory.length > 0 && (
+            <div class="ns-search-history" style={{ marginBottom: '6px' }}>
+              <div class="ns-mega-section-head">
+                <span class="ns-spotlight-group-label">最近搜索</span>
+                <button type="button" class="ns-mega-customize-btn" aria-label="清空搜索历史" onClick={clearSearchHistory}>
+                  清空
+                </button>
+              </div>
+              {searchHistory.map((term) => {
+                const key = `search-history:${term}`;
+                const idx = actionIndexMap.get(key) ?? -1;
+                return (
+                  <div key={key} class="ns-search-history-row">
+                    <button
+                      type="button"
+                      data-spot-key={key}
+                      class={`ns-menu-item${activeKey === key ? ' is-active' : ''}`}
+                      onMouseEnter={() => idx >= 0 && setActiveIdx(idx)}
+                      onClick={() => {
+                        onSearchPosts(term, scopeCat);
+                        onClose();
+                      }}
+                    >
+                      <span class="ns-menu-item-left">
+                        <IconHistory size={14} />
+                        <span class="ns-spot-post-title">{term}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      class="ns-search-history-remove"
+                      aria-label={`删除搜索词「${term}」`}
+                      onClick={() => removeSearchHistory(term)}
+                    >
+                      删除
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
 

@@ -94,6 +94,7 @@
 
   --ns-border-hairline: #e4e6eb;
   --ns-border-subtle: #d2d6dc;
+  --ns-border-control: rgba(16, 24, 40, 0.24);
   --ns-border-glass: #dfe1e5;
   --ns-inner-highlight: none;
 
@@ -239,6 +240,7 @@
 
   --ns-border-hairline: #101921;
   --ns-border-subtle: #283645;
+  --ns-border-control: rgba(255, 255, 255, 0.28);
   --ns-border-glass: #101921;
 
   --ns-shadow-sheet: -16px 0 48px rgba(0, 0, 0, 0.58);

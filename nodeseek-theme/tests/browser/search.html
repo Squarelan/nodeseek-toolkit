@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>三主题搜索历史 · 真实组件离线回归</title>
+  <style>
+    body { margin: 0; }
+    #search-fixture-controls { position: fixed; right: 12px; bottom: 12px; z-index: 100100; width: min(330px, calc(100vw - 24px)); max-height: 38vh; overflow: auto; padding: 10px; border: 1px solid #888; border-radius: 8px; background: #fff; color: #111; font: 12px/1.5 system-ui, sans-serif; }
+    #search-fixture-controls nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 5px 0; }
+    #search-fixture-controls button { padding: 4px 7px; margin: 2px; cursor: pointer; }
+    #search-fixture-status { display: block; white-space: pre-wrap; max-height: 140px; overflow: auto; }
+    .search-fixture-stage { display: flex; flex: 1; min-height: 0; }
+    .search-fixture-info { padding: 28px; color: var(--ns-text-primary); }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <aside id="search-fixture-controls" aria-label="离线搜索回归控制">
+    <strong>真实 Spotlight / TG 列表 + 原始 CSS；远程数据离线替代</strong>
+    <nav>
+      <a href="?theme=apple-ui&mode=light">Apple 浅色</a>
+      <a href="?theme=apple-ui&mode=dark">Apple 深色</a>
+      <a href="?theme=modern-board&mode=light">Board 浅色</a>
+      <a href="?theme=modern-board&mode=dark">Board 深色</a>
+      <a href="?theme=tg&mode=light">TG 浅色</a>
+      <a href="?theme=tg&mode=dark">TG 深色</a>
+    </nav>
+    <button id="open-search" type="button">打开 Spotlight</button>
+    <button id="seed-search" type="button">放入示例历史</button>
+    <button id="reset-search" type="button">清空测试搜索历史</button>
+    <button id="toggle-inbox" type="button">TG 切换收件箱</button>
+    <button id="run-search-regressions" type="button">运行搜索回归</button>
+    <output id="search-fixture-status" role="status">正在加载真实组件…</output>
+  </aside>
+  <script type="module" src="/tests/browser/search-fixture.tsx"></script>
+</body>
+</html>

@@ -45,6 +45,7 @@ import {
   loadSettings,
   markPostRead,
   recordReadingHistory,
+  recordSearchHistory,
   saveSettings,
   type ReadRecord,
 } from '@ns-shared/services/storage';
@@ -850,6 +851,9 @@ export function App() {
 
   const handleSearchPosts = useCallback(
     (q: string, cat = 'all') => {
+      q = q.trim();
+      if (!q) return;
+      recordSearchHistory(q);
       const targetCat = cat || 'all';
       if (initial.tier3) {
         const params = new URLSearchParams({ q });
@@ -1064,6 +1068,7 @@ export function App() {
   // Split-Pane Keyboard Shortcuts (J/K works seamlessly in split view!)
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'o') {
       e.preventDefault();
       updateSettings({ enabled: !settings.enabled });

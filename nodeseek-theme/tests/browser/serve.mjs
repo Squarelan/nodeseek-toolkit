@@ -21,7 +21,7 @@ await build({
     outDir,
     emptyOutDir: true,
     target: 'es2022',
-    rollupOptions: { input: resolve(root, 'tests/browser/index.html') },
+    rollupOptions: { input: { reader: resolve(root, 'tests/browser/index.html'), search: resolve(root, 'tests/browser/search.html') } },
   },
 });
 const server = await preview({

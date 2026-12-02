@@ -261,6 +261,64 @@ export function clearReadingHistory(): ReadingHistoryItem[] {
   return [];
 }
 
+/* ── Explicit Post Search Keywords (independent of reading history) ───────── */
+const MAX_SEARCH_HISTORY_ITEMS = 20;
+const searchHistoryListeners = new Map<string, Set<() => void>>();
+
+function kSearchHistory(): string {
+  return `${storagePrefix}_search_history_v1`;
+}
+
+export function loadSearchHistory(): string[] {
+  const raw = gmGet<unknown>(kSearchHistory(), []);
+  if (!Array.isArray(raw)) return [];
+  return Array.from(new Set(raw.filter((value): value is string => typeof value === 'string')
+    .map((value) => value.trim()).filter(Boolean))).slice(0, MAX_SEARCH_HISTORY_ITEMS);
+}
+
+export function subscribeSearchHistory(cb: () => void): () => void {
+  const key = kSearchHistory();
+  let listeners = searchHistoryListeners.get(key);
+  if (!listeners) {
+    listeners = new Set();
+    searchHistoryListeners.set(key, listeners);
+  }
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+    if (listeners.size === 0) searchHistoryListeners.delete(key);
+  };
+}
+
+function saveSearchHistory(next: string[]): string[] {
+  const key = kSearchHistory();
+  gmSet(key, next);
+  searchHistoryListeners.get(key)?.forEach((cb) => {
+    try {
+      cb();
+    } catch {
+      // One subscriber must not prevent a search or another view's update.
+    }
+  });
+  return next;
+}
+
+export function recordSearchHistory(query: string): string[] {
+  const term = query.trim();
+  if (!term) return loadSearchHistory();
+  return saveSearchHistory([term, ...loadSearchHistory().filter((value) => value !== term)]
+    .slice(0, MAX_SEARCH_HISTORY_ITEMS));
+}
+
+export function removeSearchHistory(query: string): string[] {
+  const term = query.trim();
+  return saveSearchHistory(loadSearchHistory().filter((value) => value !== term));
+}
+
+export function clearSearchHistory(): string[] {
+  return saveSearchHistory([]);
+}
+
 /* ── Daily Check-in Indicator (Beijing Time UTC+8) ────────────────────────── */
 export function getBeijingDateKey(now = Date.now()): string {
   const bj = new Date(now + 8 * 3600_000);

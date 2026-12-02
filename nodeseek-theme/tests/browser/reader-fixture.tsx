@@ -35,8 +35,8 @@ const comment = (postId: number, floor: number): NsCommentItem => ({
   poster: { uid: floor % 3 === 0 ? 901 : 902, name: floor % 3 === 0 ? '离线楼主' : '离线回复者', avatar, profile: '/space/901', roles: [] },
   time: { createdDate: '2026-11-30T00:00:00.000Z', createdDateFormated: '2026-11-30', createdDateRel: '离线示例' },
   markdown: floor === 0 ? `离线主题回归正文 ${postId}。\n\n只运行真实阅读组件，不连接 NodeSeek。` : `第 ${floor} 楼离线示例回复`,
-  html: (floor === 2 ? `<blockquote><p>@离线回复者 <a href="${quoteTarget(postId)}">#1</a></p></blockquote>` : '')
-    + `<p>${floor === 0 ? `离线主题回归正文 ${postId}。` : `第 ${floor} 楼离线示例回复`}</p>`,
+  html: (floor >= 2 && floor <= 8 ? `<blockquote><p>@离线回复者 <a href="${floor === 2 ? quoteTarget(postId) : `/post-${postId}-1#${floor - 1}`}">#${floor - 1}</a></p></blockquote>` : '')
+    + `<p>${floor === 0 ? `离线主题回归正文 ${postId}。` : `第 ${floor} 楼离线示例回复`}${floor === 8 ? ' · ' + 'long-reply-token'.repeat(24) : ''}</p>`,
   liked: false, disliked: false, upvoted: false, likeCount: 0, dislikeCount: 0, upvoteCount: 0,
 });
 const post = (postId: number, page = 1): NsPostDetail => ({
@@ -223,11 +223,19 @@ const until = async (predicate: () => unknown, message: string | (() => string))
 };
 const assert = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
 const exportButton = () => document.querySelector<HTMLButtonElement>(exportButtonSelector)!;
+// Geometry and contrast checks target final styles, even when background painting is paused.
+const finishAnimations = () => {
+  const root = document.getElementById(rootId)!;
+  for (const animation of root.getAnimations({ subtree: true })) {
+    const endTime = animation.effect?.getComputedTiming().endTime;
+    if (typeof endTime === 'number' && Number.isFinite(endTime)) animation.finish();
+  }
+};
 const openMenu = async () => {
+  finishAnimations();
   if (!document.querySelector('.ns-export-popover')) exportButton().click();
   await until(() => document.querySelector('.ns-export-popover'), '菜单没有展开');
-  // Measure only after the existing 180ms entrance animation has settled.
-  await delay(240);
+  finishAnimations();
 };
 const closeMenu = () => document.querySelector<HTMLElement>('.ns-popover-backdrop')?.click();
 
@@ -305,6 +313,79 @@ async function runHelperRegressions(test: RunTest) {
     title()!.click();
     await until(() => root.dataset.readerPost === '202', '原标题未打开 B');
   });
+
+  for (const palette of ['light', 'dark']) {
+    await test(`${palette} 预览有主题表面与边界，深层回复在窄卡片中不挤压正文`, async () => {
+      await openPost(101);
+      const root = element(`#${rootId}`);
+      root.setAttribute('data-theme', palette);
+      document.documentElement.setAttribute('data-ns-theme', palette);
+      const title = theme === 'apple-ui' ? element('[data-post-id="202"] .ns-post-title', root) :
+        element('a:is(.wb-row-title,.tg-chat-title)[href="/post-202-1"]', root);
+      const row = title.closest<HTMLElement>('article, .tg-chat-row')!;
+      await until(() => row.querySelector('.ns-pp-trigger'), '缺少列表预览入口');
+      element('.ns-pp-trigger', row).click();
+      await until(() => row.nextElementSibling?.querySelector('[data-pp-floor="8"]'), '预览未加载深层样本');
+      const panel = row.nextElementSibling as HTMLElement;
+      try {
+        finishAnimations();
+        const style = getComputedStyle(panel);
+        assert(parseFloat(style.borderTopWidth) >= 1 && style.borderTopStyle === 'solid', '预览缺少独立卡片边界');
+        assert(style.backgroundColor !== 'rgba(0, 0, 0, 0)', '预览没有主题表面色');
+        const radius = parseFloat(style.borderTopLeftRadius);
+        assert(theme === 'modern-board' ? radius <= 8 : radius >= 10, '预览圆角没有沿用当前主题的视觉形状');
+        for (const button of panel.querySelectorAll<HTMLButtonElement>('.ns-pp-bar button')) {
+          assert(button.getBoundingClientRect().height >= 28, `预览操作 ${button.textContent} 的点击区域过小`);
+        }
+        const tree = Array.from(panel.querySelectorAll('button')).find(button => button.textContent === '树状视图')!;
+        tree.click();
+        await until(() => panel.querySelector('[data-pp-floor="1"] [data-pp-floor="8"]'), '深层引用未按原层级归组');
+        assert(Array.from(panel.querySelectorAll('button')).some(button => button.textContent === '平铺视图' && button.getAttribute('aria-pressed') === 'true'), '预览树开关没有可感知的选中状态');
+        panel.style.width = '280px';
+        panel.style.maxWidth = '100%';
+        const content = element('.ns-pp-content', panel);
+        assert(['auto', 'scroll'].includes(getComputedStyle(content).overflowY), '长预览缺少独立滚动区域');
+        assert(content.scrollWidth <= content.clientWidth + 1, '窄预览产生水平溢出');
+        const deepest = element('[data-pp-floor="8"] > .ns-pp-text', panel);
+        assert(deepest.getBoundingClientRect().width >= 150, '深层缩进挤掉了回复正文');
+        const summary = element<HTMLDetailsElement>('[data-pp-floor="1"] > details', panel);
+        element('summary', summary).click();
+        assert(!summary.open, '分支未折叠');
+        element('summary', summary).click();
+        assert(summary.open, '分支无法重新展开');
+      } finally {
+        Array.from(panel.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === '收起')?.click();
+      }
+    });
+    await test(`${palette} 阅读树保留主题卡片且资料徽章不会撑开作者栏`, async () => {
+      await openPost(101);
+      const root = element(`#${rootId}`);
+      root.setAttribute('data-theme', palette);
+      document.documentElement.setAttribute('data-ns-theme', palette);
+      await until(() => root.querySelector('.ns-pp-reader'), '阅读页树工具未挂载');
+      const reader = element('.ns-pp-reader', root);
+      const toggle = element<HTMLButtonElement>(':scope > button', reader);
+      toggle.click();
+      try {
+        await until(() => reader.querySelector('[data-pp-floor="8"]'), '阅读树缺少楼层');
+        finishAnimations();
+        assert(getComputedStyle(reader).backgroundColor !== 'rgba(0, 0, 0, 0)', '阅读树没有主题表面色');
+        const content = element('.ns-pp-content', reader);
+        assert(['auto', 'scroll'].includes(getComputedStyle(content).overflowY), '阅读树不能独立滚动');
+        assert(content.scrollWidth <= content.clientWidth + 1, '阅读树正文横向溢出');
+      } finally {
+        if (toggle.getAttribute('aria-pressed') === 'true') toggle.click();
+      }
+      const author = element('[data-floor="1"] [data-author-uid="902"]', root);
+      author.scrollIntoView({ block: 'center' });
+      await until(() => author.nextElementSibling?.matches('.ns-helper-profile-stats'), '作者指标未加载');
+      const badge = author.nextElementSibling as HTMLElement;
+      const computed = getComputedStyle(badge);
+      assert(computed.display === 'inline-flex' && computed.flexWrap === 'wrap', '资料指标没有可换行的紧凑布局');
+      assert(badge.scrollWidth <= badge.clientWidth + 1, '资料指标撑开作者栏');
+      assert(badge.title.includes('不是官方积分'), '资料指标丢失计算说明');
+    });
+  }
 
   await test('常用回复替换选区，保留引用并按帖继续草稿', async () => {
     await openPost(101);
@@ -408,6 +489,59 @@ async function runHelperRegressions(test: RunTest) {
 async function runReaderRegressions(test: RunTest) {
   await until(() => exportButton(), '阅读组件未加载');
   for (const palette of ['light', 'dark']) {
+    await test(`${palette} 工具按钮外轮廓与 MD 分隔线清晰，选中不跳动`, async () => {
+      const root = document.getElementById(rootId)!;
+      root.setAttribute('data-theme', palette);
+      document.documentElement.setAttribute('data-ns-theme', palette);
+      finishAnimations();
+      const chip = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.trim() === '只看楼主')!;
+      const split = exportButton().closest<HTMLElement>('.ns-split-btn')!;
+      const surface = getComputedStyle(root).getPropertyValue('--ns-bg-surface').trim();
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d')!;
+      const rgb = (color: string, background: string) => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = background;
+        context.fillRect(0, 0, 1, 1);
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      };
+      const luminance = (channels: number[]) => channels.map(value => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+      const assertEdge = (node: HTMLElement, sides: string[], label: string) => {
+        const style = getComputedStyle(node);
+        const background = style.backgroundColor === 'rgba(0, 0, 0, 0)' ? surface : style.backgroundColor;
+        for (const side of sides) {
+          const prefix = `border-${side}`;
+          assert(parseFloat(style.getPropertyValue(`${prefix}-width`)) >= 1 && style.getPropertyValue(`${prefix}-style`) === 'solid', `${label} ${side} 缺少完整的 1px 边界`);
+          const edge = luminance(rgb(style.getPropertyValue(`${prefix}-color`), background));
+          const base = luminance(rgb(background, surface));
+          const contrast = (Math.max(edge, base) + 0.05) / (Math.min(edge, base) + 0.05);
+          assert(contrast >= 1.5, `${label} ${side} 边界对比仅 ${contrast.toFixed(2)}`);
+        }
+      };
+      assertEdge(chip, ['top', 'right', 'bottom', 'left'], '只看楼主');
+      assertEdge(split, ['top', 'right', 'bottom', 'left'], 'MD 按钮组');
+      assertEdge(exportButton(), ['left'], 'MD 分隔线');
+      const before = chip.getBoundingClientRect();
+      const borderColor = getComputedStyle(chip).borderTopColor;
+      chip.click();
+      try {
+        await until(() => chip.classList.contains('is-active'), '只看楼主未切换选中状态');
+        finishAnimations();
+        assertEdge(chip, ['top', 'right', 'bottom', 'left'], '选中的只看楼主');
+        assert(getComputedStyle(chip).borderTopColor !== borderColor, '选中后边界未区分状态');
+        const after = chip.getBoundingClientRect();
+        assert(before.width === after.width && before.height === after.height, '选中状态改变了按钮尺寸');
+      } finally {
+        if (chip.classList.contains('is-active')) chip.click();
+        await until(() => !chip.classList.contains('is-active'), '未恢复全部楼层');
+        finishAnimations();
+      }
+    });
     await test(`${palette} 菜单与按钮对齐且不溢出`, async () => {
       document.getElementById(rootId)!.setAttribute('data-theme', palette);
       document.documentElement.setAttribute('data-ns-theme', palette);

@@ -1,6 +1,6 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.8.1-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.8.2-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**。适配读取主题已有标记，主题另行维护本仓库的局部缺陷修复。
@@ -34,7 +34,7 @@
 | 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.5 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
 | 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.11 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.7 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手（本脚本） | v2.8.1 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩 增强助手（本脚本） | v2.8.2 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -51,9 +51,9 @@
 | 不离开列表读帖 | 点击帖子行的「预览」，展开主帖和当前页回复。用「上一页」「下一页」翻回复，点「收起」回到列表；点击原标题仍按原方式打开帖子。加载失败可在原处重试。 |
 | 顺着引用读评论 | 在列表预览或已打开的帖子中点「树状视图」。只有明确引用同帖楼层的回复才归到父楼；尚未加载父楼的回复仍可读。点分支可折叠，点「定位」回到原楼层。树只整理已加载的回复，不会为建树下载整帖。 |
 | 找回读过的帖子 | 展开助手的「浏览历史」，输入标题片段或帖子 ID，点击记录回到上次阅读的页码，也可删除单条或清空。最近 14 天最多保留 500 条，同帖再次阅读会更新原记录；旧记录仍可按 ID 查找，再读时补上标题。 |
-| 找回搜过的关键词 | 使用主题自带的「最近搜索」，不是助手「浏览历史」：在 Spotlight 空输入时点选，或按 `↑` / `↓` 选择后按 `Enter` 重搜；TG 顶部搜索框聚焦也可查看、过滤和重搜。主题仅保存显式提交站内帖子搜索的最近 20 个词，去重置顶，可单删或清空；各脚本独立保存，原有阅读历史不变。保存边界见[主题搜索说明](../nodeseek-theme/README.md#关键词搜索历史)。 |
+| 找回搜过的关键词 | 打开主题的「最近搜索」，点击词条，或按 `↑` / `↓` 选中后按 `Enter`，即可把词条填入搜索栏。TG 顶部搜索框也支持回填和过滤历史词。回填后可编辑，再按 `Enter` 提交。输入关键词时，`Enter` 直接提交站内搜索，不会打开即时匹配的首篇帖子；匹配帖子仍可点击或先用方向键选中。主题仅保存显式提交站内帖子搜索的最近 20 个词，去重置顶，可单删或清空；各脚本独立保存，原有阅读历史不变。保存边界见[主题搜索说明](../nodeseek-theme/README.md#关键词搜索历史)。 |
 | 迁移助手设置 | 在「配置备份」点「下载配置 JSON」。到目标浏览器选择本地备份，先核对设置、关键词、常用回复和用户标记的恢复范围，再点「确认恢复并刷新」。取消不会写入；恢复不是合并两套模板或好友列表。文件含个人备注，请自行保管。浏览历史、签到状态和主题自身的设置不随文件迁移。 |
-| 看懂作者名旁的标识 | 助手只为能确认 UID 的可见作者或已打开的资料卡显示指标。「等级」取自站方，「注册天数」按注册日期推算，「助手活跃分」是发帖数加评论数，不是站方信誉分。资料缺项显示「未知」，真实的 0 仍显示为 0。要写自己的备注或加好友星标，请用「用户标记」输入 UID，或打开资料后点「使用当前资料的 UID」。 |
+| 看懂作者名旁的标识 | 助手只为能确认 UID 的可见作者或已打开的资料卡显示指标。「等级」取自站方，「注册天数」从账号注册时刻算起，每满 24 小时记一天，「活跃分」由助手将发帖数与评论数相加。资料缺项显示「未知」，真实的 0 仍显示为 0。要写自己的备注或加好友星标，请用「用户标记」输入 UID，或打开资料后点「使用当前资料的 UID」。 |
 
 ## 🧱 模块结构
 
@@ -105,9 +105,12 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 
 ## 📝 更新日志
 
-### v2.8.1（本地未发布）
+### v2.8.2
 
-本轮为尚未发布的本地补丁，测试尚未全部完成。
+- 资料统计标签采用固定的青绿色渐变、白色高光和白字，边框跟随当前主题的控件样式。渐变配色参考 [NodeSeek Pro Max](https://greasyfork.org/zh-TW/scripts/605053-nodeseek-pro-max)。
+- 「助手活跃分」简写为「活跃分」。悬浮说明解释账号等级、注册天数和活跃分的计算口径。主题资料卡的名字与标签整体居中，窄屏自动换行。
+
+### v2.8.1
 
 - **真实主题适配**：列表预览与评论树继承当前主题实际的表面色、文字色和边框，而非只切换一套通用深浅色。
 - **三主题视觉**：Apple 保留圆角卡片与胶囊控件；Board 使用紧凑小圆角与清晰分隔、无阴影；TG 使用频道主帖卡与气泡评论树，跟随各主题深浅色。

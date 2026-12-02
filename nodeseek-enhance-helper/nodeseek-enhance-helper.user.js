@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.8.1
+// @version      2.8.2
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -1459,7 +1459,7 @@
         const title = `${header} .ns-sheet-header-left strong`;
         const candidates = `${authors}, ${native}, ${title}`;
         const badgeClass = 'ns-helper-profile-stats';
-        const explanation = '等级取自 rank；注册天数为自 created_at 起已满的天数；助手活跃分 = 发帖数（nPost）+ 评论数（nComment），不是官方积分。';
+        const explanation = '等级为 NodeSeek 显示的账号等级。\n注册天数从账号注册时刻算起，每满 24 小时记一天。\n活跃分为发帖数与评论数之和，由助手计算，仅供参考。';
         const setting = 'showProfileStats';
         const count = value => (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) &&
             Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null;
@@ -1476,7 +1476,7 @@
             const days = Math.floor((Date.now() - ts) / 86400000);
             const posts = count(p.nPost), comments = count(p.nComment);
             const score = posts !== null && comments !== null ? count(posts + comments) : null;
-            return `等级 ${count(p.rank) ?? '未知'} · 注册 ${days >= 0 ? days + ' 天' : '未知'} · 助手活跃分 ${score ?? '未知'}`;
+            return `等级 ${count(p.rank) ?? '未知'} · 注册 ${days >= 0 ? days + ' 天' : '未知'} · 活跃分 ${score ?? '未知'}`;
         };
 
         let installed = false;
@@ -1486,11 +1486,19 @@
             if (!toggle) return;
             installed = true;
             GM_addStyle(`
-                .${badgeClass}{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 3px;box-sizing:border-box;min-width:0;max-width:min(100%,320px);margin-inline-start:.35em;padding:2px 6px;border:1px solid var(--ns-border-hairline,#dce0e6);border-radius:999px;background:var(--ns-bg-elevated,#f5f6f8);color:var(--ns-text-secondary,#525968);font:normal 10.5px/1.5 var(--ns-font-sans,system-ui,sans-serif);vertical-align:middle;overflow-wrap:anywhere}
+                .${badgeClass}{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 3px;box-sizing:border-box;min-width:0;max-width:min(100%,320px);margin-inline-start:.35em;padding:2px 6px;border:1px solid var(--ns-border-control,#367859);border-radius:999px;
+                    background:linear-gradient(115deg,rgba(255,255,255,.18),transparent),linear-gradient(135deg,#116747,#043d2b);background-clip:padding-box;
+                    color:#fff;font:600 11px/1.5 var(--ns-font-sans,system-ui,sans-serif);vertical-align:middle;overflow-wrap:anywhere}
                 .${badgeClass} > span{min-width:0;max-width:100%;overflow-wrap:anywhere}
-                html.ns-helper-dark .${badgeClass}{background:var(--ns-bg-elevated,#25272b);color:var(--ns-text-secondary,#b6bdca);border-color:var(--ns-border-hairline,#454b55)}
+                html.ns-helper-dark .${badgeClass}{border-color:var(--ns-border-control,#61a78b)}
                 #ns-board-root .${badgeClass}{border-radius:4px}
-                #ns-tg-root .${badgeClass}{border-radius:6px;background:var(--tg-input-bg);color:var(--tg-ink-2)}
+                #ns-tg-root .${badgeClass}{border-radius:6px}
+                ${header}{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;column-gap:8px;min-height:54px;height:auto;padding-block:6px}
+                ${header} > .ns-sheet-header-left{grid-column:2;min-width:0;flex-wrap:wrap;justify-content:center;gap:4px 8px;text-align:center}
+                ${header} > .ns-sheet-header-left > button{position:absolute;inset-inline-start:14px;inset-block:0;margin-block:auto}
+                ${header} > a{grid-column:3;justify-self:end}
+                ${title}{min-width:0;max-width:100%;overflow-wrap:anywhere}
+                ${header} .${badgeClass}{margin-inline-start:0;justify-content:center}
             `);
             toggle.title = explanation;
             toggle.checked = Store.getSetting(setting, true) === true;
@@ -2548,7 +2556,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.8.1' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.8.2' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

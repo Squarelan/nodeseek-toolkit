@@ -14,10 +14,10 @@
 
 | 脚本 | 版本 | 说明 | 安装 |
 | :--- | :-: | :--- | :-: |
-| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.5 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
-| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.11 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
-| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.7 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手 | v2.8.1 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.6 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
+| 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.12 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
+| 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.8 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| 🧩 增强助手 | v2.8.2 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -31,13 +31,13 @@
 
 ---
 
-## 助手 2.8.1 从哪里用
+## 助手功能从哪里用
 
-帖子行多了「预览」，不必离开列表就能读正文、翻回复；预览和帖子阅读页都可以切到「树状视图」，按同帖引用找回原楼层。预览与评论树继承当前主题的表面色和边框，并优化内容滚动、深层缩进、键盘焦点与状态反馈。可识别作者的名字旁会显示等级、注册天数和助手活跃分（发帖数 + 评论数，并非站方评分），资料徽章紧凑换行。
+帖子行多了「预览」，不必离开列表就能读正文、翻回复；预览和帖子阅读页都可以切到「树状视图」，按同帖引用找回原楼层。预览与评论树继承当前主题的表面色和边框，并优化内容滚动、深层缩进、键盘焦点与状态反馈。可识别作者的名字旁会显示等级、注册天数和活跃分（由助手将发帖数与评论数相加），资料徽章紧凑换行。
 
 找旧帖请打开助手的「浏览历史」，按标题或 ID 搜索；迁移设置请用「配置备份」，先查看恢复范围，再确认刷新。常用回复仍在回复框旁，好友星标和个人备注仍在「用户标记」。详见[新版使用指南](nodeseek-enhance-helper/README.md#新版使用指南)。
 
-找搜过的关键词则用主题 Spotlight 的「最近搜索」（TG 顶部搜索框也可用），不是助手「浏览历史」。主题仅保存显式提交站内帖子搜索的最近 20 个词，可单删或清空；各主题独立存储，不跨脚本同步，也不能恢复过去从未保存的词。详见[主题搜索说明](nodeseek-theme/README.md#关键词搜索历史)。
+找搜过的关键词则用主题 Spotlight 的「最近搜索」（TG 顶部搜索框也可用）。点击词条会填入搜索栏，按 Enter 提交。输入关键词时 Enter 直接搜索，不打开即时匹配的首篇帖子。主题仅保存显式提交站内帖子搜索的最近 20 个词，可单删或清空；各主题独立存储，不跨脚本同步，也不能恢复过去从未保存的词。详见[主题搜索说明](nodeseek-theme/README.md#关键词搜索历史)。
 
 ## 📁 目录结构
 

@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的极简 Apple 风格全站重构油猴主题**
 
-[![Version](https://img.shields.io/badge/Version-v1.6.5-0071E3?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.6.6-0071E3?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-1d8a3a?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Ceramic_Light_%7C_Obsidian_Dark-1d1d1f?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-6e6e73?style=flat-square)](../../LICENSE)
@@ -93,7 +93,7 @@
 - **多时间范围热门榜单（`H`）**：覆盖 `6小时 / 24小时 / 3天 / 7天 / 全部` 五档时间窗口，提供 `综合热度 / 热议 / 浏览 / 精华` 四维排序与版块过滤。
 - **专属「抽奖」福利大类（`L`）**：聚合社区抽奖/福利贴，自动筛选「进行中 / 已开奖」，一键直达官方 `/lucky` 工具。
 - **Spotlight 全局搜索与命令面板（`⌘K` / `/`）**：支持拼音首字母、多词容错模糊匹配已加载/缓存帖子与最近 80 条阅读历史，以及按版块精准站内搜、搜用户、每日签到与星辰转账。
-- **最近搜索**：仅显式提交站内帖子搜索时保存最近 20 个关键词，重复搜索去重置顶；Spotlight 空输入时可点击历史词，或按 `↑` / `↓` 选择后按 `Enter` 立即重搜，支持单条删除与清空。关键词只存于本主题独立 GM 命名空间，原有阅读历史不变；不跨脚本同步，也不能恢复过去从未保存的词，完整保存边界见[更新日志](../../CHANGELOG.md)。
+- **最近搜索**：仅显式提交站内帖子搜索时保存最近 20 个关键词，重复搜索去重置顶；Spotlight 空输入时可点击历史词，或按 `↑` / `↓` 选择后按 `Enter` 回填搜索框，再按 `Enter` 提交；输入关键词时 `Enter` 直接提交站内搜索，不打开即时匹配首篇帖子，支持单条删除与清空。关键词只存于本主题独立 GM 命名空间，原有阅读历史不变；不跨脚本同步，也不能恢复过去从未保存的词，完整保存边界见[更新日志](../../CHANGELOG.md)。
 
 ### 4. 全员实时等级（Lv7+）、收件箱同步与本地净化
 - **全员实时等级与头衔**：按公式 $\text{Coin} = 100 \times \text{Lv}^2$ 突破官方 Lv6 封顶自动续算 Lv7 / Lv8 / Lv9…，通过按 UID 隔离的细粒度订阅队列在列表行、楼层、顶栏胶囊、个人空间与用户搜索全链路同步展示且避免整表重绘。

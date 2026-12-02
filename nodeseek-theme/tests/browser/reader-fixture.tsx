@@ -300,7 +300,7 @@ async function runHelperRegressions(test: RunTest) {
       await until(() => {
         const badge = author.nextElementSibling;
         return badge?.matches('.ns-helper-profile-stats') && badge.textContent?.includes(`等级 ${level}`) &&
-          badge.textContent?.includes(`助手活跃分 ${score}`) && /注册 \d+ 天/.test(badge.textContent);
+          badge.textContent?.endsWith(` · 活跃分 ${score}`) && /注册 \d+ 天/.test(badge.textContent);
       }, `第 ${floor} 楼 UID ${uid} 的等级、天数或活跃分错误`);
     }
   });
@@ -393,7 +393,7 @@ async function runHelperRegressions(test: RunTest) {
       const computed = getComputedStyle(badge);
       assert(computed.display === 'inline-flex' && computed.flexWrap === 'wrap', '资料指标没有可换行的紧凑布局');
       assert(badge.scrollWidth <= badge.clientWidth + 1, '资料指标撑开作者栏');
-      assert(badge.title.includes('不是官方积分'), '资料指标丢失计算说明');
+      assert(badge.title.includes('发帖数与评论数之和，由助手计算'), '资料指标丢失计算说明');
     });
   }
 

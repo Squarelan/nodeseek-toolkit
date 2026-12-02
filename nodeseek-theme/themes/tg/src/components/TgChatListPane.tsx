@@ -200,6 +200,13 @@ export function TgChatListPane({
     return searchHistory.filter((term) => term.toLowerCase().includes(filter));
   }, [searchHistory, quickInput]);
 
+  const fillSearchHistory = (term: string) => {
+    setQuickInput(term);
+    quickInputRef.current?.focus();
+    setHistoryOpen(false);
+    setHistoryIndex(-1);
+  };
+
   useEffect(() => {
     setHistoryIndex(-1);
   }, [quickInput, searchHistory, inboxMode]);
@@ -526,7 +533,13 @@ export function TgChatListPane({
                   ? (i + 1) % filteredSearchHistory.length
                   : (i <= 0 ? filteredSearchHistory.length - 1 : i - 1));
               } else if (e.key === 'Enter' && !inboxMode) {
-                const term = (historyOpen && historyIndex >= 0 ? filteredSearchHistory[historyIndex] : '') || quickInput.trim();
+                const saved = historyOpen ? filteredSearchHistory[historyIndex] : undefined;
+                if (saved) {
+                  e.preventDefault();
+                  fillSearchHistory(saved);
+                  return;
+                }
+                const term = quickInput.trim();
                 if (!term) return;
                 e.preventDefault();
                 setQuickInput(term);
@@ -584,12 +597,7 @@ export function TgChatListPane({
                       data-search-history-index={index}
                       class={`tg-search-history-term${historyIndex === index ? ' is-active' : ''}`}
                       onMouseEnter={() => setHistoryIndex(index)}
-                      onClick={() => {
-                        setQuickInput(term);
-                        setHistoryOpen(false);
-                        setHistoryIndex(-1);
-                        onSearchPosts(term, 'all');
-                      }}
+                      onClick={() => fillSearchHistory(term)}
                     >
                       {term}
                     </button>

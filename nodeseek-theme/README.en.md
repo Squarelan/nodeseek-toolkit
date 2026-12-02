@@ -12,7 +12,7 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v1.6.4-0071E3?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v1.6.5-0071E3?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-1d8a3a?style=flat-square)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Preact](https://img.shields.io/badge/Preact-10-673AB8?style=flat-square&logo=preact&logoColor=white)](https://preactjs.com/)
@@ -40,7 +40,7 @@ With the optional **Enhance Helper 2.8.1**, use the preview button on a thread r
 Click any theme below to expand or collapse live NodeSeek screenshots:
 
 <details>
-<summary><strong>nodeseek-apple-ui</strong> (v1.6.4 · Minimalist Apple Aesthetic / Ceramic Light & Obsidian Dark / Floating Sheet) — Click to expand</summary>
+<summary><strong>nodeseek-apple-ui</strong> (v1.6.5 · Minimalist Apple Aesthetic / Ceramic Light & Obsidian Dark / Floating Sheet) — Click to expand</summary>
 <br />
 
 <p align="center">
@@ -106,7 +106,7 @@ Each theme lives under `themes/<theme-id>/` and compiles into a self-contained s
 
 | Userscript | Style & Positioning | Version | Direct Install (Auto-Update) | Documentation |
 | :--- | :--- | :---: | :---: | :---: |
-| **`nodeseek-apple-ui`** | Minimalist Apple aesthetic · Ceramic Light / Obsidian Dark, Liquid Glass TopBar, Floating Reading Sheet, Left Benchmark Split-Workbench, Auto Check-In & Full SPA | `v1.6.4` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [Read Guide](themes/apple-ui/README.md) |
+| **`nodeseek-apple-ui`** | Minimalist Apple aesthetic · Ceramic Light / Obsidian Dark, Liquid Glass TopBar, Floating Reading Sheet, Left Benchmark Split-Workbench, Auto Check-In & Full SPA | `v1.6.5` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [Read Guide](themes/apple-ui/README.md) |
 | **`nodeseek-modern-board`** | Edge-to-edge Linear-style Split Workbench · Studio Paper / Linear Graphite + Electric Cobalt, collapsible rail, resizable stream, inline right-pane thread reader, Auto Check-In & Today Cockpit | `v2.0.11` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [Read Guide](themes/modern-board/README.md) |
 | **`nodeseek-tg`** | Telegram Desktop / Web A Three-Column Client · Vertical folder rail, avatar chat-row stream, classic doodle wallpaper canvas, channel-post OP cards, tailed message bubbles & native DMs/notifications | `v1.1.7` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [Read Guide](themes/tg/README.md) |
 | *Community Themes* | Contributions welcome for Linear, Notion, Terminal, Material, or Minimal themes | — | — | [Create a Theme](docs/THEME_DEVELOPMENT.md#7-从零创建一个新主题) |

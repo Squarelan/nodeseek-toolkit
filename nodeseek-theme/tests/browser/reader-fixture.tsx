@@ -8,7 +8,8 @@ import type { NsCommentItem, NsPostDetail, NsPostListItem, NsUser, SpaceTab } fr
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme') || 'apple-ui';
 const mode = params.get('mode') === 'dark' ? 'dark' : 'light';
-const helperMode = params.get('helper') === 'on';
+const navSettingsMode = theme === 'apple-ui' && params.get('settings') === 'nav';
+const helperMode = !navSettingsMode && params.get('helper') === 'on';
 const roots = { 'apple-ui': 'ns-apple-root', 'modern-board': 'ns-board-root', tg: 'ns-tg-root' };
 if (!(theme in roots)) throw new Error('Unknown fixture theme');
 const rootId = roots[theme as keyof typeof roots];
@@ -116,11 +117,13 @@ window.fetch = async (input, init) => {
 };
 
 let Reader: any;
+let SettingsModal: typeof import('../../themes/apple-ui/src/components/SettingsModal').SettingsModal | undefined;
 let SpaceSheet: typeof import('../../themes/apple-ui/src/components/SpaceSheet').SpaceSheet | undefined;
 if (theme === 'apple-ui') {
   await import('../../themes/apple-ui/src/styles/tokens.css');
   await import('../../themes/apple-ui/src/styles/shell.css');
-  ({ PostSheet: Reader } = await import('../../themes/apple-ui/src/components/PostSheet'));
+  if (navSettingsMode) ({ SettingsModal } = await import('../../themes/apple-ui/src/components/SettingsModal'));
+  else ({ PostSheet: Reader } = await import('../../themes/apple-ui/src/components/PostSheet'));
   if (helperMode) ({ SpaceSheet } = await import('../../themes/apple-ui/src/components/SpaceSheet'));
 } else if (theme === 'modern-board') {
   await import('../../themes/modern-board/src/styles/tokens.css');
@@ -142,7 +145,7 @@ document.documentElement.setAttribute('data-ns-theme', mode);
 
 function Fixture() {
   const [selected, setSelected] = useState({ id: 101, floor: undefined as number | undefined, seq: 1 });
-  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, theme: mode, postSheetExpanded: true, extendedLevelEnabled: false, autoSplitReportTabs: false });
+  const [settings, setSettings] = useState<typeof DEFAULT_SETTINGS>({ ...DEFAULT_SETTINGS, theme: mode, postSheetExpanded: true, extendedLevelEnabled: false, autoSplitReportTabs: false });
   const [focused, setFocused] = useState(false);
   const [space, setSpace] = useState<{ uid: number; tab?: SpaceTab } | null>(null);
   const open = (id: number, floor?: number) => {
@@ -153,6 +156,13 @@ function Fixture() {
   document.querySelector<HTMLButtonElement>('#open-b')!.onclick = () => open(202);
   document.querySelector<HTMLButtonElement>('#jump')!.onclick = () => open(101, 85);
   const noop = () => {};
+  if (SettingsModal) {
+    return <div id={rootId} data-theme={mode}>
+      <SettingsModal open categories={[]} settings={settings} officialBlockedCount={0} readingHistoryCount={0}
+        onClose={noop} onClearHistory={noop} onToast={record}
+        onUpdateSettings={patch => setSettings(old => ({ ...old, ...patch }))} />
+    </div>;
+  }
   const reader = <Reader
     postId={selected.id} targetFloor={selected.floor} openSeq={selected.seq} user={user} settings={settings}
     inline={theme === 'modern-board'} focusMode={focused} wallpaper="pattern" canPrev={false} canNext={false}
@@ -601,8 +611,53 @@ async function runReaderRegressions(test: RunTest) {
   }
 }
 
+async function runNavSettingsRegressions(test: RunTest) {
+  const root = document.getElementById(rootId)!;
+  const groups = [
+    ['.ns-nav-pin-item', ['top', 'right', 'bottom', 'left']],
+    ['.ns-nav-pin-actions', ['left']],
+    ['.ns-nav-pool-chip', ['top', 'right', 'bottom', 'left']],
+  ] as const;
+  const controls = [...root.querySelectorAll<HTMLElement>(groups.map(([selector]) => selector).join(','))];
+  const color = document.createElement('canvas').getContext('2d')!;
+  const normalizeColor = (value: string) => {
+    color.fillStyle = value;
+    return color.fillStyle;
+  };
+  // Read the end of each color change even when the background tab stops painting.
+  controls.forEach(control => { control.style.transition = 'none'; });
+  try {
+    for (const palette of ['light', 'dark']) {
+      await test(`${palette} 顶栏版块胶囊和操作分隔线有完整边框`, async () => {
+        root.setAttribute('data-theme', palette);
+        const borderColor = normalizeColor(getComputedStyle(root).getPropertyValue('--ns-border-control').trim());
+        for (const [selector, sides] of groups) {
+          const group = controls.filter(control => control.matches(selector));
+          assert(group.length > 0, `缺少 ${selector}`);
+          for (const control of group) {
+            const style = getComputedStyle(control);
+            for (const side of sides) {
+              assert(style.getPropertyValue(`border-${side}-width`) === '1px' &&
+                style.getPropertyValue(`border-${side}-style`) === 'solid' &&
+                normalizeColor(style.getPropertyValue(`border-${side}-color`)) === borderColor,
+                `${selector} ${side} 应使用主题的 1px 实线边框`);
+            }
+          }
+        }
+      });
+    }
+  } finally {
+    controls.forEach(control => { control.style.removeProperty('transition'); });
+  }
+}
+
 const runButton = document.querySelector<HTMLButtonElement>('#run-regressions')!;
-if (helperMode) {
+if (navSettingsMode) {
+  runButton.textContent = '运行顶栏设置回归';
+  for (const id of ['open-a', 'open-b', 'jump', 'finish-collect', 'check-menu']) {
+    document.getElementById(id)!.hidden = true;
+  }
+} else if (helperMode) {
   runButton.textContent = '运行助手集成回归';
   document.querySelector<HTMLButtonElement>('#finish-collect')!.hidden = true;
   const { default: helperUrl } = await import('../../../nodeseek-enhance-helper/nodeseek-enhance-helper.user.js?url');
@@ -627,7 +682,8 @@ runButton.onclick = async () => {
     record({ theme, results: fixtureState.results });
   };
   try {
-    await (helperMode ? runHelperRegressions(test) : runReaderRegressions(test));
+    const run = navSettingsMode ? runNavSettingsRegressions : helperMode ? runHelperRegressions : runReaderRegressions;
+    await run(test);
     const passed = fixtureState.results.filter(result => result.passed).length;
     record({ theme, viewport: innerWidth, passed, failed: fixtureState.results.length - passed, results: fixtureState.results, runtimeErrors: errors });
   } finally {
@@ -636,6 +692,8 @@ runButton.onclick = async () => {
     runButton.disabled = false;
   }
 };
-record(helperMode
-  ? `${theme} / ${mode} 已加载；点击「运行助手集成回归」验证模板、草稿和用户标记。`
-  : `${theme} / ${mode} 已加载；点击「运行组件回归」验证真实 DOM、菜单、收藏与分页。`);
+record(navSettingsMode
+  ? 'Apple 顶栏设置已加载；点击「运行顶栏设置回归」检查浅深色边框。'
+  : helperMode
+    ? `${theme} / ${mode} 已加载；点击「运行助手集成回归」验证模板、草稿和用户标记。`
+    : `${theme} / ${mode} 已加载；点击「运行组件回归」验证真实 DOM、菜单、收藏与分页。`);

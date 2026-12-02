@@ -2900,20 +2900,21 @@
   align-items: center;
   gap: 6px;
   height: 32px;
-  padding: 0 5px 0 11px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--ns-border-control);
   border-radius: var(--ns-radius-pill);
   background: var(--ns-bg-elevated);
-  box-shadow: 0 0 0 0.5px var(--ns-border-subtle);
   font-size: 13px;
   font-weight: 500;
   color: var(--ns-text-primary);
   cursor: grab;
   user-select: none;
-  transition: background var(--ns-dur-fast) ease, box-shadow var(--ns-dur-fast) ease, opacity 140ms ease, transform 140ms ease;
+  transition: background var(--ns-dur-fast) ease, border-color var(--ns-dur-fast) ease, box-shadow var(--ns-dur-fast) ease, opacity 140ms ease, transform 140ms ease;
 }
 
 .ns-nav-pin-item:hover {
   background: var(--ns-bg-hover);
+  border-color: var(--ns-text-tertiary);
 }
 
 .ns-nav-pin-item:active {
@@ -2926,7 +2927,8 @@
 }
 
 .ns-nav-pin-item.is-drag-over {
-  box-shadow: 0 0 0 1.5px var(--ns-accent);
+  border-color: var(--ns-accent);
+  box-shadow: 0 0 0 1px var(--ns-accent);
   background: var(--ns-accent-soft);
 }
 
@@ -2939,7 +2941,7 @@
   align-items: center;
   gap: 1px;
   padding-left: 3px;
-  border-left: 0.5px solid var(--ns-border-hairline);
+  border-left: 1px solid var(--ns-border-control);
 }
 
 .ns-nav-mini-btn {
@@ -2979,20 +2981,26 @@
   align-items: center;
   gap: 4px;
   height: 28px;
-  padding: 0 10px 0 8px;
+  padding: 0 9px 0 7px;
+  border: 1px solid var(--ns-border-control);
   border-radius: var(--ns-radius-pill);
   font-size: 12.5px;
   font-weight: 500;
   color: var(--ns-text-secondary);
   background: transparent;
-  box-shadow: 0 0 0 0.5px var(--ns-border-subtle);
-  transition: background var(--ns-dur-fast) ease, color var(--ns-dur-fast) ease, box-shadow var(--ns-dur-fast) ease;
+  transition: background var(--ns-dur-fast) ease, color var(--ns-dur-fast) ease, border-color var(--ns-dur-fast) ease;
 }
 
 .ns-nav-pool-chip:hover {
   background: var(--ns-accent-soft);
   color: var(--ns-accent);
-  box-shadow: 0 0 0 0.5px rgba(0, 113, 227, 0.35);
+  border-color: var(--ns-accent);
+}
+
+.ns-nav-mini-btn:focus-visible,
+.ns-nav-pool-chip:focus-visible {
+  outline: 2px solid var(--ns-accent);
+  outline-offset: 2px;
 }
 
 .ns-settings-group {

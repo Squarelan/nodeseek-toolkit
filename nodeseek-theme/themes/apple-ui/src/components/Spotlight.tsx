@@ -133,7 +133,7 @@ export function Spotlight({
   const [scopeCat, setScopeCat] = useState<string>('all');
   const [members, setMembers] = useState<Array<{ uid: number; name: string; avatar: string }>>([]);
   const [searchingUsers, setSearchingUsers] = useState(false);
-  const [activeIdx, setActiveIdx] = useState(0);
+  const [selectedAction, setActiveIdx] = useState<number | 'search:posts'>(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const backdropMouseDownRef = useRef(false);
@@ -647,8 +647,9 @@ export function Spotlight({
         list.push({
           key: `search-history:${term}`,
           run: () => {
-            onSearchPosts(term, scopeCat);
-            onClose();
+            setQuery(term);
+            setActiveIdx('search:posts');
+            inputRef.current?.focus();
           },
         });
       }
@@ -697,9 +698,10 @@ export function Spotlight({
   }, [flatActions]);
 
   useEffect(() => {
-    setActiveIdx(0);
+    if (!trimmed) setActiveIdx(0);
   }, [trimmed, open, searchHistory]);
 
+  const activeIdx = typeof selectedAction === 'number' ? selectedAction : (actionIndexMap.get(selectedAction) ?? 0);
   const activeKey = flatActions[activeIdx]?.key || '';
 
   useEffect(() => {
@@ -742,15 +744,20 @@ export function Spotlight({
             class="ns-spotlight-input"
             value={query}
             placeholder="模糊搜索帖子、拼音首字母 (如 bwg/rb/qd)、用户、版块或命令…"
-            onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
+            onInput={(e) => {
+              const value = (e.target as HTMLInputElement).value;
+              const next = value.trim();
+              if (next !== trimmed) setActiveIdx(next ? 'search:posts' : 0);
+              setQuery(value);
+            }}
             onKeyDown={(e) => {
               if (e.isComposing || e.keyCode === 229) return;
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                if (flatActions.length > 0) setActiveIdx((i) => (i + 1) % flatActions.length);
+                if (flatActions.length > 0) setActiveIdx((activeIdx + 1) % flatActions.length);
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                if (flatActions.length > 0) setActiveIdx((i) => (i - 1 + flatActions.length) % flatActions.length);
+                if (flatActions.length > 0) setActiveIdx((activeIdx - 1 + flatActions.length) % flatActions.length);
               } else if (e.key === 'Enter') {
                 e.preventDefault();
                 if (flatActions[activeIdx]) {
@@ -799,14 +806,12 @@ export function Spotlight({
               </div>
               {fuzzyPostHits.map(({ post, ranges }) => {
                 const key = `post:${post.postId}`;
-                const idx = actionIndexMap.get(key) ?? -1;
                 return (
                   <button
                     key={key}
                     type="button"
                     data-spot-key={key}
                     class={`ns-menu-item${activeKey === key ? ' is-active' : ''}`}
-                    onMouseEnter={() => idx >= 0 && setActiveIdx(idx)}
                     onClick={() => {
                       onOpenPost(post.postId, post.title);
                       onClose();
@@ -901,7 +906,7 @@ export function Spotlight({
             </div>
           )}
 
-          {/* Submitted keywords are separate from visited posts and always use the current scope. */}
+          {/* Saved keywords fill the input and keep the current scope. */}
           {!trimmed && searchHistory.length > 0 && (
             <div class="ns-search-history" style={{ marginBottom: '6px' }}>
               <div class="ns-mega-section-head">
@@ -920,10 +925,7 @@ export function Spotlight({
                       data-spot-key={key}
                       class={`ns-menu-item${activeKey === key ? ' is-active' : ''}`}
                       onMouseEnter={() => idx >= 0 && setActiveIdx(idx)}
-                      onClick={() => {
-                        onSearchPosts(term, scopeCat);
-                        onClose();
-                      }}
+                      onClick={() => flatActions[idx]?.run()}
                     >
                       <span class="ns-menu-item-left">
                         <IconHistory size={14} />

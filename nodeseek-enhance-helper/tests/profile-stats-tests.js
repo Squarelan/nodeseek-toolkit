@@ -32,8 +32,56 @@ window.testProfileStats = async ({ test, fixture, until, assert }) => {
         await until(() => badges(root).length === 6, '六处作者信息未全部显示');
         assert(requests.length === 1 && requests[0].uid === '201' && requests[0].sameOrigin && requests[0].method === 'GET', '应仅同源读取 UID 201 一次');
         assert(root.querySelector('.ns-post-author + .ns-helper-profile-stats'), 'Apple 统计未放在作者名旁');
-        assert(badges(root).every(b => /等级 0.*注册 0 天.*活跃分 0/.test(b.textContent)), '零值不应视作未知');
+        assert(badges(root).every(b => b.textContent === '等级 0 · 注册 0 天 · 活跃分 0'), '标签应显示「活跃分」并保留真实零值');
     });
+
+    await test('资料统计：设置开关的悬浮说明使用中文计算口径', async () => {
+        const { page } = await fixture({ visible: 'true' });
+        const title = page.document.querySelector('#ns-show-profile-stats').title;
+        assert(!/\b(?:rank|created_at|nPost|nComment)\b/.test(title), '悬浮说明暴露了接口字段名');
+        assert(title.includes('账号注册') && title.includes('每满 24 小时') && title.includes('\n活跃分为发帖数与评论数之和，由助手计算'), '悬浮说明的指标名称或计算口径不准确');
+    });
+
+    for (const mode of ['light', 'dark']) {
+        await test(`资料统计：${mode} 资料卡标题和绿色渐变标签居中，窄宽度可换行`, async () => {
+            const { root, page } = await setup(`
+                <style>
+                    .ns-sheet-header { position: relative; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 54px; padding: 0 14px; }
+                    .ns-sheet-header-left { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+                    .ns-sheet-header .ns-icon-btn { width: 34px; height: 34px; display: inline-grid; place-items: center; }
+                </style>
+                <div class="ns-sheet-layer is-open"><section role="dialog" aria-label="用户主页">
+                    <div class="ns-sheet-header">
+                        <div class="ns-sheet-header-left"><button class="ns-icon-btn" aria-label="关闭">×</button><strong>离线用户</strong></div>
+                        <a class="ns-icon-btn" href="/space/501" aria-label="在新标签打开原主页">↗</a>
+                    </div>
+                </section></div>`, () => ({ member_id: 501, rank: 5, nPost: 300, nComment: 489 }));
+            page.document.documentElement.setAttribute('data-ns-theme', mode);
+            const controlBorder = mode === 'dark' ? 'rgba(255, 255, 255, 0.28)' : 'rgba(16, 24, 40, 0.24)';
+            root.style.setProperty('--ns-border-control', controlBorder);
+            await until(() => badges(root).length === 1, '资料卡标签未显示');
+            const badge = badges(root)[0];
+            assert(badge.title === page.document.querySelector('#ns-show-profile-stats').title, '标签与设置开关的说明不一致');
+            const style = page.getComputedStyle(badge);
+            assert(style.color === 'rgb(255, 255, 255)' && Number(style.fontWeight) >= 600, '资料指标应显示加粗白字');
+            assert(style.borderTopColor === controlBorder && style.borderTopWidth === '1px', '资料标签边框应使用主题控件边框色');
+            assert(style.backgroundImage.includes('linear-gradient(115deg') &&
+                style.backgroundImage.includes('linear-gradient(135deg, rgb(17, 103, 71), rgb(4, 61, 43))'), '资料指标缺少白色高光或绿色渐变');
+            const header = root.querySelector('.ns-sheet-header');
+            const name = header.querySelector('strong');
+            const close = header.querySelector('button');
+            const original = header.querySelector('a');
+            for (const width of [520, 260]) {
+                header.style.width = `${width}px`;
+                if (width === 260) name.textContent = '较长的用户名'.repeat(4);
+                const head = header.getBoundingClientRect(), user = name.getBoundingClientRect(), stats = badge.getBoundingClientRect();
+                const left = Math.min(user.left, stats.left), right = Math.max(user.right, stats.right);
+                assert(Math.abs((left + right - head.left - head.right) / 2) <= 1, `${width}px 时名字与标签未整体居中`);
+                assert(left >= close.getBoundingClientRect().right && right <= original.getBoundingClientRect().left, `${width}px 时标题覆盖两侧操作`);
+                assert(stats.bottom <= head.bottom && badge.scrollWidth <= badge.clientWidth + 1, `${width}px 时标签内容溢出`);
+            }
+        });
+    }
 
     await test('资料统计：虚拟节点换 UID，迟到的旧响应不会覆盖，缺失字段不算零', async () => {
         let release;

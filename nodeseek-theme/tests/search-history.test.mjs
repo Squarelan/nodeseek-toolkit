@@ -214,29 +214,59 @@ for (const theme of themes) {
   });
 }
 
-function spotlightActions(theme, query = '') {
+function spotlightActions(theme, query = '', fuzzyPostHits = []) {
   const file = source(`themes/${theme}/src/components/Spotlight.tsx`);
   const searched = [];
   const other = [];
+  const input = { value: query, focused: false };
   const scope = {
-    trimmed: query, scopeCat: 'tech', fuzzyPostHits: [], members: [{ uid: 7 }],
+    setQuery: (value) => { input.value = value; },
+    inputRef: { current: { focus() { input.focused = true; } } },
+    setActiveIdx() {},
+    trimmed: query, scopeCat: 'tech', fuzzyPostHits, members: [{ uid: 7 }],
     searchHistory: ['VPS', '内存'], recentHistory: [{ postId: 42, title: 'Reading' }],
     commands: [{ id: 'hot', run: () => other.push('command') }], isTier3: false,
     onOpenPost: (...args) => other.push(['post', ...args]), onClose: () => other.push('close'),
     onSearchPosts: (...args) => searched.push(args), onOpenCommunity: (...args) => other.push(args),
     onOpenSpace: (...args) => other.push(args), window: { open: (...args) => other.push(args) },
   };
-  return { file, scope, searched, other, actions: callback(file, 'flatActions', scope)() };
+  return { file, scope, searched, other, input, actions: callback(file, 'flatActions', scope)() };
 }
 for (const theme of themes) {
-  test(`${theme}: recent keyword is in the keyboard registry and immediately searches current scope`, () => {
-    const { file, scope, searched, actions } = spotlightActions(theme);
+  test(`${theme}: Enter submits the typed search even when a fuzzy post matches`, () => {
+    const hits = [{ post: { postId: 202, title: 'VPS 配置' } }];
+    const typed = spotlightActions(theme, 'VPS', hits);
+    let selectedAction = 0;
+    classHandler(typed.file, 'ns-spotlight-input', 'onInput', {
+      ...typed.scope, trimmed: '',
+      setActiveIdx: (next) => { selectedAction = typeof next === 'function' ? next(selectedAction) : next; },
+    })({ target: { value: ' VPS ' } });
+    const actionIndexMap = new Map(typed.actions.map(({ key }, index) => [key, index]));
+    const activeIdx = evaluate(declaration(typed.file, 'activeIdx'), typed.file, { selectedAction, actionIndexMap });
+    inputKeyHandler(typed.file, 'ns-spotlight-input', { ...typed.scope, flatActions: typed.actions, activeIdx })({ key: 'Enter', preventDefault() {} });
+    assert.deepEqual(typed.searched, [['VPS', 'tech']]);
+    assert.deepEqual(typed.other, ['close']);
+
+    const explicit = spotlightActions(theme, 'VPS', hits);
+    const bindings = { ...explicit.scope, flatActions: explicit.actions, setActiveIdx: (index) => { selectedAction = index; } };
+    inputKeyHandler(explicit.file, 'ns-spotlight-input', { ...bindings, activeIdx })({ key: 'ArrowUp', preventDefault() {} });
+    inputKeyHandler(explicit.file, 'ns-spotlight-input', { ...bindings, activeIdx: selectedAction })({ key: 'Enter', preventDefault() {} });
+    assert.deepEqual(explicit.searched, []);
+    assert.deepEqual(explicit.other, [['post', 202, 'VPS 配置'], 'close']);
+  });
+  test(`${theme}: activating a recent keyword fills the focused input without searching`, () => {
+    const { file, scope, searched, other, input, actions } = spotlightActions(theme);
     const index = actions.findIndex((action) => action.key === 'search-history:VPS');
     assert.notEqual(index, -1, 'Saved terms must be keyboard-selectable, not just decorative chips');
     let prevented = false;
     inputKeyHandler(file, 'ns-spotlight-input', { ...scope, flatActions: actions, activeIdx: index })({ key: 'Enter', preventDefault() { prevented = true; } });
     assert.equal(prevented, true);
-    assert.deepEqual(searched, [['VPS', 'tech']]);
+    assert.deepEqual(searched, []);
+    assert.deepEqual(other, []);
+    assert.deepEqual(input, { value: 'VPS', focused: true });
+    const filled = spotlightActions(theme, input.value);
+    filled.actions.find((action) => action.key === 'search:posts').run();
+    assert.deepEqual(filled.searched, [['VPS', 'tech']]);
   });
   test(`${theme}: composing Enter does not launch a keyword search`, () => {
     const { file, scope, searched, actions } = spotlightActions(theme, '中文');
@@ -289,27 +319,33 @@ const tgFile = source('themes/tg/src/components/TgChatListPane.tsx');
 function tgInput(overrides = {}) {
   const state = { quickInput: 'typed', inboxMode: false, historyOpen: true, historyIndex: -1, filteredSearchHistory: ['VPS', '内存'], ...overrides };
   const searched = [];
-  const scope = () => ({ ...state,
-    composingRef: { current: false },
+  const controls = {
+    quickInputRef: { current: { focus() { state.focused = true; } } },
     setQuickInput: (value) => { state.quickInput = value; },
     setHistoryOpen: (value) => { state.historyOpen = value; },
     setHistoryIndex: (value) => { state.historyIndex = typeof value === 'function' ? value(state.historyIndex) : value; },
-    onSearchPosts: (...args) => searched.push(args),
+  };
+  const fillSearchHistory = callback(tgFile, 'fillSearchHistory', controls);
+  const scope = () => ({ ...state, ...controls, fillSearchHistory,
+    composingRef: { current: false }, onSearchPosts: (...args) => searched.push(args),
   });
-  return { state, searched, key(key, extra = {}) { inputKeyHandler(tgFile, 'tg-search-input', scope())({ key, target: { blur() {} }, preventDefault() {}, ...extra }); } };
+  return { state, searched, scope, key(key, extra = {}) { inputKeyHandler(tgFile, 'tg-search-input', scope())({ key, target: { blur() {} }, preventDefault() {}, ...extra }); } };
 }
 test('TG quick input filters saved terms without submitting while typing', () => {
   const initializer = declaration(tgFile, 'filteredSearchHistory');
   const result = evaluate(initializer, tgFile, { useMemo: (fn) => fn(), searchHistory: ['VPS 香港', '内存', 'vps 日本'], quickInput: ' VPS ' });
   assert.deepEqual(result, ['VPS 香港', 'vps 日本']);
 });
-test('TG arrows choose a saved term and Enter submits it rather than the filter text', () => {
+test('TG arrows and Enter fill a saved term before a separate Enter submits it', () => {
   const input = tgInput();
   input.key('ArrowDown');
   input.key('ArrowDown');
   input.key('Enter');
-  assert.deepEqual(input.searched, [['内存', 'all']]);
+  assert.deepEqual(input.searched, []);
+  assert.equal(input.state.quickInput, '内存');
   assert.equal(input.state.historyOpen, false);
+  input.key('Enter');
+  assert.deepEqual(input.searched, [['内存', 'all']]);
 });
 test('TG Enter submits explicit text without selecting history; IME and inbox never submit', () => {
   const explicit = tgInput({ quickInput: '  new term ' });
@@ -342,15 +378,18 @@ test('TG pointer selection survives the input blur ordering and deletes do not s
   const api = historyApi(fixture);
   api.recordSearchHistory('VPS');
   api.recordSearchHistory('内存');
-  const searched = [];
-  const scope = { ...api, term: 'VPS', setQuickInput() {}, setHistoryOpen() {}, setHistoryIndex() {}, onSearchPosts: (...args) => searched.push(args) };
+  const input = tgInput();
+  const scope = { ...api, ...input.scope(), term: 'VPS' };
   labelledHandler(tgFile, '搜索历史词「VPS」', 'onClick', scope)();
-  assert.deepEqual(searched, [['VPS', 'all']]);
+  assert.deepEqual(input.searched, []);
+  assert.equal(input.state.quickInput, 'VPS');
+  assert.equal(input.state.historyOpen, false);
+  assert.deepEqual(api.loadSearchHistory(), ['内存', 'VPS']);
   labelledHandler(tgFile, '删除搜索词「VPS」', 'onClick', scope)();
   assert.deepEqual(api.loadSearchHistory(), ['内存']);
   labelledHandler(tgFile, '清空搜索历史', 'onClick', scope)();
   assert.deepEqual(api.loadSearchHistory(), []);
-  assert.deepEqual(searched, [['VPS', 'all']]);
+  assert.deepEqual(input.searched, []);
 });
 
 // Execute the App's actual ref-backed window handler with render-time state.
@@ -442,10 +481,10 @@ function historyButtonKeydown(label, event, scope, app) {
     labelledHandler(tgFile, label, 'onClick', scope)();
   }
 }
-for (const [name, label, expectedHistory, expectedSearch] of [
-  ['term', '搜索历史词「VPS」', ['VPS', '内存'], [['VPS', 'all']]],
-  ['delete', '删除搜索词「VPS」', ['内存'], []],
-  ['clear', '清空搜索历史', [], []],
+for (const [name, label, expectedHistory, expectedInput] of [
+  ['term', '搜索历史词「VPS」', ['VPS', '内存'], 'VPS'],
+  ['delete', '删除搜索词「VPS」', ['内存'], 'typed'],
+  ['clear', '清空搜索历史', [], 'typed'],
 ]) {
   // Missing event isolation lets App prevent default and open the selected feed post.
   test(`TG history button Enter (${name}) survives the real App bubbling chain without opening the selected post`, () => {
@@ -453,15 +492,14 @@ for (const [name, label, expectedHistory, expectedSearch] of [
     api.recordSearchHistory('内存');
     api.recordSearchHistory('VPS');
     const app = appKeyboard('tg');
-    const searched = [];
-    const scope = { ...api, term: 'VPS', setQuickInput() {}, setHistoryOpen() {}, setHistoryIndex() {},
-      onSearchPosts: (...args) => searched.push(args),
-    };
+    const input = tgInput();
+    const scope = { ...api, ...input.scope(), term: 'VPS' };
     const event = keyboardEvent('Enter', { tagName: 'BUTTON', isContentEditable: false });
     historyButtonKeydown(label, event, scope, app);
     assert.deepEqual(app.openedPosts, [], 'Tab-focused history controls must not open the selected feed post');
     assert.equal(event.defaultPrevented, false, 'Keep native Enter-to-click activation for history buttons');
-    assert.deepEqual(searched, expectedSearch);
+    assert.deepEqual(input.searched, []);
+    assert.equal(input.state.quickInput, expectedInput);
     assert.deepEqual(api.loadSearchHistory(), expectedHistory);
   });
 }

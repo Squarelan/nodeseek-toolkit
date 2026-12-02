@@ -12,7 +12,7 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v1.6.5-0071E3?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v1.6.6-0071E3?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-1d8a3a?style=flat-square)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Preact](https://img.shields.io/badge/Preact-10-673AB8?style=flat-square&logo=preact&logoColor=white)](https://preactjs.com/)
@@ -38,7 +38,7 @@
 点击下方各主题标题可自由展开或收起 NodeSeek 真实站点实机截图：
 
 <details>
-<summary><strong>nodeseek-apple-ui</strong>（v1.6.5 · 极简 Apple 质感 / 陶瓷白 & 深曜石 / 宽幅悬浮抽屉）— 点击展开截图</summary>
+<summary><strong>nodeseek-apple-ui</strong>（v1.6.6 · 极简 Apple 质感 / 陶瓷白 & 深曜石 / 宽幅悬浮抽屉）— 点击展开截图</summary>
 <br />
 
 <p align="center">
@@ -55,7 +55,7 @@
 </details>
 
 <details>
-<summary><strong>nodeseek-modern-board</strong>（v2.0.11 · Linear 风格全屏左右分屏工作台 / 左列右读 / 社区驾驶舱）— 点击展开截图</summary>
+<summary><strong>nodeseek-modern-board</strong>（v2.0.12 · Linear 风格全屏左右分屏工作台 / 左列右读 / 社区驾驶舱）— 点击展开截图</summary>
 <br />
 
 <p align="center">
@@ -76,7 +76,7 @@
 </details>
 
 <details>
-<summary><strong>nodeseek-tg</strong>（v1.1.7 · Telegram Desktop / Web A 原生三栏客户端 / 涂鸦壁纸画布 / 气泡回复 / 原生私信）— 点击展开截图</summary>
+<summary><strong>nodeseek-tg</strong>（v1.1.8 · Telegram Desktop / Web A 原生三栏客户端 / 涂鸦壁纸画布 / 气泡回复 / 原生私信）— 点击展开截图</summary>
 <br />
 
 <p align="center">
@@ -104,9 +104,9 @@
 
 | 主题脚本 | 风格定位 | 版本 | 在线安装（自动更新） | 主题文档 |
 | :--- | :--- | :---: | :---: | :---: |
-| **`nodeseek-apple-ui`** | 极简 Apple 质感 · 陶瓷白 / 深曜石双主题、液态毛玻璃顶栏、宽幅悬浮抽屉、测评左侧分屏工作台、每日自动签到与全站 SPA 增强 | `v1.6.5` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [查看完整文档](themes/apple-ui/README.md) |
-| **`nodeseek-modern-board`** | 全屏左右分屏工作台（Linear / Studio 架构）· Studio Paper / Linear Graphite + 电光钴蓝、可折叠导轨、可拖拽讨论流、右侧内嵌直读、每日自动签到与社区驾驶舱 | `v2.0.11` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [查看完整文档](themes/modern-board/README.md) |
-| **`nodeseek-tg`** | Telegram Desktop / Web A 原生三栏客户端 · 竖向文件夹导轨、圆形头像聊天流、经典涂鸦壁纸画布、宽幅频道主帖卡、带尾讨论气泡与原生双栏私信通知 | `v1.1.7` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [查看完整文档](themes/tg/README.md) |
+| **`nodeseek-apple-ui`** | 极简 Apple 质感 · 陶瓷白 / 深曜石双主题、液态毛玻璃顶栏、宽幅悬浮抽屉、测评左侧分屏工作台、每日自动签到与全站 SPA 增强 | `v1.6.6` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [查看完整文档](themes/apple-ui/README.md) |
+| **`nodeseek-modern-board`** | 全屏左右分屏工作台（Linear / Studio 架构）· Studio Paper / Linear Graphite + 电光钴蓝、可折叠导轨、可拖拽讨论流、右侧内嵌直读、每日自动签到与社区驾驶舱 | `v2.0.12` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [查看完整文档](themes/modern-board/README.md) |
+| **`nodeseek-tg`** | Telegram Desktop / Web A 原生三栏客户端 · 竖向文件夹导轨、圆形头像聊天流、经典涂鸦壁纸画布、宽幅频道主帖卡、带尾讨论气泡与原生双栏私信通知 | `v1.1.8` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [查看完整文档](themes/tg/README.md) |
 | *社区共建主题* | 欢迎贡献 Linear / Notion / Terminal / Material / Minimal 等全新风格主题 | — | — | [创建新主题](docs/THEME_DEVELOPMENT.md#7-从零创建一个新主题) |
 
 ---
@@ -127,11 +127,11 @@
 
 ## 搭配增强助手
 
-另装增强助手 2.8.1 后，三套主题的帖子行可以点「预览」，阅读页和预览内可以切「树状视图」。预览与评论树继承当前主题的表面色和边框，分别呈现 Apple 圆角胶囊、Board 紧凑小圆角无阴影、TG 频道卡与气泡树；资料徽章紧凑换行。能确认 UID 的作者名旁会显示等级、注册天数与助手活跃分。按标题或 ID 找旧帖请用助手面板的「浏览历史」；迁移配置则用「配置备份」，不在主题设置中。见[新版使用指南](../nodeseek-enhance-helper/README.md#新版使用指南)。本轮为尚未发布的本地补丁，测试尚未全部完成。
+另装增强助手 2.8.2 后，三套主题的帖子行可以点「预览」，阅读页和预览内可以切「树状视图」。预览与评论树继承当前主题的表面色和边框，分别呈现 Apple 圆角胶囊、Board 紧凑小圆角无阴影、TG 频道卡与气泡树；资料徽章紧凑换行。能确认 UID 的作者名旁会显示等级、注册天数与活跃分（发帖数加评论数）。按标题或 ID 找旧帖请用助手面板的「浏览历史」；迁移配置则用「配置备份」，不在主题设置中。见[新版使用指南](../nodeseek-enhance-helper/README.md#新版使用指南)。本轮为尚未发布的本地补丁，测试尚未全部完成。
 
 ## 关键词搜索历史
 
-三套主题仅在显式提交站内帖子搜索时保存最近 20 个关键词，重复搜索去重并置顶，支持单条删除与清空。Spotlight 输入为空时显示「最近搜索」，可点击或按 `↑` / `↓` 选择后按 `Enter` 立即重搜；TG 聊天列表顶部搜索框聚焦时也可展开历史，输入可过滤历史词，选择后立即重搜。
+三套主题仅在显式提交站内帖子搜索时保存最近 20 个关键词，重复搜索去重并置顶，支持单条删除与清空。Spotlight 输入为空时显示「最近搜索」。点击词条，或用 `↑` / `↓` 选中后按 `Enter`，会把词条填入搜索栏。TG 聊天列表顶部搜索框也支持回填，输入可过滤历史词。回填后可编辑关键词，再按 `Enter` 提交搜索。输入关键词时，`Enter` 默认提交站内搜索，不会打开即时模糊匹配中的首篇帖子；要打开匹配帖子，可点击它或先用 `↑` / `↓` 选中。
 
 仅输入后取消、收件箱过滤、用户 / Google 搜索和自动请求均不记录。关键词保存在各主题独立的 GM 命名空间，不跨脚本同步；原有阅读历史保持不变，与助手面板的「浏览历史」也是两类记录。过去从未保存过的搜索词无法恢复，详见[更新日志](CHANGELOG.md)。
 

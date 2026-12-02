@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import {
   DEFAULT_SETTINGS,
   clearReadingHistory,
@@ -111,7 +111,8 @@ function Fixture() {
     report({ postSearch: term, category });
   };
   useEffect(() => { report(); }, [searchHistory]);
-  useEffect(() => {
+  // The first test may send Escape before the browser paints an already open Spotlight.
+  useLayoutEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.isComposing) setOpen(false);
     };
@@ -142,8 +143,8 @@ function Fixture() {
       />}
       <section class="search-fixture-info">
         <h1>三主题关键词历史离线回归</h1>
-        <p>关键词仅通过明确提交帖子搜索保存；历史点击使用当前 Spotlight 范围。</p>
-        <p>TG 顶部框输入仍只过滤当前列表，回车或选择历史才提交全站搜索。</p>
+        <p>历史词条回填搜索框。确认提交时使用当前 Spotlight 范围并保存关键词。</p>
+        <p>TG 顶部框也支持回填历史词条，按 Enter 提交全站搜索。</p>
         <p>删除与清空不应影响最近阅读。刷新后关键词应保留；主题之间互相隔离。</p>
       </section>
     </main>
@@ -254,42 +255,51 @@ runButton.onclick = async () => {
       await closeSpotlight();
       assert(loadSearchHistory().length === 0, '取消后产生了历史');
     });
-    await check('Spotlight 明确提交会 trim 并保留当前版块范围', async () => {
+    await check('Spotlight 有即时匹配时，Enter 默认提交当前范围的站内搜索', async () => {
       await seed();
       const input = await openSpotlight();
       await scopeTech();
-      await type(input, '  离线搜索回归词  ');
+      await type(input, '  VPS  ');
+      const match = spotAction('post:202');
+      match.dispatchEvent(new MouseEvent('mouseenter'));
       const count = submissions.length;
-      spotAction('search:posts').click();
-      await until(() => submissions.length === count + 1 && !root.querySelector('.ns-modal-layer'), '站内搜索没有提交或未关闭');
+      await key(input, 'Enter');
+      await until(() => submissions.length === count + 1 && !root.querySelector('.ns-modal-layer'), 'Enter 没有打开站内搜索结果');
       const last = submissions.at(-1)!;
-      assert(last.query === '离线搜索回归词' && last.category === 'tech', '搜索词或技术范围传递错误');
-      assert(JSON.stringify(loadSearchHistory()) === '["离线搜索回归词"]', '提交没有写入规范化关键词');
+      assert(last.query === 'VPS' && last.category === 'tech', '搜索词或技术范围传递错误');
+      assert(JSON.stringify(loadSearchHistory()) === '["VPS"]', '提交没有写入规范化关键词');
     });
-    await check('Spotlight 重开显示最近搜索，上下键与 Enter 用当前范围再搜', async () => {
-      await seed('回归甲', '回归乙');
+    await check('Spotlight 上下键选词后先回填，再按 Enter 按当前范围搜索', async () => {
+      await seed('回归甲', 'VPS');
       const input = await openSpotlight();
       await scopeTech();
       assert(root.querySelectorAll('.ns-search-history-row').length === 2, '最近搜索没有显示两个词');
-      assert(spotAction('search-history:回归乙').classList.contains('is-active'), '首条历史未纳入初始键盘选择');
+      assert(spotAction('search-history:VPS').classList.contains('is-active'), '首条历史未纳入初始键盘选择');
       await key(input, 'ArrowDown');
       assert(spotAction('search-history:回归甲').classList.contains('is-active'), '下键没有选择第二条历史');
       await key(input, 'ArrowUp');
-      assert(spotAction('search-history:回归乙').classList.contains('is-active'), '上键没有返回首条历史');
+      assert(spotAction('search-history:VPS').classList.contains('is-active'), '上键没有返回首条历史');
       const count = submissions.length;
       await key(input, 'Enter');
-      assert(submissions.length === count + 1 && submissions.at(-1)?.query === '回归乙' && submissions.at(-1)?.category === 'tech', '键盘历史再搜没有使用当前技术范围');
-      assert(!root.querySelector('.ns-modal-layer'), '键盘再搜没有关闭 Spotlight');
+      assert(input.value === 'VPS' && document.activeElement === input && submissions.length === count, '键盘选中历史后应回填并保持焦点');
+      assert(spotAction('search:posts').classList.contains('is-active'), '回填后应默认选择站内搜索');
+      await type(input, 'VPS 配置');
+      assert(submissions.length === count, '编辑回填词时不应提交搜索');
+      await key(input, 'Enter');
+      assert(submissions.length === count + 1 && submissions.at(-1)?.query === 'VPS 配置' && submissions.at(-1)?.category === 'tech', '确认提交没有使用编辑后的词和当前技术范围');
+      assert(!root.querySelector('.ns-modal-layer'), '确认提交后未关闭 Spotlight');
     });
     await check('Spotlight 单删最后一项、清空与特殊字符点击不影响最近阅读', async () => {
       const term = '包含"引号"与\\符号';
       await seed(term);
-      await openSpotlight();
+      const input = await openSpotlight();
       await scopeTech();
       const count = submissions.length;
       spotAction(`search-history:${term}`).click();
-      await until(() => submissions.length === count + 1, '特殊字符历史无法点击');
-      assert(submissions.at(-1)?.query === term && submissions.at(-1)?.category === 'tech', '特殊字符或范围丢失');
+      await until(() => input.value === term, '点击后未回填完整词条');
+      assert(document.activeElement === input && submissions.length === count, '点击历史应保持输入焦点和当前页面');
+      await key(input, 'Enter');
+      assert(submissions.at(-1)?.query === term && submissions.at(-1)?.category === 'tech', '确认提交时特殊字符或范围丢失');
       await openSpotlight();
       labelled(`删除搜索词「${term}」`).click();
       await until(() => !root.querySelector('.ns-search-history'), '删除最后一项后残留历史 UI');
@@ -304,12 +314,30 @@ runButton.onclick = async () => {
     await check('Spotlight 用户、Google、命令和阅读动作均不记录帖子词', async () => {
       await seed();
       const count = submissions.length;
-      for (const action of ['search:members', 'search:google']) {
-        const input = await openSpotlight();
-        await type(input, '离线非帖子搜索');
-        spotAction(action).click();
-        await until(() => !root.querySelector('.ns-modal-layer'), `${action} 没有关闭面板`);
+      const external: string[] = [];
+      let googleHref: string | null = null;
+      const realOpen = window.open;
+      // Stop external navigation in the offline check; both anchor and window.open variants count.
+      const blockExternalNavigation = (event: MouseEvent) => {
+        if ((event.target as Element).closest('a[data-spot-key="search:google"]')) event.preventDefault();
+      };
+      window.open = ((url: string | URL) => { external.push(String(url)); return null; }) as typeof window.open;
+      root.addEventListener('click', blockExternalNavigation, true);
+      try {
+        for (const action of ['search:members', 'search:google']) {
+          const input = await openSpotlight();
+          await type(input, '离线非帖子搜索');
+          const target = spotAction(action);
+          if (action === 'search:google') googleHref = target.getAttribute('href');
+          target.click();
+          await until(() => !root.querySelector('.ns-modal-layer'), `${action} 没有关闭面板`);
+        }
+      } finally {
+        root.removeEventListener('click', blockExternalNavigation, true);
+        window.open = realOpen;
       }
+      assert(googleHref?.startsWith('https://www.google.com/search') ||
+        external.some((url) => url.startsWith('https://www.google.com/search')), '外部搜索没有交给浏览器打开');
       await openSpotlight();
       spotAction('cmd:hot-list').click();
       await until(() => !root.querySelector('.ns-modal-layer'), '快捷命令没有关闭面板');
@@ -344,8 +372,10 @@ runButton.onclick = async () => {
         const keptFocus = !option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
         assert(keptFocus && document.activeElement === input, '鼠标按下没有保留输入焦点');
         option.click();
-        await until(() => submissions.length === count + 1 && !root.querySelector('.tg-search-history'), '历史点击被失焦吞掉或没有关闭下拉');
-        assert(submissions.at(-1)?.query === 'VPS 香港' && submissions.at(-1)?.category === 'all', '顶部历史点击没有全站再搜');
+        await until(() => input.value === 'VPS 香港' && !root.querySelector('.tg-search-history'), '点击后未回填完整词条或关闭下拉');
+        assert(document.activeElement === input && submissions.length === count && JSON.stringify(loadSearchHistory()) === before, '点击历史应只回填并保持焦点');
+        await key(input, 'Enter');
+        assert(submissions.length === count + 1 && submissions.at(-1)?.query === 'VPS 香港' && submissions.at(-1)?.category === 'all', '顶部确认提交没有全站搜索');
       });
       await check('TG 顶部上下键选择历史并 Enter，再与 Spotlight 同步删除清空', async () => {
         await seed('回归甲', '回归乙');
@@ -357,7 +387,9 @@ runButton.onclick = async () => {
         assert(root.querySelector('.tg-search-history-term.is-active')?.textContent?.trim() === '回归乙', '上下键历史索引错误');
         const count = submissions.length;
         await key(input, 'Enter');
-        assert(submissions.length === count + 1 && submissions.at(-1)?.query === '回归乙', '顶部键盘没有提交选中历史');
+        assert(input.value === '回归乙' && submissions.length === count, '顶部键盘选中历史后应先回填');
+        await key(input, 'Enter');
+        assert(submissions.length === count + 1 && submissions.at(-1)?.query === '回归乙', '顶部键盘未确认提交回填词');
         await openSpotlight();
         labelled('删除搜索词「回归乙」').click();
         await until(() => loadSearchHistory().length === 1, 'Spotlight 删除没有写入存储');

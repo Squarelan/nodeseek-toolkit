@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的 Telegram Desktop / Web A 原生三栏客户端油猴主题**
 
-[![Version](https://img.shields.io/badge/Version-v1.1.6-3390EC?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.1.7-3390EC?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-4FAE4E?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Day_Classic_%7C_Night_Deep-17212B?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-6C7883?style=flat-square)](../../LICENSE)
@@ -15,7 +15,7 @@
 
 ---
 
-> 本页安装的是 NodeSeek Toolkit 局部修复版；保留上游主题设计与署名，修复记录见[更新日志](../../CHANGELOG.md)。搭配增强助手 2.8.0 时，可从帖子行「预览」、从阅读页切换「树状视图」；用户资料指标、浏览历史与配置备份见[助手使用指南](../../../nodeseek-enhance-helper/README.md#新版使用指南)。
+> 本页安装的是 NodeSeek Toolkit 局部修复版；保留上游主题设计与署名，修复记录见[更新日志](../../CHANGELOG.md)。搭配增强助手 2.8.1 时，可从帖子行「预览」、从阅读页切换「树状视图」；用户资料指标、浏览历史与配置备份见[助手使用指南](../../../nodeseek-enhance-helper/README.md#新版使用指南)。
 
 ## 效果预览
 
@@ -68,6 +68,7 @@
   - `@run-at document-start` 零 FOUC 预渲染护盾，完整覆盖 `/setting`、`/invite`、`/lucky` Tier 3 原生页。
   - **每日自动签到**（北京时间 UTC+8，跨标签页防重复，支持随机 / 固定 +5）。
   - **一键导出 Markdown（`S`）**、帖内拼音模糊搜索与 `#楼层` 直达（`F`）、Spotlight 全局命令面板（`⌘K`）、关键词/正则与用户本地屏蔽、Lv7+ 超限等级自动续算、移动端响应式主从切换。
+  - **最近搜索**：仅显式提交站内帖子搜索时保存最近 20 个关键词，重复搜索去重置顶。Spotlight 空输入时显示历史，支持 `↑` / `↓` 选择后按 `Enter` 重搜；有历史记录时，聊天列表顶部搜索框聚焦也会展开下拉，输入可过滤历史词，点击或键盘确认后立即重搜，可单删或清空。收件箱过滤不记录；关键词使用 TG 独立 GM 命名空间，保留原有阅读历史，不跨脚本同步，也无法恢复过去从未保存的词，完整保存边界见[更新日志](../../CHANGELOG.md)。
 
 ---
 

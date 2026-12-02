@@ -53,7 +53,13 @@ document.querySelector('#run').addEventListener('click', async () => {
             }
             await sleep(20);
         }
-        throw new Error('Fixture did not finish loading');
+        const page = frame.contentWindow;
+        throw new Error(`Fixture did not finish loading: ${JSON.stringify({
+            expected: url.href,
+            actual: page.location.href,
+            trade: page.document.querySelector('.ns-card.trade')?.textContent.trim() || null,
+            errors: page.fixtureErrors || [],
+        })}`);
     };
     const peek = async page => {
         const button = page.document.querySelector('.ns-toggle-btn');

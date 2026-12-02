@@ -46,6 +46,7 @@
 
   --ns-border-hairline: var(--wb-border);
   --ns-border-subtle: var(--wb-border-strong);
+  --ns-border-control: rgba(16, 24, 40, 0.24);
   --ns-border-glass: var(--wb-border);
   --ns-inner-highlight: none;
 
@@ -115,6 +116,7 @@
   --wb-selected: rgba(110, 142, 251, 0.14);
   --wb-border: #252832;
   --wb-border-strong: #343947;
+  --ns-border-control: rgba(255, 255, 255, 0.28);
 
   --wb-ink: #eef0f5;
   --wb-ink-2: #9ba1b2;

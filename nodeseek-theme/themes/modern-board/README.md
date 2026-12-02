@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的全屏左右分屏工作台油猴主题（Linear / Studio 桌面应用架构）**
 
-[![Version](https://img.shields.io/badge/Version-v2.0.10-2F5BEA?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v2.0.11-2F5BEA?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-189852?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Studio_Paper_%7C_Linear_Graphite-111318?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-646B7D?style=flat-square)](../../LICENSE)
@@ -15,7 +15,7 @@
 
 ---
 
-> 本页安装的是 NodeSeek Toolkit 局部修复版；保留上游主题设计与署名，修复记录见[更新日志](../../CHANGELOG.md)。搭配增强助手 2.8.0 时，可从帖子行「预览」、从阅读页切换「树状视图」；用户资料指标、浏览历史与配置备份见[助手使用指南](../../../nodeseek-enhance-helper/README.md#新版使用指南)。
+> 本页安装的是 NodeSeek Toolkit 局部修复版；保留上游主题设计与署名，修复记录见[更新日志](../../CHANGELOG.md)。搭配增强助手 2.8.1 时，可从帖子行「预览」、从阅读页切换「树状视图」；用户资料指标、浏览历史与配置备份见[助手使用指南](../../../nodeseek-enhance-helper/README.md#新版使用指南)。
 
 ## 效果预览
 
@@ -82,6 +82,7 @@
   - **帖内多标签与 ANSI 终端渲染**、一键导出 `.md`（`S`）、投票卡片与灯箱缩放。
   - **每日自动签到**：在偏好设置或命令面板（`⌘K`）一键开启，按北京时间（UTC+8）自动执行「随机签到」或「固定 +5 鸡腿」，支持跨标签页防重复与跨零点自动补签，实时同步驾驶舱与用户菜单签到状态。
   - **命令面板（`⌘K` / `/`）**、聚合收件箱（回复 / @我 / 私信）、个人空间、资产账簿、星辰转账与统一社区广场。
+  - **最近搜索**：仅显式提交站内帖子搜索时保存最近 20 个关键词，重复搜索去重置顶；命令面板空输入时可点击历史词，或按 `↑` / `↓` 选择后按 `Enter` 立即重搜，支持单条删除与清空。关键词使用本主题独立 GM 命名空间，保留原有阅读历史，不跨脚本同步，也无法恢复过去从未保存的词；完整保存边界见[更新日志](../../CHANGELOG.md)。
 
 ---
 

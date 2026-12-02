@@ -20,7 +20,7 @@
     // Geometry checks use final layout; manual previews retain the real transitions.
     if (params.get('motion') === 'off') GM_addStyle('.ns-sidebar, .ns-toggle-btn { transition: none !important; }');
     if (params.get('resizeObserver') === 'off') window.ResizeObserver = undefined;
-    // Profile-stat regression pages emulate only the observer signal, before the userscript installs it.
+    // Profile-stat unit pages control intersection only; document visibility stays browser-owned.
     if (params.get('profileStatsTest') === 'true') {
         window.IntersectionObserver = class {
             constructor(callback) { this.callback = callback; this.targets = new Set(); }

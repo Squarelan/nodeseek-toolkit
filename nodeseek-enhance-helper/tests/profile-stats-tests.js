@@ -1,6 +1,7 @@
 window.testProfileStats = async ({ test, fixture, until, assert }) => {
     const setup = async (html, respond) => {
         const { page } = await fixture({ profileStatsTest: 'true', visible: 'true' });
+        assert(!page.document.hidden, '测试浏览器仍将页面标记为后台，无法验证前台资料请求；未改写浏览器可见性或移除生产保护');
         const root = page.document.createElement('div');
         root.style.cssText = 'display:block;position:relative;margin:16px;padding:8px;background:white;min-height:180px;overflow:auto';
         const requests = [];

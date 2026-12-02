@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.8.0
+// @version      2.8.1
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -1485,7 +1485,13 @@
             const toggle = document.getElementById('ns-show-profile-stats');
             if (!toggle) return;
             installed = true;
-            GM_addStyle(`.${badgeClass} { display:inline; margin-inline-start:.35em; font-size:11px; font-weight:normal; line-height:1.4; opacity:.8; white-space:normal; overflow-wrap:anywhere; }`);
+            GM_addStyle(`
+                .${badgeClass}{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 3px;box-sizing:border-box;min-width:0;max-width:min(100%,320px);margin-inline-start:.35em;padding:2px 6px;border:1px solid var(--ns-border-hairline,#dce0e6);border-radius:999px;background:var(--ns-bg-elevated,#f5f6f8);color:var(--ns-text-secondary,#525968);font:normal 10.5px/1.5 var(--ns-font-sans,system-ui,sans-serif);vertical-align:middle;overflow-wrap:anywhere}
+                .${badgeClass} > span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+                html.ns-helper-dark .${badgeClass}{background:var(--ns-bg-elevated,#25272b);color:var(--ns-text-secondary,#b6bdca);border-color:var(--ns-border-hairline,#454b55)}
+                #ns-board-root .${badgeClass}{border-radius:4px}
+                #ns-tg-root .${badgeClass}{border-radius:6px;background:var(--tg-input-bg);color:var(--tg-ink-2)}
+            `);
             toggle.title = explanation;
             toggle.checked = Store.getSetting(setting, true) === true;
             const bindings = new Map(), cache = new Map(), inFlight = new Map();
@@ -1502,7 +1508,12 @@
                     state.badge.className = badgeClass;
                     state.badge.title = explanation;
                 }
-                if (state.badge.textContent !== text) state.badge.textContent = text;
+                if (state.badge.textContent !== text) {
+                    state.badge.replaceChildren(...text.split(' · ').flatMap((part, index) => {
+                        const metric = document.createElement('span'); metric.textContent = part;
+                        return index ? [document.createTextNode(' · '), metric] : [metric];
+                    }));
+                }
                 if (node.nextSibling !== state.badge) node.after(state.badge);
             };
             const load = async uid => {
@@ -1831,7 +1842,7 @@
                 } else root.append(el);
                 branches.set(c.floor, { el });
             }
-            if (![...list.keys()].some(n => n > 0)) root.append(node('p', '本页暂无回复'));
+            if (![...list.keys()].some(n => n > 0)) root.append(node('p', '本页暂无回复', 'ns-pp-state'));
         }
         function reveal(el) {
             if (!el) return;
@@ -1844,7 +1855,10 @@
         }
         async function show(s, page, targetFloor) {
             const token = ++s.token; s.page = page;
-            const bar = node('div', null, 'ns-pp-bar'), content = node('div', '正在加载…');
+            const bar = node('div', null, 'ns-pp-bar'), content = node('div', null, 'ns-pp-content');
+            const status = node('p', '正在加载…', 'ns-pp-state');
+            status.setAttribute('role', 'status'); content.append(status);
+            content.setAttribute('aria-busy', 'true'); s.box.setAttribute('aria-label', '帖子预览');
             const close = button('收起', () => { closePreview(); s.trigger.focus({ preventScroll: true }); });
             const original = node('a', '打开原帖'); original.href = path(s.id, page);
             original.addEventListener('click', e => {
@@ -1859,7 +1873,11 @@
                 s.pages.set(page, data);
                 const prev = button('上一页', () => show(s, page - 1)), next = button('下一页', () => show(s, page + 1));
                 prev.disabled = page <= 1; next.disabled = page >= data.total;
-                bar.prepend(prev, node('span', `${page} / ${data.total}`), next, button(s.tree ? '平铺视图' : '树状视图', () => { s.tree = !s.tree; show(s, page); }));
+                const toggle = button(s.tree ? '平铺视图' : '树状视图', () => { s.tree = !s.tree; show(s, page); });
+                toggle.setAttribute('aria-pressed', String(s.tree));
+                const pageStatus = node('span', `${page} / ${data.total}`, 'ns-pp-page');
+                pageStatus.setAttribute('aria-label', `第 ${page} 页，共 ${data.total} 页`);
+                bar.prepend(prev, pageStatus, next, toggle);
                 const list = new Map();
                 if (s.tree) for (const p of s.pages.values()) for (const [n, c] of p.items) list.set(n, c);
                 else {
@@ -1870,7 +1888,13 @@
                 renderFloors(content, list, s.tree, c => { s.tree = false; show(s, c.page, c.floor); }, s.collapsed);
                 if (targetFloor != null) reveal(content.querySelector(`[data-pp-floor="${targetFloor}"]`));
             } catch {
-                if (current()) content.replaceChildren(node('span', '无法读取本页。'), button('重试', () => show(s, page)));
+                if (current()) {
+                    const error = node('div', null, 'ns-pp-state is-error'); error.setAttribute('role', 'status');
+                    error.append(node('span', '无法读取本页。'), button('重试', () => show(s, page)));
+                    content.replaceChildren(error);
+                }
+            } finally {
+                if (current()) content.setAttribute('aria-busy', 'false');
             }
         }
         const rowId = row => row.matches('.ns-post-row') ? (/^[1-9]\d*$/.test(row.dataset.postId) && row.dataset.postId) :
@@ -1900,6 +1924,7 @@
                 if (c) { s.items.set(c.floor, c); sources.set(c.floor, el); }
             }
             s.root.classList.toggle('ns-pp-tree-on', s.tree);
+            s.box.classList.toggle('is-tree', s.tree);
             s.toggle.textContent = s.tree ? '平铺视图' : '树状视图'; s.toggle.setAttribute('aria-pressed', String(s.tree));
             s.body.replaceChildren();
             if (!s.tree) return;
@@ -1945,7 +1970,8 @@
                 return;
             }
             removeReader();
-            const box = node('section', null, 'ns-pp-reader'), body = node('div');
+            const box = node('section', null, 'ns-pp-reader'), body = node('div', null, 'ns-pp-content');
+            box.setAttribute('aria-label', '评论树阅读工具');
             const s = { root, box, body, id: r.id, page: r.page, tree: false, native, loaded: new Set([r.page]), items: new Map(), collapsed: new Set() };
             s.toggle = button('树状视图', () => { s.tree = !s.tree; paintReader(s); });
             s.toggle.setAttribute('aria-pressed', 'false'); box.append(s.toggle, body);
@@ -1957,7 +1983,46 @@
         }
         function install() {
             if (observer) return;
-            GM_addStyle(`.ns-pp-trigger,.ns-pp-bar button,.ns-pp-reader button,.ns-pp-panel button{font:inherit;font-size:12px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 32%,transparent);border-radius:4px;padding:2px 7px;cursor:pointer}.ns-pp-trigger{flex:none;margin-inline:4px}.ns-pp-panel,.ns-pp-reader{box-sizing:border-box;min-width:0;max-width:100%;padding:8px 12px;color:inherit;list-style:none}.ns-pp-bar,.ns-pp-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px}.ns-pp-bar button:disabled{opacity:.45;cursor:default}.ns-pp-floor{padding:6px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.ns-pp-meta{font-size:12px}.ns-pp-text{white-space:pre-wrap;overflow-wrap:anywhere}.ns-pp-floor details{border-inline-start:2px solid color-mix(in srgb,currentColor 22%,transparent);padding-inline-start:8px}.ns-pp-floor details details details details{padding-inline-start:0}.ns-pp-floor summary{cursor:pointer;font-size:12px}.ns-pp-tree-on :is(.content-item[id],.ns-prose[data-floor],.ns-comment-item[data-floor],.tg-channel-card[data-floor],.tg-msg-row[data-floor]){display:none!important}`);
+            GM_addStyle(`
+                :is(.ns-pp-panel,.ns-pp-reader,.ns-pp-trigger){--pp-surface:var(--ns-bg-surface,#fff);--pp-soft:var(--ns-bg-elevated,#f5f6f8);--pp-ink:var(--ns-text-primary,#1e2530);--pp-muted:var(--ns-text-secondary,#596273);--pp-border:var(--ns-border-subtle,#d2d7df);--pp-control:var(--ns-border-control,#aeb6c3);--pp-accent:var(--ns-accent,#0071e3);--pp-accent-soft:var(--ns-accent-soft,#eaf3ff);--pp-radius:14px;--pp-button-radius:999px;font-family:var(--ns-font-sans,system-ui,sans-serif)}
+                html.ns-helper-dark :is(.ns-pp-panel,.ns-pp-reader,.ns-pp-trigger){--pp-surface:var(--ns-bg-surface,#202228);--pp-soft:var(--ns-bg-elevated,#292d35);--pp-ink:var(--ns-text-primary,#e9edf4);--pp-muted:var(--ns-text-secondary,#b6bdca);--pp-border:var(--ns-border-subtle,#454b55);--pp-control:var(--ns-border-control,#667180);--pp-accent:var(--ns-accent,#71acff);--pp-accent-soft:var(--ns-accent-soft,#26384e)}
+                .ns-pp-trigger,:is(.ns-pp-panel,.ns-pp-reader) button,.ns-pp-bar a{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:28px;max-width:100%;padding:3px 9px;border:1px solid var(--pp-control);border-radius:var(--pp-button-radius);font:500 12px/1.5 var(--ns-font-sans,system-ui,sans-serif);color:var(--pp-muted);background:var(--pp-surface);text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}
+                .ns-pp-trigger{flex:none;margin-inline:4px}
+                .ns-pp-trigger:hover,:is(.ns-pp-panel,.ns-pp-reader) button:not(:disabled):hover,.ns-pp-bar a:hover{background:var(--pp-soft);color:var(--pp-ink);border-color:var(--pp-muted)}
+                .ns-pp-trigger[aria-expanded=true],:is(.ns-pp-panel,.ns-pp-reader) button[aria-pressed=true]{background:var(--pp-accent-soft);border-color:var(--pp-accent);color:var(--pp-accent)}
+                .ns-pp-trigger:focus-visible,:is(.ns-pp-panel,.ns-pp-reader) :is(button,a,summary):focus-visible{outline:2px solid var(--pp-accent);outline-offset:2px}
+                :is(.ns-pp-panel,.ns-pp-reader){box-sizing:border-box;display:block;flex-shrink:0;min-width:0;max-width:calc(100% - 24px);margin:10px 12px 14px;padding:10px;border:1px solid var(--pp-border);border-radius:var(--pp-radius);background:var(--pp-surface);color:var(--pp-ink);box-shadow:var(--ns-shadow-card,0 2px 8px #1420380a);list-style:none;font-size:13px;line-height:1.65;text-align:start}
+                .ns-pp-reader:not(.is-tree){padding:8px 10px;box-shadow:none}
+                .ns-pp-bar,.ns-pp-meta{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:6px}
+                .ns-pp-bar{padding-bottom:9px;border-bottom:1px solid var(--pp-border)}
+                .ns-pp-page{color:var(--pp-muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+                .ns-pp-bar a{margin-inline-start:auto}
+                :is(.ns-pp-panel,.ns-pp-reader) button:disabled{opacity:.45;cursor:default}
+                .ns-pp-content{box-sizing:border-box;min-width:0;max-height:min(56vh,560px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;padding:3px}
+                .ns-pp-reader > .ns-pp-content:empty{display:none}
+                .ns-pp-reader.is-tree > .ns-pp-content{margin-top:9px;border-top:1px solid var(--pp-border);padding-top:9px}
+                .ns-pp-floor{box-sizing:border-box;min-width:0;padding:10px 2px;border-bottom:1px solid var(--pp-border)}
+                .ns-pp-floor:last-child{border-bottom:0}
+                .ns-pp-meta{margin-bottom:5px;font-size:11px;font-weight:500;line-height:1.6;color:var(--pp-muted);overflow-wrap:anywhere}
+                .ns-pp-meta button{min-height:24px;padding:1px 7px;margin-inline-start:auto;font-size:11px}
+                .ns-pp-text{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+                .ns-pp-floor details{box-sizing:border-box;min-width:0;margin-top:8px;border-inline-start:2px solid var(--pp-accent-soft);padding-inline-start:10px}
+                .ns-pp-floor details details details{padding-inline-start:0;border-inline-start:0}
+                .ns-pp-floor details details details > .ns-pp-floor{padding-inline:0}
+                .ns-pp-floor summary{width:fit-content;max-width:100%;padding:2px 6px;border-radius:4px;color:var(--pp-accent);background:var(--pp-accent-soft);cursor:pointer;font-size:11px}
+                .ns-pp-state{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;min-height:64px;margin:6px 0;padding:10px;color:var(--pp-muted);font-size:12px;text-align:center}
+                .ns-pp-state.is-error{color:var(--ns-danger,#bb3c42);background:var(--ns-danger-soft,#fff0f0);border-radius:8px}
+                #ns-board-root :is(.ns-pp-panel,.ns-pp-reader,.ns-pp-trigger){--pp-radius:6px;--pp-button-radius:5px}
+                #ns-board-root :is(.ns-pp-panel,.ns-pp-reader){margin:6px 10px 10px;max-width:calc(100% - 20px);padding:8px;box-shadow:none;font-size:12px}
+                #ns-board-root .ns-pp-floor{padding-block:7px}
+                #ns-tg-root :is(.ns-pp-panel,.ns-pp-reader){--pp-surface:var(--tg-channel-card);--pp-soft:var(--tg-input-bg);--pp-radius:12px;box-shadow:var(--tg-channel-card-shadow)}
+                #ns-tg-root .ns-pp-floor{margin-top:8px;padding:8px 10px;border:1px solid var(--tg-bubble-in-border);border-radius:12px 12px 12px 4px;background:var(--tg-bubble-in);box-shadow:var(--tg-bubble-in-shadow)}
+                #ns-tg-root .ns-pp-floor .ns-pp-floor{padding:7px 0 2px;border:0;border-radius:0;box-shadow:none}
+                #ns-tg-root .ns-pp-reader{margin-block:8px;max-height:65vh;overflow:hidden}
+                #ns-tg-root .ns-pp-reader > .ns-pp-content{max-height:48vh}
+                .ns-pp-tree-on :is(.content-item[id],.ns-prose[data-floor],.ns-comment-item[data-floor],.tg-channel-card[data-floor],.tg-msg-row[data-floor]){display:none!important}
+                @media(prefers-reduced-motion:reduce){.ns-pp-trigger,:is(.ns-pp-panel,.ns-pp-reader) button,.ns-pp-bar a{transition:none}}
+            `);
             let timer = 0, dirty = false;
             const scan = () => {
                 timer = 0;
@@ -2483,7 +2548,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.8.0' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.8.1' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

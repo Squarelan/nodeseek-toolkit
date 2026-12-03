@@ -83,6 +83,31 @@ window.testProfileStats = async ({ test, fixture, until, assert }) => {
         });
     }
 
+    await test('资料统计：临时请求失败后自动重试，恢复后显示资料', async () => {
+        let calls = 0;
+        const { root } = await setup('<span class="ns-author-name" data-author-uid="601">作者</span>', async () => {
+            calls++;
+            if (calls === 1) throw new Error('临时网络错误');
+            return { member_id: 601, rank: 3, nPost: 10, nComment: 20 };
+        });
+        await until(() => /等级 3 · 注册 未知 · 活跃分 30/.test(root.textContent), '首次失败后没有自动重试显示资料');
+        assert(calls >= 2, '失败后没有重新请求资料');
+    });
+
+    await test('资料统计：持续失败最多重试三次后停止，不会无限请求', async () => {
+        let calls = 0;
+        const { root } = await setup('<span class="ns-author-name" data-author-uid="603">作者</span>', async () => {
+            calls++;
+            throw new Error('资料服务不可用');
+        });
+        const deadline = Date.now() + 20000;
+        while (calls < 4 && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 200));
+        assert(calls >= 4, `首次失败后没有按退避重试，实际请求 ${calls} 次`);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        assert(calls === 4, `应在初次请求失败后最多重试三次，实际请求 ${calls} 次`);
+        assert(!badges(root).length, '失败后不应展示空资料');
+    });
+
     await test('资料统计：虚拟节点换 UID，迟到的旧响应不会覆盖，缺失字段不算零', async () => {
         let release;
         const { root, requests } = await setup('<span class="ns-author-name" data-author-uid="301">作者</span>',

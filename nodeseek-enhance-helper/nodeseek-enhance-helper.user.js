@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.8.2
+// @version      2.8.3
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -1503,7 +1503,15 @@
             toggle.title = explanation;
             toggle.checked = Store.getSetting(setting, true) === true;
             const bindings = new Map(), cache = new Map(), inFlight = new Map();
-            let scanTimer = 0, blockedUntil = 0, resumeTimer = 0;
+            const retryAt = new Map(), failures = new Map();
+            let scanTimer = 0, resumeTimer = 0, resumeAt = 0;
+            // One timer for both a per-UID retry and the short pause after a failure.
+            const scheduleResume = at => {
+                if (resumeTimer && resumeAt <= at) return;
+                clearTimeout(resumeTimer);
+                resumeAt = at;
+                resumeTimer = setTimeout(() => { resumeTimer = 0; resumeAt = 0; pump(); }, Math.max(0, at - Date.now()));
+            };
             const remember = (uid, text, ttl) => {
                 cache.delete(uid);
                 cache.set(uid, { text, until: Date.now() + ttl });
@@ -1538,14 +1546,25 @@
                     if (body?.success === false || uidOf(p?.member_id) !== uid) throw new Error('无法确认资料 UID');
                     if (control.signal.aborted) return;
                     const text = summarize(p);
+                    failures.delete(uid);
+                    retryAt.delete(uid);
                     remember(uid, text, 10 * 60000);
                     for (const [node, state] of bindings) {
                         if (state.uid === uid) render(node, state, text);
                     }
                 } catch {
                     if (toggle.checked && inFlight.get(uid) === control) {
-                        remember(uid, null, 60000);
-                        blockedUntil = Date.now() + 3000;
+                        // A transient failure should not hide the badge for the rest of the page's life.
+                        const attempt = (failures.get(uid) ?? 0) + 1;
+                        failures.set(uid, attempt);
+                        const delay = [1000, 3000, 8000][attempt - 1];
+                        if (delay) {
+                            retryAt.set(uid, Date.now() + delay);
+                            for (const [node, state] of bindings) {
+                                if (state.uid === uid) state.attempted = false;
+                            }
+                            scheduleResume(retryAt.get(uid));
+                        }
                     }
                 } finally {
                     clearTimeout(timeout);
@@ -1563,13 +1582,12 @@
                         state.attempted = true;
                         render(node, state, hit.text);
                     } else if (inFlight.has(state.uid)) state.attempted = true;
-                    else if (inFlight.size < 2) {
-                        if (Date.now() < blockedUntil) {
-                            if (!resumeTimer) resumeTimer = setTimeout(() => { resumeTimer = 0; pump(); }, blockedUntil - Date.now());
-                            return;
-                        }
+                    else if ((retryAt.get(state.uid) ?? 0) > Date.now()) {
+                        scheduleResume(retryAt.get(state.uid));
+                    } else if (inFlight.size < 2) {
                         if (getComputedStyle(node).visibility !== 'visible' || !node.getClientRects().length) continue;
                         state.attempted = true;
+                        retryAt.delete(state.uid);
                         void load(state.uid);
                     }
                 }
@@ -1613,7 +1631,8 @@
                 } else {
                     io?.disconnect();
                     clearTimeout(scanTimer); scanTimer = 0;
-                    clearTimeout(resumeTimer); resumeTimer = 0;
+                    clearTimeout(resumeTimer); resumeTimer = 0; resumeAt = 0;
+                    retryAt.clear(); failures.clear();
                     for (const state of bindings.values()) state.badge?.remove();
                     bindings.clear();
                     for (const control of inFlight.values()) control.abort();
@@ -2556,7 +2575,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.8.2' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.8.3' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

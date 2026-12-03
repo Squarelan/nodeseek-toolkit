@@ -39,7 +39,9 @@ window.testProfileStats = async ({ test, fixture, until, assert }) => {
         const { page } = await fixture({ visible: 'true' });
         const title = page.document.querySelector('#ns-show-profile-stats').title;
         assert(!/\b(?:rank|created_at|nPost|nComment)\b/.test(title), '悬浮说明暴露了接口字段名');
-        assert(title.includes('账号注册') && title.includes('每满 24 小时') && title.includes('\n活跃分为发帖数与评论数之和，由助手计算') && title.includes('超限等级'), '悬浮说明的指标名称或计算口径不准确');
+        assert(title.includes('账号注册') && title.includes('每满 24 小时') && title.includes('\n活跃分为发帖数与评论数之和，由助手计算'), '悬浮说明的指标名称或计算口径不准确');
+        assert(title.includes('超限等级') && title.includes('主题旁显示的等级标签'), '悬浮说明没有用通用说法解释主题的超限等级');
+        assert(!/\bLv\d+\b/.test(title), '悬浮说明不应写死某个具体等级');
     });
 
     for (const mode of ['light', 'dark']) {

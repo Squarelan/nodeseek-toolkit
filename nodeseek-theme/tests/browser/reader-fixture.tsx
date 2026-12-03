@@ -299,7 +299,7 @@ async function runHelperRegressions(test: RunTest) {
       author.scrollIntoView({ block: 'center' });
       await until(() => {
         const badge = author.nextElementSibling;
-        return badge?.matches('.ns-helper-profile-stats') && badge.textContent?.includes(`等级 ${level}`) &&
+        return badge?.matches('.ns-helper-profile-stats') && badge.textContent?.includes(`站方等级 ${level}`) &&
           badge.textContent?.endsWith(` · 活跃分 ${score}`) && /注册 \d+ 天/.test(badge.textContent);
       }, `第 ${floor} 楼 UID ${uid} 的等级、天数或活跃分错误`);
     }

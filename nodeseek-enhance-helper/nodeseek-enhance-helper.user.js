@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.8.3
+// @version      2.8.4
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -1459,7 +1459,7 @@
         const title = `${header} .ns-sheet-header-left strong`;
         const candidates = `${authors}, ${native}, ${title}`;
         const badgeClass = 'ns-helper-profile-stats';
-        const explanation = '等级为 NodeSeek 显示的账号等级。\n注册天数从账号注册时刻算起，每满 24 小时记一天。\n活跃分为发帖数与评论数之和，由助手计算，仅供参考。';
+        const explanation = '站方等级是 NodeSeek 账号显示的等级，官方最高 6 级。\n主题旁另显示的 Lv13 等标签，是按鸡腿数续算的超限等级。\n注册天数从账号注册时刻算起，每满 24 小时记一天。\n活跃分为发帖数与评论数之和，由助手计算，仅供参考。';
         const setting = 'showProfileStats';
         const count = value => (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) &&
             Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null;
@@ -1476,7 +1476,7 @@
             const days = Math.floor((Date.now() - ts) / 86400000);
             const posts = count(p.nPost), comments = count(p.nComment);
             const score = posts !== null && comments !== null ? count(posts + comments) : null;
-            return `等级 ${count(p.rank) ?? '未知'} · 注册 ${days >= 0 ? days + ' 天' : '未知'} · 活跃分 ${score ?? '未知'}`;
+            return `站方等级 ${count(p.rank) ?? '未知'} · 注册 ${days >= 0 ? days + ' 天' : '未知'} · 活跃分 ${score ?? '未知'}`;
         };
 
         let installed = false;
@@ -2575,7 +2575,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.8.3' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.8.4' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

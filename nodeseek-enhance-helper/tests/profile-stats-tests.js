@@ -32,14 +32,14 @@ window.testProfileStats = async ({ test, fixture, until, assert }) => {
         await until(() => badges(root).length === 6, '六处作者信息未全部显示');
         assert(requests.length === 1 && requests[0].uid === '201' && requests[0].sameOrigin && requests[0].method === 'GET', '应仅同源读取 UID 201 一次');
         assert(root.querySelector('.ns-post-author + .ns-helper-profile-stats'), 'Apple 统计未放在作者名旁');
-        assert(badges(root).every(b => b.textContent === '等级 0 · 注册 0 天 · 活跃分 0'), '标签应显示「活跃分」并保留真实零值');
+        assert(badges(root).every(b => b.textContent === '站方等级 0 · 注册 0 天 · 活跃分 0'), '标签应显示站方等级和「活跃分」并保留真实零值');
     });
 
     await test('资料统计：设置开关的悬浮说明使用中文计算口径', async () => {
         const { page } = await fixture({ visible: 'true' });
         const title = page.document.querySelector('#ns-show-profile-stats').title;
         assert(!/\b(?:rank|created_at|nPost|nComment)\b/.test(title), '悬浮说明暴露了接口字段名');
-        assert(title.includes('账号注册') && title.includes('每满 24 小时') && title.includes('\n活跃分为发帖数与评论数之和，由助手计算'), '悬浮说明的指标名称或计算口径不准确');
+        assert(title.includes('账号注册') && title.includes('每满 24 小时') && title.includes('\n活跃分为发帖数与评论数之和，由助手计算') && title.includes('超限等级'), '悬浮说明的指标名称或计算口径不准确');
     });
 
     for (const mode of ['light', 'dark']) {
@@ -90,7 +90,7 @@ window.testProfileStats = async ({ test, fixture, until, assert }) => {
             if (calls === 1) throw new Error('临时网络错误');
             return { member_id: 601, rank: 3, nPost: 10, nComment: 20 };
         });
-        await until(() => /等级 3 · 注册 未知 · 活跃分 30/.test(root.textContent), '首次失败后没有自动重试显示资料');
+        await until(() => /站方等级 3 · 注册 未知 · 活跃分 30/.test(root.textContent), '首次失败后没有自动重试显示资料');
         assert(calls >= 2, '失败后没有重新请求资料');
     });
 
@@ -115,7 +115,7 @@ window.testProfileStats = async ({ test, fixture, until, assert }) => {
         await until(() => !!release, '未读取初始 UID');
         const author = root.querySelector('.ns-author-name');
         author.dataset.authorUid = '302';
-        await until(() => /等级 4.*注册 未知.*活跃分 未知/.test(root.textContent), '新 UID 缺失字段被补零或没有更新');
+        await until(() => /站方等级 4.*注册 未知.*活跃分 未知/.test(root.textContent), '新 UID 缺失字段被补零或没有更新');
         release({ member_id: 301, rank: 99, nPost: 2, nComment: 3 });
         await new Promise(resolve => setTimeout(resolve, 80));
         assert(!root.textContent.includes('99') && badges(root).length === 1, '旧 UID 的迟到响应串入新节点');

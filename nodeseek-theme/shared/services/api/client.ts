@@ -103,7 +103,7 @@ let lowMemoryCacheMode = false;
 let totalCacheBytes = 0;
 
 const htmlCache = new Map<string, CacheEntry<unknown>>();
-const inflightMap = new Map<string, Promise<unknown>>();
+const inflightMap = new Map<string, { readonly promise: Promise<unknown>; readonly shared: boolean }>();
 
 function estimateValueBytes(value: unknown): number {
   if (!value || typeof value !== 'object') return 256;
@@ -200,6 +200,9 @@ export function cacheSet<T>(key: string, value: T, ttlMs = 30_000): void {
 }
 
 export function invalidateCache(prefix?: string): void {
+  for (const key of inflightMap.keys()) {
+    if (!prefix || key.startsWith(prefix)) inflightMap.delete(key);
+  }
   if (!prefix) {
     htmlCache.clear();
     totalCacheBytes = 0;
@@ -241,25 +244,31 @@ function raceWithAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> 
 export function dedupeInflight<T>(
   key: string,
   factory: () => Promise<T>,
-  options?: AbortSignal | { signal?: AbortSignal; bypass?: boolean }
+  options?: AbortSignal | { signal?: AbortSignal; bypass?: boolean; ttlMs?: number }
 ): Promise<T> {
   const signal = options instanceof AbortSignal ? options : options?.signal;
   const bypass = !(options instanceof AbortSignal) && Boolean(options?.bypass);
-  if (bypass) return factory();
+  const ttlMs = options instanceof AbortSignal ? undefined : options?.ttlMs;
+  if (signal?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
 
-  const existing = inflightMap.get(key) as Promise<T> | undefined;
-  if (existing) {
-    return signal ? raceWithAbort(existing, signal) : existing;
+  const existing = inflightMap.get(key);
+  if (!bypass && existing?.shared) {
+    const promise = existing.promise as Promise<T>;
+    return signal ? raceWithAbort(promise, signal) : promise;
   }
 
-  if (signal) {
-    return factory();
-  }
-
-  const p = factory().finally(() => {
-    if (inflightMap.get(key) === p) inflightMap.delete(key);
-  });
-  inflightMap.set(key, p);
+  const p = factory()
+    .then((value) => {
+      // Invalidated or superseded reads may finish, but cannot restore stale cache entries.
+      if (inflightMap.get(key)?.promise === p && !signal?.aborted && ttlMs !== undefined && value != null) {
+        cacheSet(key, value, ttlMs);
+      }
+      return value;
+    })
+    .finally(() => {
+      if (inflightMap.get(key)?.promise === p) inflightMap.delete(key);
+    });
+  inflightMap.set(key, { promise: p, shared: !signal });
   return p;
 }
 

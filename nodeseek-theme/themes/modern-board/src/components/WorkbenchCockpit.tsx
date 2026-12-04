@@ -118,8 +118,8 @@ export function WorkbenchCockpit({
         res.success ? 'success' : 'default'
       );
       if (res.success || res.alreadyCheckedIn) {
-        markCheckedInToday(user.member_id);
-        setCheckedInToday(true);
+        markCheckedInToday(user.member_id, res.dateKey);
+        setCheckedInToday(hasCheckedInToday(user?.member_id));
       }
       if (typeof res.current === 'number') onUpdateUser({ coin: res.current });
       else if (res.success && typeof res.gain === 'number') {

@@ -219,14 +219,24 @@ export async function fetchFeedPage(
         rotateTopics: config?.rotateTopics || [],
         categories: config?.allCategory,
       };
-      cacheSet(cacheKey, res, 45_000);
       return res;
     },
-    { signal: options?.signal, bypass: options?.force }
+    { signal: options?.signal, bypass: options?.force, ttlMs: 45_000 }
   );
 }
 
 /* ── Native Multi-Page Hot / Trending Aggregator (Time-Range Aware) ───────── */
+async function collectFeedSources(jobs: Promise<FeedPageResult>[]): Promise<Array<FeedPageResult | null>> {
+  const failures: unknown[] = [];
+  const results = await Promise.all(jobs.map((job) => job.catch((error: unknown) => {
+    if (isAbortError(error)) throw error;
+    failures.push(error);
+    return null;
+  })));
+  if (!results.some((result) => result !== null)) throw failures[0];
+  return results;
+}
+
 export interface HotListResult {
   items: NsHotPostItem[];
   fetchedAt: number;
@@ -366,33 +376,24 @@ export async function fetchHotList(options?: {
       const targetCat = mode === 'award' ? 'award' : category === 'all' ? 'all' : category;
       const plan = getHotRangeSamplePlan(timeRange, targetCat, mode);
 
-      const jobs: Array<Promise<FeedPageResult | null>> = [];
+      const jobs: Array<Promise<FeedPageResult>> = [];
       for (const p of plan.replyPages) {
         jobs.push(
-          fetchFeedPage(targetCat, p, 'replyTime', { force: options?.force, signal: options?.signal }).catch((e) => {
-            if (isAbortError(e)) throw e;
-            return null;
-          })
+          fetchFeedPage(targetCat, p, 'replyTime', { force: options?.force, signal: options?.signal })
         );
       }
       for (const p of plan.postPages) {
         jobs.push(
-          fetchFeedPage(targetCat, p, 'postTime', { force: options?.force, signal: options?.signal }).catch((e) => {
-            if (isAbortError(e)) throw e;
-            return null;
-          })
+          fetchFeedPage(targetCat, p, 'postTime', { force: options?.force, signal: options?.signal })
         );
       }
       if (timeRange === 'all' && mode !== 'award' && targetCat === 'all') {
         jobs.push(
-          fetchFeedPage('award', 1, 'replyTime', { force: options?.force, signal: options?.signal }).catch((e) => {
-            if (isAbortError(e)) throw e;
-            return null;
-          })
+          fetchFeedPage('award', 1, 'replyTime', { force: options?.force, signal: options?.signal })
         );
       }
 
-      const results = await Promise.all(jobs);
+      const results = await collectFeedSources(jobs);
       if (options?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
       const byId = new Map<number, NsPostListItem>();
@@ -426,10 +427,9 @@ export async function fetchHotList(options?: {
         timeRange,
         categories,
       };
-      cacheSet(cacheKey, out, 120_000);
       return out;
     },
-    { signal: options?.signal, bypass: options?.force }
+    { signal: options?.signal, bypass: options?.force, ttlMs: 120_000 }
   );
 }
 
@@ -487,14 +487,11 @@ export async function fetchLotteryFeedPage(
   return dedupeInflight(
     cacheKey,
     async () => {
-      const jobs: Array<Promise<FeedPageResult | null>> = [
+      const jobs: Array<Promise<FeedPageResult>> = [
         fetchFeedPage('search', page, sort, {
           searchQuery: '抽奖',
           force: options?.force,
           signal: options?.signal,
-        }).catch((e) => {
-          if (isAbortError(e)) throw e;
-          return null;
         }),
       ];
 
@@ -503,14 +500,11 @@ export async function fetchLotteryFeedPage(
           fetchFeedPage('all', 1, sort, {
             force: options?.force,
             signal: options?.signal,
-          }).catch((e) => {
-            if (isAbortError(e)) throw e;
-            return null;
           })
         );
       }
 
-      const [searchRes, recentRes] = await Promise.all(jobs);
+      const [searchRes, recentRes] = await collectFeedSources(jobs);
       if (options?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
       let merged: NsPostListItem[];
@@ -545,10 +539,9 @@ export async function fetchLotteryFeedPage(
         currentPage: page,
         categories: searchRes?.categories || recentRes?.categories,
       };
-      cacheSet(cacheKey, out, 45_000);
       return out;
     },
-    { signal: options?.signal, bypass: options?.force }
+    { signal: options?.signal, bypass: options?.force, ttlMs: 45_000 }
   );
 }
 

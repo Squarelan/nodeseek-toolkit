@@ -181,10 +181,9 @@ export async function fetchPostPage(
       if (!parsed) {
         throw new Error('该帖子可能需要更高权限查看或已被删除');
       }
-      cacheSet(cacheKey, parsed, 45_000);
       return parsed;
     },
-    { signal, bypass: force }
+    { signal, bypass: force, ttlMs: 45_000 }
   );
 }
 

@@ -62,24 +62,52 @@ export function TgDmCanvas({
   const [messages, setMessages] = useState<NsDirectMessage[]>([]);
   const [loadedUid, setLoadedUid] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
-  const [input, setInput] = useState('');
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const input = drafts[peerUid] || '';
+  const setInput = (update: string | ((previous: string) => string)) => {
+    setDrafts(previous => ({
+      ...previous,
+      [peerUid]: typeof update === 'function' ? update(previous[peerUid] || '') : update,
+    }));
+  };
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const reqIdRef = useRef(0);
+  const sendingRef = useRef(false);
+  const uploadingRef = useRef(false);
+  const contextKey = [peerUid, user?.member_id].join(':');
+  const contextRef = useRef({ key: contextKey, generation: 0 });
+  if (contextRef.current.key !== contextKey) {
+    contextRef.current = { key: contextKey, generation: contextRef.current.generation + 1 };
+    reqIdRef.current++;
+    sendingRef.current = false;
+    uploadingRef.current = false;
+  }
+  useEffect(() => {
+    setSending(false);
+    setUploading(false);
+  }, [contextKey]);
+  useEffect(() => () => {
+    contextRef.current.generation++;
+    reqIdRef.current++;
+  }, []);
 
   useEffect(() => {
     setPeerName(initialPeerName);
   }, [peerUid, initialPeerName]);
 
   const loadThread = async (uid: number) => {
+    if (!user || uid !== peerUid) return;
+    const generation = contextRef.current.generation;
     const reqId = ++reqIdRef.current;
+    const isCurrent = () => generation === contextRef.current.generation && reqId === reqIdRef.current;
     setLoading(true);
     try {
       const res = await apiMessagesWith(uid);
-      if (reqId !== reqIdRef.current) return;
+      if (!isCurrent()) return;
       setMessages(res.msgArray);
       setLoadedUid(uid);
       if (res.talkTo?.member_name) setPeerName(res.talkTo.member_name);
@@ -91,20 +119,22 @@ export function TgDmCanvas({
         if (unreadIds.length > 0) {
           onDecrementUnread('message', unreadIds.length);
           await apiMarkMessagesRead(unreadIds);
+          if (!isCurrent()) return;
           void onRefreshUnread();
         }
       }
 
       requestAnimationFrame(() => {
+        if (!isCurrent()) return;
         if (scrollRef.current) {
           scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
         }
       });
     } catch (e) {
-      if (reqId !== reqIdRef.current) return;
+      if (!isCurrent()) return;
       onToast(e instanceof Error ? e.message : '加载私信对话失败', 'error');
     } finally {
-      if (reqId === reqIdRef.current) setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
@@ -115,36 +145,48 @@ export function TgDmCanvas({
 
   const handleSend = async () => {
     const text = input.trim();
-    if (!text || sending || uploading || !user) return;
+    if (!text || sendingRef.current || uploadingRef.current || !user) return;
+    const generation = contextRef.current.generation;
+    sendingRef.current = true;
     setSending(true);
     try {
       const res = await apiSendMessage(peerUid, text, true);
+      if (generation !== contextRef.current.generation) return;
       if (res.success) {
-        setInput('');
+        setInput(previous => previous === input ? '' : previous);
         await loadThread(peerUid);
-        onMessageSent();
+        if (generation === contextRef.current.generation) onMessageSent();
       } else {
         onToast(res.message || '发送私信失败', 'error');
       }
     } catch (e) {
+      if (generation !== contextRef.current.generation) return;
       onToast(e instanceof Error ? e.message : '发送私信失败', 'error');
     } finally {
-      setSending(false);
+      if (generation === contextRef.current.generation) {
+        sendingRef.current = false;
+        setSending(false);
+      }
     }
   };
 
   const handleUpload = async (files: File[]) => {
-    if (files.length === 0) return;
+    if (files.length === 0 || !user || uploadingRef.current || sendingRef.current) return;
+    const generation = contextRef.current.generation;
+    uploadingRef.current = true;
     setUploading(true);
     for (const file of files) {
       try {
         const res = await uploadToNodeImage(file, settings, onSaveNodeImageKey);
+        if (generation !== contextRef.current.generation) return;
         setInput((prev) => (prev ? `${prev}\n${res.markdown}` : res.markdown));
         onToast('图片已上传至 NodeImage', 'success');
       } catch (err) {
+        if (generation !== contextRef.current.generation) return;
         onToast(err instanceof Error ? err.message : '上传失败', 'error');
       }
     }
+    uploadingRef.current = false;
     setUploading(false);
   };
 
@@ -282,7 +324,7 @@ export function TgDmCanvas({
               class="tg-hdr-btn"
               title="上传图片至 NodeImage"
               aria-label="上传图片"
-              disabled={uploading}
+              disabled={uploading || sending}
               onClick={() => fileRef.current?.click()}
             >
               <IconImage size={18} />
@@ -313,7 +355,7 @@ export function TgDmCanvas({
                 }
               }}
               onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                   e.preventDefault();
                   void handleSend();
                 }

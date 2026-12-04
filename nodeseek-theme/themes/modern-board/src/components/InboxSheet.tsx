@@ -68,7 +68,15 @@ export function InboxSheet({
   const [threadMsgs, setThreadMsgs] = useState<NsDirectMessage[]>([]);
   const [loadedThreadUid, setLoadedThreadUid] = useState<number | null>(null);
   const [loadingThread, setLoadingThread] = useState(false);
-  const [dmInput, setDmInput] = useState('');
+  const [dmDrafts, setDmDrafts] = useState<Record<number, string>>({});
+  const dmInput = activePeerUid ? dmDrafts[activePeerUid] || '' : '';
+  const setDmInput = (update: string | ((previous: string) => string)) => {
+    if (!activePeerUid) return;
+    setDmDrafts(previous => ({
+      ...previous,
+      [activePeerUid]: typeof update === 'function' ? update(previous[activePeerUid] || '') : update,
+    }));
+  };
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -77,6 +85,26 @@ export function InboxSheet({
   const tabReqIdRef = useRef(0);
   const threadReqIdRef = useRef(0);
   const didOpenRef = useRef(false);
+  const sendingRef = useRef(false);
+  const uploadingRef = useRef(false);
+  const contextKey = [open, tab, activePeerUid, initialPeerUid, user?.member_id].join(':');
+  const contextRef = useRef({ key: contextKey, generation: 0 });
+  if (contextRef.current.key !== contextKey) {
+    contextRef.current = { key: contextKey, generation: contextRef.current.generation + 1 };
+    threadReqIdRef.current++;
+    sendingRef.current = false;
+    uploadingRef.current = false;
+  }
+  useEffect(() => {
+    setSending(false);
+    setUploading(false);
+    setActivePeerName('');
+  }, [contextKey]);
+  useEffect(() => () => {
+    contextRef.current.generation++;
+    threadReqIdRef.current++;
+    tabReqIdRef.current++;
+  }, []);
 
   const previewSnippet = (raw: string) =>
     raw
@@ -152,11 +180,14 @@ export function InboxSheet({
   }, [open, tab, initialTab, initialPeerUid, user?.member_id]);
 
   const loadThread = async (peerUid: number) => {
+    if (!open || tab !== 'message' || peerUid !== activePeerUid) return;
+    const generation = contextRef.current.generation;
     const reqId = ++threadReqIdRef.current;
+    const isCurrent = () => generation === contextRef.current.generation && reqId === threadReqIdRef.current;
     setLoadingThread(true);
     try {
       const res = await apiMessagesWith(peerUid);
-      if (reqId !== threadReqIdRef.current) return;
+      if (!isCurrent()) return;
       setThreadMsgs(res.msgArray);
       setLoadedThreadUid(peerUid);
       if (res.talkTo?.member_name) setActivePeerName(res.talkTo.member_name);
@@ -175,20 +206,22 @@ export function InboxSheet({
             })
           );
           await apiMarkMessagesRead(unreadMsgIds);
+          if (!isCurrent()) return;
         }
       }
       void onRefreshUnread();
 
       requestAnimationFrame(() => {
+        if (!isCurrent()) return;
         if (dmScrollRef.current) {
           dmScrollRef.current.scrollTop = dmScrollRef.current.scrollHeight;
         }
       });
     } catch (e) {
-      if (reqId !== threadReqIdRef.current) return;
+      if (!isCurrent()) return;
       onToast(e instanceof Error ? e.message : '加载对话失败', 'error');
     } finally {
-      if (reqId === threadReqIdRef.current) setLoadingThread(false);
+      if (isCurrent()) setLoadingThread(false);
     }
   };
 
@@ -250,35 +283,47 @@ export function InboxSheet({
 
   const handleSendDm = async () => {
     const text = dmInput.trim();
-    if (!text || !activePeerUid || sending || uploading) return;
+    if (!text || !activePeerUid || !open || tab !== 'message' || !user || sendingRef.current || uploadingRef.current) return;
+    const generation = contextRef.current.generation;
+    sendingRef.current = true;
     setSending(true);
     try {
       const res = await apiSendMessage(activePeerUid, text, true);
+      if (generation !== contextRef.current.generation) return;
       if (res.success) {
-        setDmInput('');
+        setDmInput(previous => previous === dmInput ? '' : previous);
         await loadThread(activePeerUid);
       } else {
         onToast(res.message || '发送私信失败', 'error');
       }
     } catch (e) {
+      if (generation !== contextRef.current.generation) return;
       onToast(e instanceof Error ? e.message : '发送私信失败', 'error');
     } finally {
-      setSending(false);
+      if (generation === contextRef.current.generation) {
+        sendingRef.current = false;
+        setSending(false);
+      }
     }
   };
 
   const handleDmUpload = async (files: File[]) => {
-    if (files.length === 0) return;
+    if (files.length === 0 || !activePeerUid || !open || tab !== 'message' || !user || uploadingRef.current || sendingRef.current) return;
+    const generation = contextRef.current.generation;
+    uploadingRef.current = true;
     setUploading(true);
     for (const file of files) {
       try {
         const res = await uploadToNodeImage(file, settings, onSaveNodeImageKey);
+        if (generation !== contextRef.current.generation) return;
         setDmInput((prev) => (prev ? `${prev}\n${res.markdown}` : res.markdown));
         onToast('图片已上传至 NodeImage', 'success');
       } catch (err) {
+        if (generation !== contextRef.current.generation) return;
         onToast(err instanceof Error ? err.message : '上传失败', 'error');
       }
     }
+    uploadingRef.current = false;
     setUploading(false);
   };
 
@@ -623,7 +668,7 @@ export function InboxSheet({
                             style={{ width: '30px', height: '30px' }}
                             title="上传图片至 NodeImage"
                             aria-label="上传图片"
-                            disabled={uploading}
+                            disabled={uploading || sending}
                             onClick={() => dmFileRef.current?.click()}
                           >
                             <IconImage size={16} />
@@ -654,7 +699,7 @@ export function InboxSheet({
                               }
                             }}
                             onKeyDown={(e) => {
-                              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                                 e.preventDefault();
                                 void handleSendDm();
                               }

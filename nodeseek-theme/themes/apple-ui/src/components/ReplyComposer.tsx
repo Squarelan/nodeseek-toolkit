@@ -55,18 +55,43 @@ export function ReplyComposer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const focusTimerRef = useRef<number | null>(null);
+  const normalDraftRef = useRef(content);
+  const editingRef = useRef(false);
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  if (!editingRef.current && replyTarget?.mode !== 'edit') normalDraftRef.current = content;
+  const contextRef = useRef({ postId, replyTarget, generation: 0 });
+  const submittingRef = useRef(false);
+  const uploadingRef = useRef(false);
+  if (contextRef.current.postId !== postId || contextRef.current.replyTarget !== replyTarget) {
+    contextRef.current = { postId, replyTarget, generation: contextRef.current.generation + 1 };
+    submittingRef.current = false;
+    uploadingRef.current = false;
+  }
 
   useEffect(() => {
     return () => {
+      contextRef.current.generation++;
       if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current);
     };
   }, []);
 
   // React to reply/quote/edit target selection
   useEffect(() => {
+    setSubmitting(false);
+    setUploading(false);
+    if (editingRef.current && replyTarget?.mode !== 'edit') {
+      editingRef.current = false;
+      setContent(normalDraftRef.current);
+    }
     if (!replyTarget) return;
     setExpanded(true);
     if (replyTarget.mode === 'edit') {
+      if (!editingRef.current) {
+        normalDraftRef.current = content;
+        saveDraft(draftKey, content);
+      }
+      editingRef.current = true;
       setContent(replyTarget.initialMarkdown || '');
     } else if (replyTarget.mode === 'quote') {
       const prefix = `> @${replyTarget.authorName} [#${replyTarget.floorIndex}](https://www.nodeseek.com/post-${postId}-${replyTarget.floorIndex === 0 ? 1 : Math.floor((replyTarget.floorIndex - 1) / 10) + 1}#${replyTarget.floorIndex})\n> ${(replyTarget.snippet || '').replace(/\n/g, '\n> ')}\n\n`;
@@ -91,7 +116,7 @@ export function ReplyComposer({
   // Persist draft (not during edit mode)
   useEffect(() => {
     if (replyTarget?.mode === 'edit') return;
-    const t = setTimeout(() => saveDraft(draftKey, content), 350);
+    const t = setTimeout(() => saveDraft(draftKey, normalDraftRef.current), 350);
     return () => clearTimeout(t);
   }, [content, draftKey, replyTarget?.mode]);
 
@@ -124,7 +149,9 @@ export function ReplyComposer({
   };
 
   const handleUploadFiles = async (files: File[]) => {
-    if (files.length === 0) return;
+    if (files.length === 0 || uploadingRef.current || submittingRef.current || locked || !isLoggedIn) return;
+    const generation = contextRef.current.generation;
+    uploadingRef.current = true;
     setExpanded(true);
     setUploading(true);
     for (const file of files) {
@@ -134,15 +161,18 @@ export function ReplyComposer({
         const res = await uploadToNodeImage(file, settings, (freshKey) => {
           onSaveNodeImageKey(freshKey);
         });
+        if (generation !== contextRef.current.generation) return;
         const inserted =
           settings.nodeImageFormat === 'direct' ? `\n${res.directUrl}\n` : `\n${res.markdown}\n`;
         setContent((prev) => prev.replace(placeholder, inserted));
         onToast('图片已上传至 NodeImage', 'success');
       } catch (err) {
+        if (generation !== contextRef.current.generation) return;
         setContent((prev) => prev.replace(placeholder, ''));
         onToast(err instanceof Error ? err.message : 'NodeImage 上传失败', 'error');
       }
     }
+    uploadingRef.current = false;
     setUploading(false);
   };
 
@@ -164,23 +194,35 @@ export function ReplyComposer({
 
   const handleSend = async () => {
     const trimmed = content.trim();
-    if (!trimmed || submitting || uploading) return;
+    if (!trimmed || submittingRef.current || uploadingRef.current || locked || !isLoggedIn) return;
+    const generation = contextRef.current.generation;
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const ok = await onSubmitComment(
         trimmed,
         replyTarget?.mode === 'edit' ? replyTarget.commentId : undefined
       );
+      if (generation !== contextRef.current.generation) return;
       if (ok) {
-        setContent('');
-        clearDraft(draftKey);
+        if (contentRef.current !== content) return;
+        if (replyTarget?.mode === 'edit') {
+          setContent(normalDraftRef.current);
+        } else {
+          normalDraftRef.current = '';
+          setContent('');
+          clearDraft(draftKey);
+        }
         onClearTarget();
         setShowStickers(false);
         setShowPreview(false);
         setExpanded(false);
       }
     } finally {
-      setSubmitting(false);
+      if (generation === contextRef.current.generation) {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
     }
   };
 
@@ -235,7 +277,7 @@ export function ReplyComposer({
             class="ns-icon-btn"
             style={{ width: '22px', height: '22px', color: 'inherit' }}
             onClick={() => {
-              if (replyTarget.mode === 'edit') setContent(loadDraft(draftKey));
+              if (replyTarget.mode === 'edit') setContent(normalDraftRef.current);
               onClearTarget();
             }}
             aria-label="取消回复对象"
@@ -267,7 +309,7 @@ export function ReplyComposer({
             onInput={(e) => setContent((e.target as HTMLTextAreaElement).value)}
             onPaste={handlePaste}
             onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 void handleSend();
               }
@@ -284,7 +326,7 @@ export function ReplyComposer({
                 style={{ width: '30px', height: '30px' }}
                 title="上传图片至 NodeImage（支持粘贴/拖拽）"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
+                disabled={uploading || submitting}
               >
                 <IconImage size={16} />
               </button>

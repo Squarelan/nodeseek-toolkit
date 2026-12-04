@@ -68,6 +68,7 @@ export function StardustTransferModal({
   };
 
   useEffect(() => {
+    setVerifying(false);
     if (!open) {
       verifyReqIdRef.current++;
       return;
@@ -179,6 +180,7 @@ export function StardustTransferModal({
                   placeholder="输入目标用户 UID（例如 9）"
                   onInput={(e) => {
                     verifyReqIdRef.current++;
+                    setVerifying(false);
                     setUidInput((e.target as HTMLInputElement).value);
                     setVerifiedReceiver(null);
                   }}

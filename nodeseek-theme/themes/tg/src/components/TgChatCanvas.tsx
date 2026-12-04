@@ -1,5 +1,5 @@
 import { createPortal } from 'preact/compat';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type {
   AppleUiSettings,
   AssetTab,
@@ -985,9 +985,12 @@ export function TgChatCanvas({
     }
   }, [user, onToast, post, onUpdateUser]);
   const handleSubmitComment = async (content: string, editCommentId?: number): Promise<boolean> => {
+    let expectedReq = reqIdRef.current;
+    const isCurrent = () => expectedReq === reqIdRef.current && currentPostIdRef.current === postId;
     try {
       if (editCommentId) {
         const res = await apiEditComment({ commentId: editCommentId, content, postId });
+        if (!isCurrent()) return false;
         if (res.success) {
           onToast('评论修改成功', 'success');
           await loadPost(postId, maxLoadedPage, true);
@@ -997,12 +1000,17 @@ export function TgChatCanvas({
         return false;
       }
       const res = await apiNewComment(postId, content);
+      if (!isCurrent()) return false;
       if (res.success) {
         onToast('回复已发送', 'success');
-        await loadPost(postId, 'last', true);
+        const refresh = loadPost(postId, 'last', true);
+        expectedReq = reqIdRef.current;
+        await refresh;
+        if (!isCurrent()) return false;
         if (replyScrollTimerRef.current !== null) window.clearTimeout(replyScrollTimerRef.current);
         replyScrollTimerRef.current = window.setTimeout(() => {
           replyScrollTimerRef.current = null;
+          if (!isCurrent()) return;
           if (scrollRef.current) {
             scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
           }
@@ -1012,6 +1020,7 @@ export function TgChatCanvas({
       onToast(res.message || '发送回复失败', 'error');
       return false;
     } catch (e) {
+      if (!isCurrent()) return false;
       onToast(e instanceof Error ? e.message : '发送失败', 'error');
       return false;
     }
@@ -1116,7 +1125,7 @@ export function TgChatCanvas({
     setExportMenuOpen(false);
   }, [focusMode]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!exportMenuOpen) return;
     const close = () => setExportMenuOpen(false);
     const onKey = (e: KeyboardEvent) => {

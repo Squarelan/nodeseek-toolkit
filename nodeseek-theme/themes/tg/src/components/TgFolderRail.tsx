@@ -156,8 +156,8 @@ export function TgFolderRail({
       const res = await apiAttendance(random);
       onToast(res.message || (res.success ? '签到成功' : '今天已经签到过了'), res.success ? 'success' : 'default');
       if (res.success || res.alreadyCheckedIn) {
-        markCheckedInToday(user.member_id);
-        setCheckedInToday(true);
+        markCheckedInToday(user.member_id, res.dateKey);
+        setCheckedInToday(hasCheckedInToday(user?.member_id));
       }
       if (typeof res.current === 'number') onUpdateUser({ coin: res.current });
       else if (res.success && typeof res.gain === 'number') onUpdateUser({ coin: user.coin + res.gain });

@@ -105,13 +105,13 @@ function extractReader(path) {
   const statements = [...source.statements.filter((node) => ts.isFunctionDeclaration(node) && node !== component),
     ...component.body.statements.filter((node) => !ts.isReturnStatement(node))];
   const byName = declarations(statements);
-  const roots = ['handleCollect', 'handleExportMarkdown', 'openExportMenu', 'prevUnloadedPage', 'nextUnloadedPage'];
+  const roots = ['handleSubmitComment', 'activePost', 'handleCollect', 'handleExportMarkdown', 'openExportMenu', 'prevUnloadedPage', 'nextUnloadedPage'];
   assert.ok(composerTarget, 'reader must pass a target to its composer');
   const selected = closeDependencies([...roots, ...identifiers(menu), ...identifiers(composerTarget)], byName);
   // Retain the actual navigation/unmount/menu effects and synchronous ref writes.
   for (const statement of statements) {
     if (ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression) &&
-        statement.expression.expression.getText(source) === 'useEffect') {
+        ['useEffect', 'useLayoutEffect'].includes(statement.expression.expression.getText(source))) {
       const names = identifiers(statement.expression.arguments[0]);
       if (['abortRef', 'scrollRafRef', 'exportMenuOpen'].some((name) => names.has(name))) {
         selected.add(statement);
@@ -156,6 +156,18 @@ function hooks() {
     useEffect(effect, deps) {
       const slot = slots[cursor++] ??= {};
       if (changed(slot.deps, deps)) { slot.pending = effect; slot.deps = deps; }
+    },
+    useLayoutEffect(effect, deps) {
+      const slot = slots[cursor++] ??= {};
+      if (changed(slot.deps, deps)) { slot.pendingLayout = effect; slot.deps = deps; }
+    },
+    commit() {
+      for (const slot of slots) if (slot.pendingLayout) {
+        slot.cleanup?.();
+        const effect = slot.pendingLayout;
+        slot.pendingLayout = undefined;
+        slot.cleanup = effect();
+      }
     },
     flush() {
       for (const slot of slots) if (slot.pending) {
@@ -227,15 +239,17 @@ function createReader(theme, options = {}) {
   const fetchPostPage = async (pid, page) => {
     fetchedPages.push(page);
     if (page === options.rejectPage) throw new Error('offline page failed');
+    if (options.fetchResponse) await options.fetchResponse.promise;
     return fixturePost(pid, page, pages);
   };
   const { fetchAllPostComments } = actualFunctions('shared/services/api/post.ts', ['fetchAllPostComments'], { fetchPostPage });
   const environment = {
     h, Fragment, createPortal, window, document, ResizeObserver, AbortController, setTimeout, clearTimeout,
     requestAnimationFrame: () => 0, cancelAnimationFrame() {},
-    ...Object.fromEntries(['useState', 'useRef', 'useMemo', 'useCallback', 'useEffect'].map((name) => [name, runtime[name].bind(runtime)])),
+    ...Object.fromEntries(['useState', 'useRef', 'useMemo', 'useCallback', 'useEffect', 'useLayoutEffect'].map((name) => [name, runtime[name].bind(runtime)])),
     ...markdown, fetchAllPostComments, fetchPostPage, isAbortError: (error) => error?.name === 'AbortError',
     apiToggleCollection: () => collection.promise,
+    apiNewComment: () => collection.promise, apiEditComment: () => collection.promise,
     getRuntimePageConfig: () => ({}), peekCachedPostPage: (pid, page) => fixturePost(pid, page, pages),
     parsePostDetailFromDoc() { throw new Error('SSR not used in this fixture'); }, seedPostCache() {},
     downloadMarkdownFile: (filename, content) => downloads.push({ filename, content }),
@@ -252,7 +266,7 @@ function createReader(theme, options = {}) {
   let props = { postId: 101, user: { member_id: 8 }, settings: { postSheetExpanded: true, defaultMdExportMode: 'op-replies' },
     onToast: (...args) => toasts.push(args), onMarkRead() {}, onRecordHistory() {} };
   let state;
-  const render = (patch = {}) => { props = { ...props, ...patch }; runtime.begin(); state = component(props); return state; };
+  const render = (patch = {}) => { props = { ...props, ...patch }; runtime.begin(); state = component(props); runtime.commit(); return state; };
   render(); runtime.flush(); render();
   return {
     get state() { return state; }, render, flush: () => runtime.flush(), unmount: () => runtime.unmount(),
@@ -271,6 +285,85 @@ function walkVnodes(vnode, predicate) {
 }
 
 for (const theme of themes) {
+  for (const event of ['keydown', 'resize']) test(`${theme.name}: visible MD menu handles ${event} before passive effects`, () => {
+    const reader = createReader(theme);
+    reader.state.exportBtnRef.current = reader.button;
+    reader.state.openExportMenu();
+    assert.ok(reader.render().renderMenu(), 'menu is committed and visible');
+    reader.window.emit(event, { key: 'Escape', preventDefault() {}, stopImmediatePropagation() {} });
+    assert.equal(reader.render().exportMenuOpen, false);
+    reader.unmount();
+  });
+  test(`${theme.name}: successful reply refresh cannot overwrite a later post`, async () => {
+    const fetchResponse = deferred();
+    const reader = createReader(theme, { fetchResponse });
+    const pending = reader.state.handleSubmitComment('new text');
+    reader.collection.resolve({ success: true });
+    await Promise.resolve();
+    assert.deepEqual(reader.fetchedPages, [1]);
+    reader.render({ postId: 202 }); reader.flush(); reader.render();
+    const before = reader.state.post;
+    fetchResponse.resolve();
+    assert.equal(await pending, false);
+    assert.equal(reader.render().post, before);
+    assert.equal(reader.state.activePost.postId, 202);
+    reader.unmount();
+  });
+  test(`${theme.name}: successful reply scroll cannot move a later post before navigation effects`, async () => {
+    const reader = createReader(theme);
+    let scrollCallback;
+    reader.window.setTimeout = callback => { scrollCallback = callback; return 1; };
+    reader.window.clearTimeout = () => {};
+    const pending = reader.state.handleSubmitComment('new text');
+    reader.collection.resolve({ success: true });
+    assert.equal(await pending, true);
+    assert.equal(typeof scrollCallback, 'function');
+    reader.render({ postId: 202 });
+    const scrolls = [];
+    reader.state.scrollRef.current = { scrollHeight: 1000, scrollTo: options => scrolls.push(options) };
+    scrollCallback();
+    assert.deepEqual(scrolls, []);
+    reader.unmount();
+  });
+  for (const edit of [undefined, 1001]) {
+    for (const route of [[202], [202, 101]]) test(`${theme.name}: pending ${edit ? 'edit' : 'reply'} cannot reload after navigation ${route.join('→')}`, async () => {
+      // Given an outstanding submit from post A.
+      const reader = createReader(theme);
+      const pending = reader.state.handleSubmitComment('new text', edit);
+      // When navigation changes before effects run, then the old API resolves.
+      for (const postId of route) reader.render({ postId });
+      reader.flush(); reader.render();
+      const before = reader.state.post;
+      reader.collection.resolve({ success: true });
+      await pending;
+      // Then the current reader stays intact without stale refreshes or toasts.
+      assert.equal(reader.render().post, before);
+      assert.equal(reader.state.activePost.postId, route.at(-1));
+      assert.deepEqual(reader.fetchedPages, []);
+      assert.deepEqual(reader.toasts, []);
+      reader.unmount();
+    });
+    test(`${theme.name}: pending ${edit ? 'edit' : 'reply'} cannot reload after unmount`, async () => {
+      const reader = createReader(theme);
+      const pending = reader.state.handleSubmitComment('new text', edit);
+      reader.unmount(); reader.collection.resolve({ success: true }); await pending;
+      assert.deepEqual(reader.fetchedPages, []); assert.deepEqual(reader.toasts, []);
+    });
+    test(`${theme.name}: current ${edit ? 'edit' : 'reply'} refreshes after successful submit`, async () => {
+      const reader = createReader(theme);
+      const pending = reader.state.handleSubmitComment('new text', edit);
+      reader.collection.resolve({ success: true });
+      assert.equal(await pending, true); assert.ok(reader.fetchedPages.length > 0);
+      assert.equal(reader.render().activePost.postId, 101); reader.unmount();
+    });
+    test(`${theme.name}: failed ${edit ? 'edit' : 'reply'} leaves current reader intact`, async () => {
+      const reader = createReader(theme); const before = reader.state.post;
+      const pending = reader.state.handleSubmitComment('new text', edit);
+      reader.collection.resolve({ success: false });
+      assert.equal(await pending, false); assert.equal(reader.render().post, before);
+      assert.equal(reader.toasts.at(-1)?.[1], 'error'); reader.unmount();
+    });
+  }
   test(`${theme.name}: composer target belongs to the selected post before effects run`, () => {
     const reader = createReader(theme);
     const quote = { postId: 101, mode: 'quote', floorIndex: 1, commentId: 1001, authorName: 'A' };

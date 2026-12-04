@@ -111,12 +111,21 @@ document.querySelector('#run').addEventListener('click', async () => {
             const { page } = await fixture({ theme, themeCss, visible: 'true' });
             await until(() => page.document.documentElement.dataset.themeCssReady === 'true', '真实主题 CSS 未加载');
             const controls = [...page.document.querySelectorAll('.ns-card.autopage button')];
+            const expectedRadius = { 'apple-ui': '9999px', 'modern-board': '6px', tg: '8px' }[theme];
             for (const element of controls) {
                 element.style.display = 'inline-flex';
                 const css = page.getComputedStyle(element);
                 assert(element.getBoundingClientRect().height === 28, `${element.textContent} 高度被主题覆盖：${element.getBoundingClientRect().height}`);
                 assert(css.fontSize === '11px' && css.lineHeight === '16px' && css.whiteSpace === 'nowrap', `${element.textContent} 字体、行高或换行规则错误`);
+                assert(css.boxShadow === 'none', `${element.textContent} 不应带亚像素虚边阴影：${css.boxShadow}`);
+                assert(css.borderTopLeftRadius === expectedRadius, `${element.textContent} 圆角未与 ${theme} 对齐：${css.borderTopLeftRadius}`);
                 assert(element.type === 'button', '助手按钮不能是隐式表单提交按钮');
+            }
+            const nextStyle = page.getComputedStyle(page.document.querySelector('.ns-btn.next'));
+            if (theme === 'modern-board') {
+                assert(nextStyle.borderTopStyle === 'solid' && nextStyle.borderTopWidth === '1px' && nextStyle.borderTopColor !== 'rgba(0, 0, 0, 0)', 'modern-board 次按钮缺少 1px 实线边框');
+            } else {
+                assert(nextStyle.borderTopColor === 'rgba(0, 0, 0, 0)', `${theme} 次按钮不应带外框线：${nextStyle.borderTopColor}`);
             }
             assert(page.getComputedStyle(page.document.querySelector('#ns-backup-confirm')).cursor === 'not-allowed', '禁用按钮仍显示可点击光标');
             const probe = page.document.createElement('button');

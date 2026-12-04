@@ -499,7 +499,7 @@ async function runHelperRegressions(test: RunTest) {
 async function runReaderRegressions(test: RunTest) {
   await until(() => exportButton(), '阅读组件未加载');
   for (const palette of ['light', 'dark']) {
-    await test(`${palette} 工具按钮外轮廓与 MD 分隔线清晰，选中不跳动`, async () => {
+    await test(`${palette} 工具按钮与回复框边界清晰，交互时尺寸稳定`, async () => {
       const root = document.getElementById(rootId)!;
       root.setAttribute('data-theme', palette);
       document.documentElement.setAttribute('data-ns-theme', palette);
@@ -521,9 +521,9 @@ async function runReaderRegressions(test: RunTest) {
         const channel = value / 255;
         return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
       }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
-      const assertEdge = (node: HTMLElement, sides: string[], label: string) => {
+      const assertEdge = (node: HTMLElement, sides: string[], label: string, underlying = surface) => {
         const style = getComputedStyle(node);
-        const background = style.backgroundColor === 'rgba(0, 0, 0, 0)' ? surface : style.backgroundColor;
+        const background = style.backgroundColor === 'rgba(0, 0, 0, 0)' ? underlying : style.backgroundColor;
         for (const side of sides) {
           const prefix = `border-${side}`;
           assert(parseFloat(style.getPropertyValue(`${prefix}-width`)) >= 1 && style.getPropertyValue(`${prefix}-style`) === 'solid', `${label} ${side} 缺少完整的 1px 边界`);
@@ -536,6 +536,34 @@ async function runReaderRegressions(test: RunTest) {
       assertEdge(chip, ['top', 'right', 'bottom', 'left'], '只看楼主');
       assertEdge(split, ['top', 'right', 'bottom', 'left'], 'MD 按钮组');
       assertEdge(exportButton(), ['left'], 'MD 分隔线');
+      const input = root.querySelector<HTMLTextAreaElement>('textarea.ns-composer-textarea');
+      const box = input?.closest<HTMLElement>('.ns-composer-box');
+      if (!input || !box) throw new Error('找不到帖子回复框');
+      const draft = input.value;
+      const transition = box.style.transition;
+      try {
+        box.style.transition = 'none';
+        input.focus({ preventScroll: true });
+        input.value = '离线回复示例';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await until(() => box.querySelector('.ns-composer-toolbar'), '回复工具栏未展开');
+        const toolbar = box.querySelector<HTMLElement>('.ns-composer-toolbar')!;
+        const sides = ['top', 'right', 'bottom', 'left'];
+        assertEdge(box, sides, '聚焦的回复框');
+        const focusedBorder = getComputedStyle(box).borderTopColor;
+        const boxBefore = box.getBoundingClientRect();
+        input.blur();
+        assertEdge(box, sides, '回复框');
+        assertEdge(toolbar, ['top'], '回复工具栏分隔线', getComputedStyle(box).backgroundColor);
+        assert(getComputedStyle(box).borderTopColor !== focusedBorder, '回复框缺少聚焦描边');
+        const boxAfter = box.getBoundingClientRect();
+        assert(boxBefore.width === boxAfter.width && boxBefore.height === boxAfter.height, '聚焦改变了回复框尺寸');
+      } finally {
+        input.blur();
+        input.value = draft;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        box.style.transition = transition;
+      }
       const before = chip.getBoundingClientRect();
       const borderColor = getComputedStyle(chip).borderTopColor;
       chip.click();

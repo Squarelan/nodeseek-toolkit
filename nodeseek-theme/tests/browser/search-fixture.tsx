@@ -57,6 +57,9 @@ window.fetch = async (input, init) => {
   if (url.pathname.startsWith('/api/account/find/')) {
     return Response.json({ success: true, memberList: [{ member_id: 901, member_name: '离线用户', rank: 1, coin: 0, stardust: 0, nPost: 0, nComment: 0, follows: 0, fans: 0, followed: false }] });
   }
+  if (url.pathname === '/api/notification/message/with/901') {
+    return Response.json({ success: true, talkTo: { member_id: 901, member_name: '离线用户' }, msgArray: [] });
+  }
   if (url.pathname === '/api/notification/message/list') {
     return Response.json({ success: true, msgArray: [{ max_id: 1, sender_id: 901, receiver_id: 900, sender_name: '离线用户', receiver_name: '离线测试用户', content: '只筛选会话，不写关键词。', viewed: 1, created_at: '2026-12-01T12:00:00Z' }] });
   }
@@ -74,27 +77,38 @@ document.addEventListener('click', (event) => {
 });
 
 let Spotlight: typeof import('../../themes/apple-ui/src/components/Spotlight').Spotlight;
+let NewPostModal: typeof import('../../themes/apple-ui/src/components/NewPostModal').NewPostModal;
+let CommunityView: typeof import('../../themes/apple-ui/src/components/CommunityView').CommunityView;
 let TgList: typeof import('../../themes/tg/src/components/TgChatListPane').TgChatListPane | undefined;
+let TgDmCanvas: typeof import('../../themes/tg/src/components/TgDmCanvas').TgDmCanvas | undefined;
 if (theme === 'apple-ui') {
   await import('../../themes/apple-ui/src/styles/tokens.css');
   await import('../../themes/apple-ui/src/styles/shell.css');
   ({ Spotlight } = await import('../../themes/apple-ui/src/components/Spotlight'));
+  ({ NewPostModal } = await import('../../themes/apple-ui/src/components/NewPostModal'));
+  ({ CommunityView } = await import('../../themes/apple-ui/src/components/CommunityView'));
 } else if (theme === 'modern-board') {
   await import('../../themes/modern-board/src/styles/tokens.css');
   await import('../../themes/modern-board/src/styles/overlays.css');
   await import('../../themes/modern-board/src/styles/workbench.css');
   ({ Spotlight } = await import('../../themes/modern-board/src/components/Spotlight'));
+  ({ NewPostModal } = await import('../../themes/modern-board/src/components/NewPostModal'));
+  ({ CommunityView } = await import('../../themes/modern-board/src/components/CommunityView'));
 } else {
   await import('../../themes/tg/src/styles/tokens.css');
   await import('../../themes/tg/src/styles/overlays.css');
   await import('../../themes/tg/src/styles/tg.css');
   ({ Spotlight } = await import('../../themes/tg/src/components/Spotlight'));
+  ({ NewPostModal } = await import('../../themes/tg/src/components/NewPostModal'));
+  ({ CommunityView } = await import('../../themes/tg/src/components/CommunityView'));
+  ({ TgDmCanvas } = await import('../../themes/tg/src/components/TgDmCanvas'));
   ({ TgChatListPane: TgList } = await import('../../themes/tg/src/components/TgChatListPane'));
 }
 document.documentElement.setAttribute('data-ns-theme', mode);
 
 function Fixture() {
   const [open, setOpen] = useState(theme !== 'tg');
+  const [preview, setPreview] = useState<'post' | 'community' | 'dm' | null>(null);
   const [inboxMode, setInboxMode] = useState(false);
   const [inboxTab, setInboxTab] = useState<'message' | 'reply' | 'atMe'>('message');
   const [search, setSearch] = useState<{ query: string; category: string } | null>(null);
@@ -126,6 +140,11 @@ function Fixture() {
   };
   document.querySelector<HTMLButtonElement>('#reset-search')!.onclick = () => { clearSearchHistory(); report('已清空关键词；最近阅读必须保留。'); };
   document.querySelector<HTMLButtonElement>('#toggle-inbox')!.onclick = () => setInboxMode((value) => !value);
+  useLayoutEffect(() => {
+    const setSurface = (event: Event) => setPreview((event as CustomEvent<typeof preview>).detail);
+    window.addEventListener('fixture-preview', setSurface);
+    return () => window.removeEventListener('fixture-preview', setSurface);
+  }, []);
 
   return <div id={rootId} data-theme={mode}>
     <main class="search-fixture-stage">
@@ -148,6 +167,15 @@ function Fixture() {
         <p>删除与清空不应影响最近阅读。刷新后关键词应保留；主题之间互相隔离。</p>
       </section>
     </main>
+    {preview === 'post' && <NewPostModal open editData={null} categories={categories} user={user} settings={DEFAULT_SETTINGS}
+      onClose={() => setPreview(null)} onSuccess={noop} onSaveNodeImageKey={noop} onToast={report} />}
+    {preview === 'community' && <CommunityView view="members" categories={categories} user={user}
+      onChangeView={noop} onBackToFeed={() => setPreview(null)} onOpenPost={noop} onOpenSpace={noop}
+      onMessageUser={noop} onTransferUser={noop} onOpenAssets={noop} onToast={report} />}
+    {preview === 'dm' && TgDmCanvas && <TgDmCanvas peerUid={901} initialPeerName="离线用户" wallpaper="solid"
+      user={user} settings={DEFAULT_SETTINGS} onClose={() => setPreview(null)} onCycleWallpaper={noop} onOpenSpace={noop}
+      onOpenPost={noop} onOpenLightbox={noop} onRefreshUnread={noop} onDecrementUnread={noop} onMessageSent={noop}
+      onSaveNodeImageKey={noop} onToast={report} />}
     <Spotlight open={open} activeCategory="tech" initialSearchCategory={search?.category || 'all'} categories={categories} feedItems={items}
       hotItems={[]} readingHistory={readingHistory} user={null} settings={{ ...DEFAULT_SETTINGS, theme: mode }}
       onClose={() => setOpen(false)} onSearchPosts={searchPosts} onOpenPost={(postId) => report({ post: postId })}
@@ -163,11 +191,12 @@ report();
 
 // Runs native DOM interactions against the mounted production components, not a copied UI.
 const runButton = document.querySelector<HTMLButtonElement>('#run-search-regressions')!;
-runButton.onclick = async () => {
+const borderButton = document.querySelector<HTMLButtonElement>('#run-border-regressions')!;
+const runRegressions = async (button: HTMLButtonElement) => {
   if (regressionRunning) return;
   regressionRunning = true;
-  runButton.disabled = true;
-  runButton.dataset.result = 'running';
+  runButton.disabled = borderButton.disabled = true;
+  button.dataset.result = 'running';
   regressionResults.splice(0);
   const savedHistory = loadSearchHistory();
   const savedReading = JSON.stringify(loadReadingHistory());
@@ -224,7 +253,9 @@ runButton.onclick = async () => {
     return input;
   };
   const scopeTech = async () => {
-    const chip = element<HTMLButtonElement>('[title="仅在「技术」版块内搜索"]', root);
+    const selector = '[title="仅在「技术」版块内搜索"]';
+    await until(() => root.querySelector(selector), '未显示技术搜索范围');
+    const chip = element<HTMLButtonElement>(selector, root);
     chip.click();
     await until(() => chip.classList.contains('is-active'), '技术搜索范围未选中');
   };
@@ -242,7 +273,109 @@ runButton.onclick = async () => {
     }
     report({ regression: name });
   };
+  const themeColor = (token: string) => {
+    const sample = document.createElement('span');
+    sample.style.color = `var(${token})`;
+    root.append(sample);
+    const color = getComputedStyle(sample).color;
+    sample.remove();
+    return color;
+  };
+  const assertEdge = (selector: string, side: 'top' | 'bottom' = 'top', token = '--ns-border-control') => {
+    const style = getComputedStyle(element(selector, root));
+    const border = `border-${side}`;
+    assert(style.getPropertyValue(`${border}-width`) === '1px' && style.getPropertyValue(`${border}-style`) === 'solid', `${selector} 缺少 1px 边框`);
+    assert(style.getPropertyValue(`${border}-color`) === themeColor(token), `${selector} 没有使用 ${token} 边框色`);
+  };
+  const checkFocus = async (selector: string, side: 'top' | 'bottom', inputSelector = selector, token = '--ns-accent') => {
+    const control = element(selector, root);
+    const input = element(inputSelector, root);
+    const transition = control.style.transition;
+    control.style.transition = 'none';
+    input.blur();
+    try {
+      const { offsetWidth, offsetHeight } = control;
+      assertEdge(selector, side);
+      input.focus({ preventScroll: true });
+      assertEdge(selector, side, token);
+      assert(control.offsetWidth === offsetWidth && control.offsetHeight === offsetHeight, `${selector} 聚焦时尺寸发生变化`);
+    } finally {
+      input.blur();
+      control.style.transition = transition;
+    }
+  };
+  const withPreview = async (surface: 'post' | 'community' | 'dm', selector: string, test: () => Promise<void>) => {
+    window.dispatchEvent(new CustomEvent('fixture-preview', { detail: surface }));
+    try {
+      await until(() => root.querySelector(selector), `找不到 ${selector}`);
+      await test();
+    } finally {
+      window.dispatchEvent(new CustomEvent('fixture-preview', { detail: null }));
+      await until(() => !root.querySelector(selector), `${selector} 未关闭`);
+    }
+  };
   try {
+    await check('搜索行、范围按钮和 TG 列表控件使用清晰的边框', async () => {
+      await closeSpotlight();
+      if (theme === 'tg') {
+        await checkFocus('.tg-search-pill', 'top', '.tg-search-input', '--tg-accent');
+        assertEdge('.tg-sort-seg');
+        const toggle = element<HTMLButtonElement>('#toggle-inbox');
+        toggle.click();
+        try {
+          await until(() => root.querySelector('.tg-list-pane[aria-label="消息与私信列表"]'), '未切换到收件箱');
+          assertEdge('.tg-search-pill');
+        } finally {
+          toggle.click();
+          await until(() => root.querySelector('.tg-list-pane[aria-label="讨论列表"]'), '未返回讨论列表');
+        }
+      }
+      await openSpotlight();
+      try {
+        assertEdge('.ns-spotlight-input-row', 'bottom');
+        assertEdge('.ns-spotlight-scope-bar', 'bottom');
+        assertEdge('.ns-scope-chip:not(.is-active)');
+        if (theme === 'tg') assertEdge('.ns-scope-chip.is-active', 'top', '--ns-accent');
+      } finally {
+        await closeSpotlight();
+      }
+    });
+    await check('发帖标题、正文和阅读限制边框可见，切换预览时分段控件高度稳定', async () => {
+      await withPreview('post', '.ns-new-post-title', async () => {
+        await checkFocus('.ns-new-post-title', 'bottom');
+        await checkFocus('.ns-new-post-editor', 'top');
+        assertEdge('select.ns-input');
+        assertEdge('.ns-seg-inline');
+        const track = element('.ns-seg-inline', root);
+        const height = track.offsetHeight;
+        const next = element<HTMLButtonElement>('.ns-seg-inline-btn:not(.is-active)', track);
+        const transition = next.style.transition;
+        next.style.transition = 'none';
+        try {
+          const inactive = getComputedStyle(next).backgroundColor;
+          next.click();
+          await until(() => next.classList.contains('is-active'), '预览选项未选中');
+          const selected = themeColor(theme === 'tg' ? '--tg-sidebar-bg' : '--ns-bg-seg-thumb');
+          const active = getComputedStyle(next).backgroundColor;
+          assert(active === selected && active !== inactive, `预览选项填充色不正确（${inactive} → ${active}，预期 ${selected}）`);
+          assert(track.offsetHeight === height, '切换预览时分段控件高度发生变化');
+        } finally {
+          next.style.transition = transition;
+        }
+      });
+    });
+    await check('社区分段控件和筛选框使用主题边框', async () => {
+      await withPreview('community', '.ns-inline-filter', async () => {
+        assertEdge('.ns-seg-inline');
+        await checkFocus('.ns-inline-filter', 'top', '.ns-inline-filter input');
+      });
+    });
+    if (theme === 'tg') {
+      await check('TG 私信输入框聚焦前后使用对应的主题边框', async () => {
+        await withPreview('dm', '.tg-dm-input', () => checkFocus('.tg-dm-input', 'top', '.tg-dm-input', '--tg-accent'));
+      });
+    }
+    if (button === borderButton) return;
     await check('Spotlight 输入、取消与 IME 确认均不保存关键词', async () => {
       await seed();
       const input = await openSpotlight();
@@ -433,22 +566,26 @@ runButton.onclick = async () => {
         await type(input, '');
       });
     }
+  } catch (error) {
+    regressionResults.push({ name: '回归运行器', passed: false, error: String(error) });
+  } finally {
     await check('测试结束最近阅读不变且没有浏览器运行异常', async () => {
       assert(JSON.stringify(loadReadingHistory()) === savedReading, '最近阅读意外改变');
       assert(errors.length === errorCount, `浏览器异常：${errors.slice(errorCount).join('; ')}`);
     });
-  } catch (error) {
-    regressionResults.push({ name: '回归运行器', passed: false, error: String(error) });
-  } finally {
-    clearSearchHistory();
-    [...savedHistory].reverse().forEach(recordSearchHistory);
-    await settle();
+    if (button === runButton) {
+      clearSearchHistory();
+      [...savedHistory].reverse().forEach(recordSearchHistory);
+      await settle();
+    }
     regressionRunning = false;
-    runButton.disabled = false;
+    runButton.disabled = borderButton.disabled = false;
     const passed = regressionResults.filter((result) => result.passed).length;
     const result = passed === regressionResults.length ? 'pass' : 'fail';
-    runButton.dataset.result = result;
+    button.dataset.result = result;
     status.dataset.regressionResult = result;
     report({ regressions: `${passed}/${regressionResults.length}`, result, restoredFixtureKeywords: true });
   }
 };
+runButton.onclick = () => void runRegressions(runButton);
+borderButton.onclick = () => void runRegressions(borderButton);

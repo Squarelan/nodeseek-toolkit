@@ -302,20 +302,19 @@ export function NewPostModal({
         {/* Body */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '16px 20px', gap: '12px', overflowY: 'auto' }}>
           <input
+            class="ns-new-post-title"
             type="text"
             value={title}
             placeholder="输入清晰简洁的标题…"
             onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
             style={{
               width: '100%',
-              border: 'none',
               outline: 'none',
               background: 'transparent',
               fontSize: '20px',
               fontWeight: 700,
               letterSpacing: '-0.02em',
               padding: '4px 0 8px',
-              borderBottom: '0.5px solid var(--ns-border-hairline)',
             }}
           />
 
@@ -367,6 +366,7 @@ export function NewPostModal({
           >
             {viewMode !== 'preview' && (
               <textarea
+                class="ns-new-post-editor"
                 ref={textareaRef}
                 value={content}
                 placeholder="支持 Markdown 语法；直接 Ctrl+V 粘贴或拖拽图片将自动上传到 NodeImage 图床…"
@@ -389,7 +389,6 @@ export function NewPostModal({
                   minHeight: '280px',
                   padding: '12px 14px',
                   borderRadius: '12px',
-                  border: '0.5px solid var(--ns-border-subtle)',
                   background: 'var(--ns-bg-surface)',
                   fontSize: '14.5px',
                   lineHeight: 1.65,

@@ -175,7 +175,10 @@
 
         const syncDarkClass = () => {
             const html = document.documentElement;
-            if (html) html.classList.toggle('ns-helper-dark', isDark());
+            if (!html) return;
+            html.classList.toggle('ns-helper-dark', isDark());
+            if (active) html.setAttribute('data-ns-helper-theme', active.id);
+            else html.removeAttribute('data-ns-helper-theme');
         };
 
         // 原地打开链接（不刷新页面）：pushState + 合成 popstate。
@@ -249,6 +252,7 @@
             --ns-accent: #0071e3;
             --ns-accent-hover: #0062c4;
             --ns-accent-soft: rgba(0,113,227,0.1);
+            --ns-accent-text: #ffffff;
             --ns-green: #1d8a3a;
             --ns-green-soft: rgba(48,209,88,0.13);
             --ns-danger: #d92d20;
@@ -261,7 +265,14 @@
             --ns-teal-soft: rgba(19,189,206,0.13);
             --ns-card-outline: rgba(0,0,0,0.16);
             --ns-shadow: 0 1px 4px rgba(0,0,0,0.08);
-            --ns-shadow-pill: 0 1px 3px rgba(0,0,0,0.1), 0 0.5px 1px rgba(0,0,0,0.06);
+            --ns-shadow-pill: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+            --ns-card-radius: 12px;
+            --ns-btn-radius: 8px;
+            --ns-pill-radius: 999px;
+            --ns-btn-bg: var(--ns-elevated);
+            --ns-btn-hover: var(--ns-active-bg);
+            --ns-btn-border: var(--ns-border);
+            --ns-btn-border-hover: var(--ns-border);
         }
         :where(html.ns-helper-dark) .ns-sidebar,
         :where(html.ns-helper-dark) .ns-toggle-btn,
@@ -279,6 +290,7 @@
             --ns-accent: #0a84ff;
             --ns-accent-hover: #3a9bff;
             --ns-accent-soft: rgba(10,132,255,0.18);
+            --ns-accent-text: #ffffff;
             --ns-green: #30d158;
             --ns-green-soft: rgba(48,209,88,0.16);
             --ns-danger: #ff453a;
@@ -291,6 +303,147 @@
             --ns-teal-soft: rgba(62,207,221,0.15);
             --ns-card-outline: rgba(255,255,255,0.22);
             --ns-shadow: 0 1px 4px rgba(0,0,0,0.45);
+            --ns-shadow-pill: 0 1px 3px rgba(0,0,0,0.38);
+        }
+        /* ===== 主题专属风格对齐（Apple UI / Modern Board / TG） ===== */
+        :where(html[data-ns-helper-theme="apple-ui"]) .ns-sidebar,
+        :where(html[data-ns-helper-theme="apple-ui"]) .ns-toggle-btn,
+        :where(html[data-ns-helper-theme="apple-ui"]) .ns-helper-reply-menu {
+            --ns-accent: #0071e3;
+            --ns-accent-hover: #0062c4;
+            --ns-accent-text: #ffffff;
+            --ns-card-radius: 12px;
+            --ns-btn-radius: 9999px;
+            --ns-pill-radius: 9999px;
+            --ns-btn-bg: rgba(118,118,128,0.11);
+            --ns-btn-hover: rgba(0,0,0,0.058);
+            --ns-btn-border: transparent;
+            --ns-btn-border-hover: transparent;
+        }
+        :where(html.ns-helper-dark[data-ns-helper-theme="apple-ui"]) .ns-sidebar,
+        :where(html.ns-helper-dark[data-ns-helper-theme="apple-ui"]) .ns-toggle-btn,
+        :where(html.ns-helper-dark[data-ns-helper-theme="apple-ui"]) .ns-helper-reply-menu {
+            --ns-accent: #0a84ff;
+            --ns-accent-hover: #3197ff;
+            --ns-accent-text: #ffffff;
+            --ns-btn-bg: rgba(255,255,255,0.08);
+            --ns-btn-hover: rgba(255,255,255,0.14);
+            --ns-btn-border: transparent;
+            --ns-btn-border-hover: transparent;
+        }
+        :where(html[data-ns-helper-theme="modern-board"]) .ns-sidebar,
+        :where(html[data-ns-helper-theme="modern-board"]) .ns-toggle-btn,
+        :where(html[data-ns-helper-theme="modern-board"]) .ns-helper-reply-menu {
+            --ns-surface: #ffffff;
+            --ns-elevated: #f4f5f8;
+            --ns-hover: #eceef3;
+            --ns-active-bg: #edf2ff;
+            --ns-glass: #ffffff;
+            --ns-hairline: #e3e5ec;
+            --ns-border: #e3e5ec;
+            --ns-card-outline: #cfd4e0;
+            --ns-text: #111318;
+            --ns-text-2: #4a5162;
+            --ns-text-3: #80879a;
+            --ns-accent: #2f5bea;
+            --ns-accent-hover: #2149cf;
+            --ns-accent-soft: rgba(47,91,234,0.1);
+            --ns-accent-text: #ffffff;
+            --ns-danger: #e5484d;
+            --ns-danger-soft: rgba(229,72,77,0.11);
+            --ns-card-radius: 8px;
+            --ns-btn-radius: 6px;
+            --ns-pill-radius: 6px;
+            --ns-btn-bg: #ffffff;
+            --ns-btn-hover: #eceef3;
+            --ns-btn-border: #e3e5ec;
+            --ns-btn-border-hover: #cfd4e0;
+            --ns-shadow: none;
+            --ns-shadow-pill: 0 1px 2px rgba(15,18,28,0.08);
+        }
+        :where(html.ns-helper-dark[data-ns-helper-theme="modern-board"]) .ns-sidebar,
+        :where(html.ns-helper-dark[data-ns-helper-theme="modern-board"]) .ns-toggle-btn,
+        :where(html.ns-helper-dark[data-ns-helper-theme="modern-board"]) .ns-helper-reply-menu {
+            --ns-surface: #16181e;
+            --ns-elevated: #1c1f26;
+            --ns-hover: #21242d;
+            --ns-active-bg: rgba(110,142,251,0.14);
+            --ns-glass: #16181e;
+            --ns-hairline: #252832;
+            --ns-border: #252832;
+            --ns-card-outline: #343947;
+            --ns-text: #eef0f5;
+            --ns-text-2: #9ba1b2;
+            --ns-text-3: #646b7d;
+            --ns-accent: #6e8efb;
+            --ns-accent-hover: #8aa5ff;
+            --ns-accent-soft: rgba(110,142,251,0.16);
+            --ns-accent-text: #0b1020;
+            --ns-danger: #f26468;
+            --ns-danger-soft: rgba(242,100,104,0.16);
+            --ns-btn-bg: #1c1f26;
+            --ns-btn-hover: #21242d;
+            --ns-btn-border: #252832;
+            --ns-btn-border-hover: #343947;
+            --ns-shadow: none;
+            --ns-shadow-pill: 0 1px 2px rgba(0,0,0,0.4);
+        }
+        :where(html[data-ns-helper-theme="tg"]) .ns-sidebar,
+        :where(html[data-ns-helper-theme="tg"]) .ns-toggle-btn,
+        :where(html[data-ns-helper-theme="tg"]) .ns-helper-reply-menu {
+            --ns-surface: #ffffff;
+            --ns-elevated: #f4f4f5;
+            --ns-hover: #eceef1;
+            --ns-active-bg: rgba(51,144,236,0.12);
+            --ns-glass: rgba(255,255,255,0.96);
+            --ns-hairline: #e4e6eb;
+            --ns-border: #dfe1e5;
+            --ns-card-outline: #d2d6dc;
+            --ns-text: #000000;
+            --ns-text-2: #525d69;
+            --ns-text-3: #707579;
+            --ns-accent: #3390ec;
+            --ns-accent-hover: #257ed6;
+            --ns-accent-soft: rgba(51,144,236,0.12);
+            --ns-accent-text: #ffffff;
+            --ns-danger: #e53935;
+            --ns-danger-soft: rgba(229,57,53,0.12);
+            --ns-card-radius: 10px;
+            --ns-btn-radius: 8px;
+            --ns-pill-radius: 999px;
+            --ns-btn-bg: #f4f4f5;
+            --ns-btn-hover: #eceef1;
+            --ns-btn-border: transparent;
+            --ns-btn-border-hover: transparent;
+            --ns-shadow: 0 1px 2px rgba(16,35,47,0.08);
+            --ns-shadow-pill: 0 1px 2px rgba(14,22,33,0.1);
+        }
+        :where(html.ns-helper-dark[data-ns-helper-theme="tg"]) .ns-sidebar,
+        :where(html.ns-helper-dark[data-ns-helper-theme="tg"]) .ns-toggle-btn,
+        :where(html.ns-helper-dark[data-ns-helper-theme="tg"]) .ns-helper-reply-menu {
+            --ns-surface: #17212b;
+            --ns-elevated: #202b36;
+            --ns-hover: #24313f;
+            --ns-active-bg: rgba(94,181,247,0.16);
+            --ns-glass: rgba(23,33,43,0.96);
+            --ns-hairline: #101921;
+            --ns-border: #283645;
+            --ns-card-outline: #283645;
+            --ns-text: #f5f5f5;
+            --ns-text-2: #a8b7c7;
+            --ns-text-3: #6c7883;
+            --ns-accent: #5eb5f7;
+            --ns-accent-hover: #7bc3fa;
+            --ns-accent-soft: rgba(94,181,247,0.15);
+            --ns-accent-text: #0b1622;
+            --ns-danger: #ff6b6b;
+            --ns-danger-soft: rgba(255,107,107,0.16);
+            --ns-btn-bg: #242f3d;
+            --ns-btn-hover: #2b394a;
+            --ns-btn-border: transparent;
+            --ns-btn-border-hover: transparent;
+            --ns-shadow: 0 2px 6px rgba(0,0,0,0.34);
+            --ns-shadow-pill: 0 1px 2px rgba(0,0,0,0.45);
         }
 
         /* ===== 已浏览帖子标红（原版选择器 + 通用选择器，主题渲染的链接同样生效） ===== */
@@ -350,7 +503,7 @@
             box-sizing: border-box;
             background: var(--ns-surface);
             border: 1px solid var(--ns-card-outline);
-            border-radius: 12px;
+            border-radius: var(--ns-card-radius);
             box-shadow: var(--ns-shadow);
             overflow: hidden;
         }
@@ -512,7 +665,7 @@
             justify-content: center;
             height: 28px;
             flex-shrink: 0;
-            border: none;
+            border: 1px solid var(--ns-btn-border);
             cursor: pointer;
             padding: 0 10px;
             font-size: 11px;
@@ -520,18 +673,17 @@
             white-space: nowrap;
             font-weight: 500;
             font-family: inherit;
-            border-radius: 8px;
+            border-radius: var(--ns-btn-radius);
             color: var(--ns-text);
-            background: var(--ns-elevated);
-            box-shadow: 0 0 0 0.5px var(--ns-border);
-            transition: background 150ms, opacity 150ms;
+            background: var(--ns-btn-bg);
+            box-shadow: none;
+            transition: background 150ms, border-color 150ms, opacity 150ms;
         }
-        .ns-sidebar .ns-btn:hover:not(:disabled) { background: var(--ns-active-bg); }
-        .ns-sidebar .ns-btn.green { background: var(--ns-accent); color: #fff; box-shadow: none; }
-        .ns-sidebar .ns-btn.red { background: var(--ns-danger); color: #fff; box-shadow: none; }
-        .ns-sidebar .ns-btn.green:hover:not(:disabled), .ns-sidebar .ns-btn.red:hover:not(:disabled) { opacity: 0.85; }
-        .ns-sidebar .ns-btn.green:hover:not(:disabled) { background: var(--ns-accent); }
-        .ns-sidebar .ns-btn.red:hover:not(:disabled) { background: var(--ns-danger); }
+        .ns-sidebar .ns-btn:hover:not(:disabled) { background: var(--ns-btn-hover); border-color: var(--ns-btn-border-hover); }
+        .ns-sidebar .ns-btn.green { background: var(--ns-accent); color: var(--ns-accent-text); border-color: transparent; }
+        .ns-sidebar .ns-btn.red { background: var(--ns-danger); color: #fff; border-color: transparent; }
+        .ns-sidebar .ns-btn.green:hover:not(:disabled) { background: var(--ns-accent-hover); border-color: transparent; }
+        .ns-sidebar .ns-btn.red:hover:not(:disabled) { opacity: 0.85; background: var(--ns-danger); border-color: transparent; }
         .ns-sidebar .ns-btn:active:not(:disabled) { transform: scale(.97); }
         .ns-sidebar .ns-btn:disabled { opacity: .48; cursor: not-allowed; transform: none; }
         .ns-sidebar button:focus-visible, .ns-toggle-btn:focus-visible,
@@ -571,14 +723,14 @@
             width: 24px; height: 24px;
             font-size: 13px; padding: 0; line-height: 24px;
             font-family: inherit;
-            background: var(--ns-elevated);
+            background: var(--ns-btn-bg);
             color: var(--ns-text);
-            border: 1px solid var(--ns-border);
-            border-radius: 8px;
+            border: 1px solid var(--ns-btn-border);
+            border-radius: var(--ns-btn-radius);
             cursor: pointer;
-            transition: background 150ms;
+            transition: background 150ms, border-color 150ms;
         }
-        .ns-zoom-btn:hover { background: var(--ns-active-bg); }
+        .ns-zoom-btn:hover { background: var(--ns-btn-hover); border-color: var(--ns-btn-border-hover); }
         .ns-zoom-value { font-size: 10px; min-width: 36px; text-align: center; color: var(--ns-text-2); font-variant-numeric: tabular-nums; }
 
         /* ===== 切换按钮（玻璃拟态） ===== */
@@ -596,7 +748,7 @@
             backdrop-filter: blur(16px);
             color: var(--ns-text);
             border: 1px solid var(--ns-border);
-            border-radius: 999px;
+            border-radius: var(--ns-pill-radius);
             cursor: pointer;
             box-shadow: var(--ns-shadow-pill);
             transition: background 150ms, transform 150ms;
@@ -604,7 +756,7 @@
         .ns-toggle-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
         .ns-toggle-btn:hover { transform: translateY(-1px); }
         .ns-toggle-btn.ns-dragging { cursor: grabbing; transform: none; transition: none; }
-        .ns-toggle-btn.active { background: var(--ns-accent); border-color: transparent; color: #fff; }
+        .ns-toggle-btn.active { background: var(--ns-accent); border-color: transparent; color: var(--ns-accent-text); }
 
         /* ===== 深色下的页面级标红 ===== */
         :where(html.ns-helper-dark) .post-list a.ns-visited-post,

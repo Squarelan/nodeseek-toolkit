@@ -1468,6 +1468,7 @@ export function PostSheet({
                   return;
                 }
                 if (e.key === 'Enter') {
+                  if (e.isComposing || e.keyCode === 229) return;
                   e.preventDefault();
                   const q = postSearchQuery.trim();
                   const floorHit = /^#?(\d+)$/.exec(q);

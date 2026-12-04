@@ -87,3 +87,64 @@ test('关键词空态和匹配标签均以文本输出不可信输入', () => {
     assert.equal(body.innerHTML.includes('<svg'), false);
     assert.equal(body.innerHTML.includes('精准:&lt;svg/onload=alert(1)&gt;'), true);
 });
+
+test('Util.getToday 按北京时间切日，凌晨不落到前一天', () => {
+    const ctx = vm.createContext({ GM_notification: () => {} });
+    vm.runInContext(section('Util', 'Visited') + ';globalThis.Util = Util;', ctx);
+    assert.equal(ctx.Util.getToday(Date.UTC(2026, 11, 3, 15, 59, 0)), '2026-12-03');
+    assert.equal(ctx.Util.getToday(Date.UTC(2026, 11, 3, 16, 0, 0)), '2026-12-04');
+});
+
+test('跨北京时间零点返回的签到响应不会把次日标为已签', async () => {
+    const saved = storage({});
+    let day = '2026-12-03';
+    const ctx = vm.createContext({
+        ...saved,
+        Config: { STORAGE_KEY: 'checkin', API_URL: '/api/attendance', RANDOM_MODE: true },
+        Util: { getToday: () => day, notify: () => {} },
+        document: { cookie: '', querySelector: () => null, querySelectorAll: () => [] },
+        fetch: async () => {
+            day = '2026-12-04';
+            return { json: async () => ({ success: true, message: 'ok' }) };
+        },
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+    });
+    vm.runInContext(section('Checkin', 'DataSource') + ';globalThis.Checkin = Checkin;', ctx);
+    await ctx.Checkin.doCheckin();
+    assert.equal(saved.data.checkin, undefined);
+});
+
+test('后台隐藏标签页跳过抽奖中奖检测与关键词轮询', async () => {
+    const saved = storage({ wins: { 100: { title: '抽奖帖' } } });
+    let winFetches = 0;
+    const winCtx = vm.createContext({
+        ...saved,
+        document: { hidden: true },
+        Config: { WIN_CHECK_KEY: 'wins' },
+        Util: { truncate: text => text, notify: () => {} },
+        fetch: async () => { winFetches++; return { ok: true, text: async () => '' }; },
+    });
+    vm.runInContext(section('WinCheck', 'Keyword') + ';globalThis.api = WinCheck;', winCtx);
+    await winCtx.api.checkWinStatus();
+    assert.equal(winFetches, 0);
+
+    let kwFetches = 0;
+    const scheduled = [];
+    const kwCtx = vm.createContext({
+        ...storage({}),
+        document: { hidden: true, addEventListener: () => {} },
+        Config: { KEYWORD_NOTIFIED_KEY: 'notified', KEYWORD_MONITOR_ENABLED: true, KEYWORD_MONITOR_INTERVAL: 30000 },
+        Util: { getToday: () => '2026-12-04', truncate: text => text, notify: () => {} },
+        Store: { getKeywords: () => ({ exact: ['VPS'], fuzzy: [] }) },
+        DataSource: { fetchPageTitles: async () => { kwFetches++; return []; } },
+        Visited: { isVisited: () => false },
+        Sidebar: { getInstance: () => null },
+        navigator: {},
+        setTimeout: fn => { scheduled.push(fn); return 1; },
+        setInterval: () => 2,
+    });
+    vm.runInContext(section('Keyword', 'AutoPage') + ';globalThis.api = Keyword;', kwCtx);
+    kwCtx.api.startKeywordMonitor();
+    await scheduled[0]();
+    assert.equal(kwFetches, 0);
+});

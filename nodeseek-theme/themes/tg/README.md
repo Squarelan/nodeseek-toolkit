@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的 Telegram Desktop / Web A 原生三栏客户端油猴主题**
 
-[![Version](https://img.shields.io/badge/Version-v1.1.9-3390EC?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.1.10-3390EC?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-4FAE4E?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Day_Classic_%7C_Night_Deep-17212B?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-6C7883?style=flat-square)](../../LICENSE)

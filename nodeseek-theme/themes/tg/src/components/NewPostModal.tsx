@@ -379,7 +379,7 @@ export function NewPostModal({
                   }
                 }}
                 onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                     e.preventDefault();
                     void handleSubmit();
                   }

@@ -612,7 +612,7 @@ export function SettingsModal({
                     placeholder="输入关键词或正则（如 AFF、发卡、抽奖）…"
                     onInput={(e) => setNewPattern((e.target as HTMLInputElement).value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') addKeywordRule();
+                      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) addKeywordRule();
                     }}
                   />
                   <select
@@ -700,7 +700,7 @@ export function SettingsModal({
                   placeholder="输入用户名添加本地屏蔽…"
                   onInput={(e) => setNewBlockUser((e.target as HTMLInputElement).value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') addBlockedUser();
+                    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) addBlockedUser();
                   }}
                 />
                 <button type="button" class="ns-btn ns-btn-secondary ns-btn-sm" style={{ height: '34px' }} onClick={addBlockedUser}>

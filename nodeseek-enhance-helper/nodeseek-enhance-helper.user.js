@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.8.5
+// @version      2.8.6
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -268,6 +268,7 @@
             --ns-shadow-pill: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
             --ns-card-radius: 12px;
             --ns-btn-radius: 8px;
+            --ns-input-radius: 8px;
             --ns-pill-radius: 999px;
             --ns-btn-bg: var(--ns-elevated);
             --ns-btn-hover: var(--ns-active-bg);
@@ -353,6 +354,7 @@
             --ns-danger-soft: rgba(229,72,77,0.11);
             --ns-card-radius: 8px;
             --ns-btn-radius: 6px;
+            --ns-input-radius: 6px;
             --ns-pill-radius: 6px;
             --ns-btn-bg: #ffffff;
             --ns-btn-hover: #eceef3;
@@ -410,6 +412,7 @@
             --ns-danger-soft: rgba(229,57,53,0.12);
             --ns-card-radius: 10px;
             --ns-btn-radius: 8px;
+            --ns-input-radius: 8px;
             --ns-pill-radius: 999px;
             --ns-btn-bg: #f4f4f5;
             --ns-btn-hover: #eceef1;
@@ -606,6 +609,10 @@
             font: 500 11px/1.6 system-ui, sans-serif;
         }
         :where(html.ns-helper-dark) [data-ns-helper-user-label]::after { background: #1c3551; color: #afd6ff; }
+        :where(html[data-ns-helper-theme="modern-board"]) [data-ns-helper-user-label]::after { background: #edf2ff; color: #2149cf; }
+        :where(html.ns-helper-dark[data-ns-helper-theme="modern-board"]) [data-ns-helper-user-label]::after { background: #1f2948; color: #b5c6ff; }
+        :where(html[data-ns-helper-theme="tg"]) [data-ns-helper-user-label]::after { background: #e5f3fe; color: #1f6ec2; }
+        :where(html.ns-helper-dark[data-ns-helper-theme="tg"]) [data-ns-helper-user-label]::after { background: #1c3348; color: #9ed3fb; }
 
         /* ===== 列表条目 ===== */
         .ns-item {
@@ -696,12 +703,13 @@
             font-family: inherit;
             background: var(--ns-elevated);
             border: 1px solid var(--ns-border);
-            border-radius: 8px;
+            border-radius: var(--ns-input-radius);
             box-sizing: border-box;
             margin-top: 4px;
             color: var(--ns-text);
             transition: border-color 150ms, box-shadow 150ms;
         }
+        .ns-sidebar input[type="checkbox"] { accent-color: var(--ns-accent); }
         .ns-sidebar .ns-input:focus {
             outline: none;
             border-color: var(--ns-accent);
@@ -766,7 +774,10 @@
 
     // ==================== 模块：Util ====================
     const Util = (() => {
-        const getToday = () => new Date().toISOString().slice(0, 10);
+        const getToday = (now = Date.now()) => {
+            const ms = now instanceof Date ? now.getTime() : Number(now);
+            return new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+        };
 
         const notify = (title, text, onclick) => {
             GM_notification({ title, text, timeout: 5000, onclick });
@@ -911,7 +922,9 @@
                 notify();
             };
             const schedule = () => { if (!timer) timer = window.setTimeout(track, 60); };
-            new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
+            new MutationObserver(records => {
+                if (records.some(record => !record.target.closest?.('.ns-sidebar'))) schedule();
+            }).observe(document.body, { childList: true, subtree: true, characterData: true });
             window.addEventListener('popstate', schedule);
             window.addEventListener('hashchange', schedule);
             window.navigation?.addEventListener('currententrychange', schedule);
@@ -1002,6 +1015,7 @@
 
         const doCheckin = async () => {
             if (hasCheckedIn()) return;
+            const requestDay = Util.getToday();
             try {
                 // 获取 CSRF token
                 const csrfToken = getCSRFToken();
@@ -1021,11 +1035,11 @@
                 });
                 const data = await res.json();
                 if (data.success) {
-                    GM_setValue(Config.STORAGE_KEY, Util.getToday());
+                    if (Util.getToday() === requestDay) GM_setValue(Config.STORAGE_KEY, requestDay);
                     Util.notify('签到成功', data.message || '获得鸡腿奖励！');
                     console.log('[NS助手] 签到成功:', data);
                 } else if (data.message?.includes('已完成') || data.message?.includes('已签到') || data.message?.includes('already')) {
-                    GM_setValue(Config.STORAGE_KEY, Util.getToday());
+                    if (Util.getToday() === requestDay) GM_setValue(Config.STORAGE_KEY, requestDay);
                     console.log('[NS助手] 今日已签到');
                 } else {
                     console.warn('[NS助手] 签到返回:', data);
@@ -1119,8 +1133,10 @@
     // ==================== 模块：WinCheck（中奖检测） ====================
     const WinCheck = (() => {
         let cursor = 0, checking = false;
+        let lastCheckedAt = 0;
         const checkWinStatus = async () => {
-            if (checking) return;
+            if (checking || globalThis.document?.hidden) return;
+            lastCheckedAt = Date.now();
             const participated = GM_getValue(Config.WIN_CHECK_KEY) || {};
             const candidates = Object.keys(participated).filter(id => !participated[id].won && !participated[id].ended);
             if (!candidates.length) { cursor = 0; return; }
@@ -1161,7 +1177,13 @@
             }, 2000);
         };
 
-        return { checkWinStatus, monitorLotteryParticipation };
+        const checkWhenVisible = () => {
+            if (!globalThis.document?.hidden && Date.now() - lastCheckedAt >= Config.WIN_CHECK_INTERVAL) {
+                void checkWinStatus();
+            }
+        };
+
+        return { checkWinStatus, checkWhenVisible, monitorLotteryParticipation };
     })();
 
     // ==================== 模块：Keyword（关键字监控） ====================
@@ -1205,7 +1227,10 @@
         let keywordTimer = null;
         const startKeywordMonitor = () => {
             if (!Config.KEYWORD_MONITOR_ENABLED || keywordTimer) return;
+            let lastCheckedAt = 0;
             const check = async () => {
+                if (globalThis.document?.hidden) return;
+                lastCheckedAt = Date.now();
                 const matches = await fetchKeywordMatches();
                 let notified = 0;
                 const notifyNew = () => {
@@ -1226,6 +1251,11 @@
             };
             setTimeout(check, 3000);
             keywordTimer = setInterval(check, Config.KEYWORD_MONITOR_INTERVAL);
+            if (globalThis.document?.addEventListener) {
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden && Date.now() - lastCheckedAt >= Config.KEYWORD_MONITOR_INTERVAL) void check();
+                });
+            }
         };
 
         return { fetchKeywordMatches, matchKeyword, startKeywordMonitor };
@@ -1467,7 +1497,7 @@
                     const link = document.createElement('a');
                     link.href = URL.createObjectURL(blob);
                     try {
-                        link.download = `nodeseek-helper-v1-${new Date().toISOString().slice(0, 10)}.json`;
+                        link.download = `nodeseek-helper-v1-${Util.getToday()}.json`;
                         document.body.appendChild(link); link.click();
                     } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
                     status.textContent = '已生成配置备份。';
@@ -2808,17 +2838,20 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.8.5' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.8.6' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();
         Visited.markVisitedPostsOnPage();
-        const observer = new MutationObserver(Visited.markVisitedPostsOnPage);
+        const observer = new MutationObserver(records => {
+            if (records.some(record => !record.target.closest?.('.ns-sidebar'))) Visited.markVisitedPostsOnPage();
+        });
         observer.observe(document.body, { childList: true, subtree: true });
         await Checkin.doCheckin();
         WinCheck.monitorLotteryParticipation();
         setTimeout(WinCheck.checkWinStatus, 5000);
         setInterval(WinCheck.checkWinStatus, Config.WIN_CHECK_INTERVAL);
+        document.addEventListener('visibilitychange', WinCheck.checkWhenVisible);
         Keyword.startKeywordMonitor();
         setTimeout(async () => {
             const toggleBtn = Sidebar.createToggleButton();

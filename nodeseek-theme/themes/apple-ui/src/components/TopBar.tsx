@@ -364,8 +364,8 @@ export function TopBar({
     try {
       const res = await apiAttendance(random);
       if (res.success) {
-        if (user) markCheckedInToday(user.member_id);
-        setCheckedInToday(true);
+        if (user) markCheckedInToday(user.member_id, res.dateKey);
+        setCheckedInToday(hasCheckedInToday(user?.member_id));
         onToast(res.message || `签到成功${res.gain ? `，获得 ${res.gain} 鸡腿` : ''}`, 'success');
         if (typeof res.current === 'number') {
           onUpdateUser({ coin: res.current });
@@ -374,8 +374,8 @@ export function TopBar({
         }
       } else {
         if (user && res.alreadyCheckedIn) {
-          markCheckedInToday(user.member_id);
-          setCheckedInToday(true);
+          markCheckedInToday(user.member_id, res.dateKey);
+          setCheckedInToday(hasCheckedInToday(user?.member_id));
         }
         onToast(res.message || '今天已经签到过了', 'default');
       }

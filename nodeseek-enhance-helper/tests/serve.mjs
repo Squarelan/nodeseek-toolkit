@@ -10,6 +10,9 @@ const files = new Map([
         .map(name => [`/${name}`, [name, 'text/javascript']]),
     ['/helper.user.js', ['../nodeseek-enhance-helper.user.js', 'text/javascript']]
 ]);
+for (const [theme, sheets] of Object.entries({ 'apple-ui': ['tokens', 'shell'], 'modern-board': ['tokens', 'overlays', 'workbench'], tg: ['tokens', 'overlays', 'tg'] })) {
+    for (const sheet of sheets) files.set(`/theme/${theme}/${sheet}.css`, [`../../nodeseek-theme/themes/${theme}/src/styles/${sheet}.css`, 'text/css']);
+}
 
 const server = createServer(async (request, response) => {
     const path = new URL(request.url, 'http://127.0.0.1').pathname;
@@ -17,7 +20,7 @@ const server = createServer(async (request, response) => {
         response.writeHead(204).end();
         return;
     }
-    const file = files.get(path);
+    const file = /^\/categories\/helper-fixture(?:\/page-\d+)?$/.test(path) ? files.get('/fixture.html') : files.get(path);
     if (!file || request.method !== 'GET') {
         response.writeHead(404).end('Not found');
         return;

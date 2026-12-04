@@ -391,7 +391,6 @@
         .ns-history-row a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ns-accent); }
         .ns-history-row small { color: var(--ns-text-2); }
         .ns-sidebar .ns-form-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-        .ns-sidebar .ns-form-actions button:disabled { opacity: 0.5; cursor: default; }
         .ns-sidebar .ns-form-status { display: block; color: var(--ns-text-2); }
         .ns-sidebar .ns-form-status:not(:empty) { margin-top: 6px; }
         .ns-sidebar textarea.ns-input { display: block; resize: vertical; }
@@ -496,20 +495,29 @@
         .ns-tag.fuzzy { --tag-bg: var(--ns-teal-soft); --tag-fg: var(--ns-teal); }
 
         .ns-lottery-time { font-size: 10px; color: var(--ns-amber); padding-left: 22px; }
-        .ns-empty { text-align: center; padding: 14px 10px; color: var(--ns-text-3); font-size: 10px; }
+        .ns-sidebar .ns-empty { text-align: center; padding: 14px 10px; color: var(--ns-text-3); font-size: 10px; }
         .ns-loading { color: var(--ns-accent); }
 
         /* ===== 面板控件 ===== */
         .ns-panel { padding: 10px 12px; }
-        .ns-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-        .ns-panel .ns-row:last-child { margin-bottom: 0; }
+        .ns-sidebar .ns-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+        .ns-sidebar .ns-auto-page-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .ns-sidebar .ns-panel .ns-row:last-child { margin-bottom: 0; }
         .ns-timer { font-size: 12px; font-weight: 600; color: var(--ns-accent); font-variant-numeric: tabular-nums; }
-        .ns-btn {
+        .ns-sidebar .ns-btn {
             appearance: none;
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 28px;
+            flex-shrink: 0;
             border: none;
             cursor: pointer;
-            padding: 5px 10px;
+            padding: 0 10px;
             font-size: 11px;
+            line-height: 16px;
+            white-space: nowrap;
             font-weight: 500;
             font-family: inherit;
             border-radius: 8px;
@@ -518,13 +526,18 @@
             box-shadow: 0 0 0 0.5px var(--ns-border);
             transition: background 150ms, opacity 150ms;
         }
-        .ns-btn:hover { background: var(--ns-active-bg); }
-        .ns-btn.green { background: var(--ns-accent); color: #fff; box-shadow: none; }
-        .ns-btn.red { background: var(--ns-danger); color: #fff; box-shadow: none; }
-        .ns-btn.green:hover, .ns-btn.red:hover { opacity: 0.85; background: var(--ns-accent); }
-        .ns-btn.red:hover { background: var(--ns-danger); }
+        .ns-sidebar .ns-btn:hover:not(:disabled) { background: var(--ns-active-bg); }
+        .ns-sidebar .ns-btn.green { background: var(--ns-accent); color: #fff; box-shadow: none; }
+        .ns-sidebar .ns-btn.red { background: var(--ns-danger); color: #fff; box-shadow: none; }
+        .ns-sidebar .ns-btn.green:hover:not(:disabled), .ns-sidebar .ns-btn.red:hover:not(:disabled) { opacity: 0.85; }
+        .ns-sidebar .ns-btn.green:hover:not(:disabled) { background: var(--ns-accent); }
+        .ns-sidebar .ns-btn.red:hover:not(:disabled) { background: var(--ns-danger); }
+        .ns-sidebar .ns-btn:active:not(:disabled) { transform: scale(.97); }
+        .ns-sidebar .ns-btn:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+        .ns-sidebar button:focus-visible, .ns-toggle-btn:focus-visible,
+        .ns-helper-reply-menu :is(summary, button):focus-visible { outline: 2px solid var(--ns-accent); outline-offset: 2px; }
         .ns-info { font-size: 10px; color: var(--ns-text-2); }
-        .ns-input {
+        .ns-sidebar .ns-input {
             width: 100%;
             padding: 6px 9px;
             font-size: 11px;
@@ -537,15 +550,15 @@
             color: var(--ns-text);
             transition: border-color 150ms, box-shadow 150ms;
         }
-        .ns-input:focus {
+        .ns-sidebar .ns-input:focus {
             outline: none;
             border-color: var(--ns-accent);
             box-shadow: 0 0 0 3px var(--ns-accent-soft);
         }
-        .ns-input.small { width: 56px; text-align: center; }
-        .ns-input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
-        .ns-input[type="number"]::-webkit-outer-spin-button,
-        .ns-input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .ns-sidebar .ns-input.small { width: 56px; text-align: center; }
+        .ns-sidebar .ns-input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+        .ns-sidebar .ns-input[type="number"]::-webkit-outer-spin-button,
+        .ns-sidebar .ns-input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         .ns-label { font-size: 10px; color: var(--ns-text-2); margin-bottom: 3px; display: flex; align-items: center; gap: 5px; }
         .ns-group { margin-bottom: 10px; }
         .ns-group:last-child { margin-bottom: 0; }
@@ -953,10 +966,16 @@
 
     // ==================== 模块：WinCheck（中奖检测） ====================
     const WinCheck = (() => {
+        let cursor = 0, checking = false;
         const checkWinStatus = async () => {
+            if (checking) return;
             const participated = GM_getValue(Config.WIN_CHECK_KEY) || {};
-            const postIds = Object.keys(participated).filter(id => !participated[id].won).slice(0, 2);
-            for (const postId of postIds) {
+            const candidates = Object.keys(participated).filter(id => !participated[id].won && !participated[id].ended);
+            if (!candidates.length) { cursor = 0; return; }
+            const postIds = Array.from({ length: Math.min(2, candidates.length) }, (_, i) => candidates[(cursor + i) % candidates.length]);
+            cursor = (cursor + postIds.length) % candidates.length;
+            checking = true;
+            try { for (const postId of postIds) {
                 try {
                     const res = await fetch(`https://www.nodeseek.com/post-${postId}.html`, { credentials: 'include' });
                     if (!res.ok) continue;
@@ -969,10 +988,10 @@
                             participated[postId].won = true;
                             Util.notify('🎉 恭喜中奖！', `您在「${Util.truncate(participated[postId].title, 20)}」中奖了！`);
                         }
-                        GM_setValue(Config.WIN_CHECK_KEY, participated);
+                        GM_setValue(Config.WIN_CHECK_KEY, { ...(GM_getValue(Config.WIN_CHECK_KEY) || {}), [postId]: participated[postId] });
                     }
                 } catch {}
-            }
+            } } finally { checking = false; }
         };
 
         const monitorLotteryParticipation = () => {
@@ -995,23 +1014,18 @@
 
     // ==================== 模块：Keyword（关键字监控） ====================
     const Keyword = (() => {
-        let notifiedToday = null;
-
         const getNotifiedPosts = () => {
-            if (notifiedToday?.date === Util.getToday()) return notifiedToday.posts;
             try {
                 const data = GM_getValue(Config.KEYWORD_NOTIFIED_KEY);
-                if (data?.date === Util.getToday()) { notifiedToday = data; return data.posts; }
+                if (data?.date === Util.getToday() && data.posts && typeof data.posts === 'object') return data.posts;
             } catch {}
-            notifiedToday = { date: Util.getToday(), posts: {} };
-            return notifiedToday.posts;
+            return {};
         };
 
         const markPostNotified = (postId) => {
             const posts = getNotifiedPosts();
             posts[postId] = 1;
-            notifiedToday = { date: Util.getToday(), posts };
-            GM_setValue(Config.KEYWORD_NOTIFIED_KEY, notifiedToday);
+            GM_setValue(Config.KEYWORD_NOTIFIED_KEY, { date: Util.getToday(), posts });
         };
 
         const matchKeyword = (title, exactList, fuzzyList) => {
@@ -1041,12 +1055,19 @@
             if (!Config.KEYWORD_MONITOR_ENABLED || keywordTimer) return;
             const check = async () => {
                 const matches = await fetchKeywordMatches();
-                const newMatches = matches.filter(m => !m.notified).slice(0, 3);
-                for (const m of newMatches) {
-                    Util.notify(`🔍 ${m.keyword}`, Util.truncate(m.title, 30), () => window.open(m.url, '_blank'));
-                    markPostNotified(m.id);
-                }
-                if (newMatches.length && Sidebar.getInstance()) {
+                let notified = 0;
+                const notifyNew = () => {
+                    for (const m of matches) {
+                        if (notified >= 3) break;
+                        if (getNotifiedPosts()[m.id]) continue;
+                        Util.notify(`🔍 ${m.keyword}`, Util.truncate(m.title, 30), () => window.open(m.url, '_blank'));
+                        markPostNotified(m.id);
+                        notified++;
+                    }
+                };
+                if (navigator.locks) await navigator.locks.request('ns-helper-keyword-notification', notifyNew);
+                else notifyNew();
+                if (notified && Sidebar.getInstance()) {
                     const card = Sidebar.getInstance().querySelector('.ns-card.keyword');
                     if (card) Sidebar.renderKeywordCard(card, await fetchKeywordMatches());
                 }
@@ -1061,61 +1082,119 @@
     // ==================== 模块：AutoPage（自动翻页） ====================
     const AutoPage = (() => {
         let autoPageTimer = null, autoPageCountdown = 0, autoPageRunning = false;
+        let intervalSeconds = Config.AUTO_PAGE_INTERVAL, navigating = false;
+        const sessionKey = 'ns-helper-auto-page';
 
         const normalizeInterval = seconds => Number.isFinite(seconds)
             ? Math.max(10, Math.min(300, Math.round(seconds))) : Config.AUTO_PAGE_INTERVAL;
         const getAutoPageInterval = () => normalizeInterval(Store.getSetting('autoPageInterval', Config.AUTO_PAGE_INTERVAL));
 
+        const listRoute = url => {
+            const match = /^(\/(?:categories\/[^/]+|award))?(?:\/page-([1-9]\d*))?\/?$/.exec(url.pathname);
+            return match && !url.hash ? { base: match[1] || '', page: Number(match[2] || 1) } : null;
+        };
+        const nextAction = () => {
+            const route = listRoute(new URL(location.href));
+            if (!route) return { reason: '仅在帖子列表中可用' };
+            const more = document.querySelector('#ns-apple-root .ns-load-more, #ns-board-root .wb-stream-more, #ns-tg-root .tg-list-more');
+            if (more) {
+                const button = more.querySelector('button');
+                if (button) return { button, loading: button.disabled };
+                if (/已到达底部|已到底部|已加载全部/.test(more.textContent)) return { reason: '已到最后一页' };
+                return { loading: true };
+            }
+            const pager = document.querySelector('.nsk-pager, .pagination');
+            for (const link of document.querySelectorAll('a.next[href], a[rel="next"][href], .nsk-pager a[href], .pagination a[href]')) {
+                if (link.closest('.disabled, [aria-disabled="true"]')) continue;
+                const url = new URL(link.href, location.href), next = listRoute(url);
+                if (url.origin === location.origin && next?.base === route.base && next.page === route.page + 1) {
+                    if (!url.search) url.search = location.search;
+                    return { href: url.href };
+                }
+            }
+            if (pager) return { reason: '已到最后一页' };
+            return { href: `${location.origin}${route.base}/page-${route.page + 1}${location.search}` };
+        };
+        const rememberRunning = running => {
+            try {
+                if (running) sessionStorage.setItem(sessionKey, String(intervalSeconds));
+                else sessionStorage.removeItem(sessionKey);
+            } catch { /* Storage may be disabled; this page can still run its timer. */ }
+        };
         const goToNextPage = () => {
-            // 1) 显式的「下一页」链接（原站/主题均可能渲染）
-            const next = document.querySelector('a.next, a[rel="next"], .pagination a.next, .nsk-pager .next');
-            if (next?.href) { location.href = next.href; return; }
-            // 2) NodeSeek 路径分页 /page-{n}（原站与主题通用，主题 SPA 下经整页跳转同样有效）
-            const path = location.pathname;
-            const pm = path.match(/\/page-(\d+)\/?$/);
-            if (pm) {
-                location.href = location.origin + path.replace(/\/page-(\d+)\/?$/, `/page-${+pm[1] + 1}`) + location.search;
-                return;
+            if (navigating) return;
+            const action = nextAction();
+            if (action.reason) { stopAutoPage(); return; }
+            if (action.loading) { updateAutoPageUI(); return; }
+            if (action.button) {
+                action.button.click();
+                autoPageCountdown = intervalSeconds;
+            } else {
+                navigating = true;
+                clearInterval(autoPageTimer); autoPageTimer = null;
+                location.href = action.href;
             }
-            // 3) 列表页（首页 / 版块 / 精品）追加 /page-2
-            if (path === '/' || path.startsWith('/categories/') || path === '/award' || path.startsWith('/award/')) {
-                const base = path === '/' ? '' : (path.endsWith('/') ? path.slice(0, -1) : path);
-                location.href = location.origin + base + '/page-2' + location.search;
-                return;
-            }
-            // 4) ?page= 查询参数分页（兜底，保留原版逻辑）
-            const url = location.href, match = url.match(/[?&]page=(\d+)/);
-            location.href = match ? url.replace(/([?&]page=)\d+/, `$1${+match[1]+1}`) : (url.includes('?') ? url+'&page=2' : url+'?page=2');
+            updateAutoPageUI();
         };
 
         const updateAutoPageUI = () => {
-            const timer = document.querySelector('.ns-timer');
-            const startBtn = document.querySelector('.ns-btn.start');
-            const stopBtn = document.querySelector('.ns-btn.stop');
-            if (timer) { timer.textContent = autoPageRunning ? `${autoPageCountdown}s` : '停止'; timer.style.color = autoPageRunning ? 'var(--ns-accent)' : 'var(--ns-text-3)'; }
-            if (startBtn) startBtn.style.display = autoPageRunning ? 'none' : 'inline-block';
-            if (stopBtn) stopBtn.style.display = autoPageRunning ? 'inline-block' : 'none';
+            const action = nextAction();
+            if (action.reason && autoPageRunning) { stopAutoPage(); return; }
+            const timer = document.querySelector('.ns-sidebar .ns-timer');
+            const startBtn = document.querySelector('.ns-sidebar .ns-btn.start');
+            const stopBtn = document.querySelector('.ns-sidebar .ns-btn.stop');
+            const nextBtn = document.querySelector('.ns-sidebar .ns-btn.next');
+            if (timer) {
+                const text = autoPageRunning ? navigating ? '跳转中…' : `${autoPageCountdown}s` : '停止';
+                if (timer.textContent !== text) timer.textContent = text;
+                timer.style.color = autoPageRunning ? 'var(--ns-accent)' : 'var(--ns-text-3)';
+            }
+            if (startBtn) startBtn.style.display = autoPageRunning ? 'none' : 'inline-flex';
+            if (stopBtn) stopBtn.style.display = autoPageRunning ? 'inline-flex' : 'none';
+            for (const button of [startBtn, nextBtn]) if (button) {
+                button.disabled = !!action.reason || !!action.loading || navigating;
+                button.title = action.reason || (action.loading ? '正在加载列表' : '');
+            }
         };
 
         const startAutoPage = (interval) => {
             if (autoPageRunning) return;
+            if (nextAction().reason) { rememberRunning(false); updateAutoPageUI(); return; }
             autoPageRunning = true;
-            autoPageCountdown = interval === undefined ? getAutoPageInterval() : normalizeInterval(interval);
+            intervalSeconds = interval === undefined ? getAutoPageInterval() : normalizeInterval(interval);
+            autoPageCountdown = intervalSeconds;
+            rememberRunning(true);
             autoPageTimer = setInterval(() => {
-                autoPageCountdown--;
+                autoPageCountdown = Math.max(0, autoPageCountdown - 1);
                 updateAutoPageUI();
-                if (autoPageCountdown <= 0) goToNextPage();
+                if (autoPageRunning && autoPageCountdown <= 0) goToNextPage();
             }, 1000);
             updateAutoPageUI();
         };
 
         const stopAutoPage = () => {
             autoPageRunning = false;
+            navigating = false;
+            rememberRunning(false);
             if (autoPageTimer) { clearInterval(autoPageTimer); autoPageTimer = null; }
             updateAutoPageUI();
         };
 
-        return { normalizeInterval, getAutoPageInterval, goToNextPage, startAutoPage, stopAutoPage };
+        const install = () => {
+            let saved;
+            try { saved = sessionStorage.getItem(sessionKey); } catch {}
+            if (saved !== null && saved !== undefined) startAutoPage(normalizeInterval(Number(saved)));
+            else if (Config.AUTO_PAGE_ENABLED) startAutoPage();
+            else updateAutoPageUI();
+            let timer = 0;
+            const schedule = () => { if (!timer) timer = setTimeout(() => { timer = 0; updateAutoPageUI(); }, 100); };
+            new MutationObserver(records => {
+                if (records.some(record => !record.target.closest?.('.ns-sidebar'))) schedule();
+            }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'href'] });
+            window.addEventListener('popstate', schedule);
+            window.addEventListener('hashchange', schedule);
+        };
+        return { normalizeInterval, getAutoPageInterval, goToNextPage, startAutoPage, stopAutoPage, install };
     })();
 
     // ==================== 模块：ConfigBackup（本地配置备份） ====================
@@ -2087,6 +2166,7 @@
         let position = Store.getSetting('sidebarPosition', null);
         if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) position = null;
         const getInstance = () => sidebarInstance;
+        const isVisible = sidebar => !sidebar.classList.contains('ns-hidden') && getComputedStyle(sidebar).display !== 'none';
 
         // 入口保存视口坐标；面板根据实际缩放尺寸选择展开方向，始终留在可视区域。
         const layoutPosition = () => {
@@ -2207,7 +2287,7 @@
         const showForHover = () => {
             hoverOpenTimer = null;
             const sidebar = getInstance();
-            if (dragState || !pointerInside || !sidebar || !sidebar.classList.contains('ns-hidden')) return;
+            if (dragState || !pointerInside || !sidebar || isVisible(sidebar)) return;
             sidebar.classList.remove('ns-hidden');
             sidebar.classList.add('ns-force-show');
             layoutPosition();
@@ -2233,7 +2313,7 @@
             btn.addEventListener('mouseenter', () => {
                 pointerInside = true;
                 clearHoverTimers();
-                if (sidebar.classList.contains('ns-hidden')) hoverOpenTimer = setTimeout(showForHover, 150);
+                if (!isVisible(sidebar)) hoverOpenTimer = setTimeout(showForHover, 150);
             });
             const onLeave = () => { pointerInside = false; scheduleHoverCollapse(); };
             btn.addEventListener('mouseleave', onLeave);
@@ -2265,6 +2345,7 @@
         const createToggleButton = () => {
             document.querySelector('.ns-toggle-btn')?.remove();
             const btn = document.createElement('button');
+            btn.type = 'button';
             btn.className = 'ns-toggle-btn';
             btn.textContent = '📌 助手';
             btn.title = `拖动移动 / 悬浮预览 / 点击固定${Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''}`;
@@ -2273,18 +2354,18 @@
                 clearHoverTimers();
                 const sidebar = document.querySelector('.ns-sidebar');
                 if (sidebar) {
-                    const isVisible = !sidebar.classList.contains('ns-hidden');
-                    if (isVisible && peekOpen) {
+                    const visible = isVisible(sidebar);
+                    if (visible && peekOpen) {
                         // 悬浮预览中点击 → 固定打开
                         peekOpen = false;
                         Store.setSidebarVisible(true);
                         return;
                     }
-                    const toShow = !isVisible;
-                    sidebar.classList.toggle('ns-hidden', isVisible);
+                    const toShow = !visible;
+                    sidebar.classList.toggle('ns-hidden', visible);
                     sidebar.classList.toggle('ns-force-show', toShow);
                     if (toShow) layoutPosition();
-                    btn.classList.toggle('active', isVisible);
+                    btn.classList.toggle('active', visible);
                     Store.setSidebarVisible(toShow);
                     if (!toShow) peekOpen = false;
                 }
@@ -2309,10 +2390,10 @@
                         <div class="ns-panel">
                             <div class="ns-row">
                                 <span class="ns-timer">停止</span>
-                                <div>
-                                    <button class="ns-btn green start">启动</button>
-                                    <button class="ns-btn red stop" style="display:none">停止</button>
-                                    <button class="ns-btn blue next">下页</button>
+                                <div class="ns-auto-page-actions">
+                                    <button type="button" class="ns-btn green start">启动</button>
+                                    <button type="button" class="ns-btn red stop" style="display:none">停止</button>
+                                    <button type="button" class="ns-btn blue next">下页</button>
                                 </div>
                             </div>
                             <div class="ns-row">
@@ -2330,18 +2411,18 @@
                                 <div class="ns-label">界面缩放</div>
                                 <div class="ns-row" style="margin-bottom:0">
                                     <div class="ns-zoom-controls">
-                                        <button class="ns-zoom-btn" id="ns-zoom-down">−</button>
+                                        <button type="button" class="ns-zoom-btn" id="ns-zoom-down">−</button>
                                         <span class="ns-zoom-value" id="ns-zoom-value">${scale}%</span>
-                                        <button class="ns-zoom-btn" id="ns-zoom-up">+</button>
+                                        <button type="button" class="ns-zoom-btn" id="ns-zoom-up">+</button>
                                     </div>
-                                    <button class="ns-btn blue" id="ns-zoom-reset" style="font-size:8px;padding:2px 4px">重置</button>
+                                    <button type="button" class="ns-btn blue" id="ns-zoom-reset">重置</button>
                                 </div>
                             </div>
                             <div class="ns-group">
                                 <div class="ns-label">面板位置</div>
                                 <div class="ns-row" style="margin-bottom:0">
                                     <span class="ns-info">拖动「📌 助手」可移动</span>
-                                    <button class="ns-btn blue" id="ns-position-reset">重置位置</button>
+                                    <button type="button" class="ns-btn blue" id="ns-position-reset">重置位置</button>
                                 </div>
                             </div>
                             <div class="ns-group">
@@ -2352,7 +2433,7 @@
                                 <div class="ns-label"><span class="ns-tag fuzzy">模糊</span>关键字</div>
                                 <input type="text" class="ns-input" id="ns-kw-fuzzy" value="${Util.escapeHtml(kw.fuzzy.join(', '))}" placeholder="优惠, 免费">
                             </div>
-                            <button class="ns-btn green" id="ns-save-kw" style="width:100%;margin-top:4px">保存关键字</button>
+                            <button type="button" class="ns-btn green" id="ns-save-kw" style="width:100%;margin-top:4px">保存关键字</button>
                             <div class="ns-group"><label><input type="checkbox" id="ns-show-profile-stats"> 显示作者资料统计</label></div>
                         </div>
                     </div>
@@ -2528,14 +2609,14 @@
             const body = card.querySelector('.ns-card-body');
             if (!items?.length) {
                 const kw = Store.getKeywords(), all = [...kw.exact, ...kw.fuzzy].join(', ');
-                body.innerHTML = `<div class="ns-empty">暂无匹配<br><span style="font-size:8px;color:#bbb">${Util.truncate(all, 25)}</span></div>`;
+                body.innerHTML = `<div class="ns-empty">暂无匹配<br><span style="font-size:8px;color:#bbb">${Util.escapeHtml(Util.truncate(all, 25))}</span></div>`;
                 return;
             }
             body.innerHTML = items.slice(0, 6).map(i => `
                 <div class="ns-item ns-keyword-match ${i.visited?'visited':''}" data-id="${i.id}">
                     <a href="${Util.escapeHtml(i.url)}" title="${Util.escapeHtml(i.title)}">
                         <div class="ns-item-row">
-                            <span class="ns-tag ${i.matchType}">${i.tag}</span>
+                            <span class="ns-tag ${i.matchType}">${Util.escapeHtml(i.tag)}</span>
                             <span class="ns-title">${Util.escapeHtml(i.title)}</span>
                             ${i.visited?'<span class="ns-visited-mark">[已浏览]</span>':''}
                         </div>
@@ -2602,8 +2683,8 @@
             ReplyTemplates.installMenu();
             PostPreview.install();
             ProfileStats.install();
+            AutoPage.install();
             await Sidebar.loadSidebarData(sidebar);
-            if (Config.AUTO_PAGE_ENABLED) AutoPage.startAutoPage();
         }, 500);
     };
 

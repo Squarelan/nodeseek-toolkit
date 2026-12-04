@@ -344,11 +344,11 @@ export function hasCheckedInToday(uid?: number): boolean {
   return raw[String(uid)] === getBeijingDateKey();
 }
 
-export function markCheckedInToday(uid?: number): void {
-  if (!uid) return;
+export function markCheckedInToday(uid?: number, dateKey = getBeijingDateKey()): void {
+  if (!uid || dateKey !== getBeijingDateKey()) return;
   const raw = gmGet<unknown>(kCheckinDate(), {});
   const map: Record<string, string> = isPlainRecord(raw) ? { ...(raw as Record<string, string>) } : {};
-  map[String(uid)] = getBeijingDateKey();
+  map[String(uid)] = dateKey;
   gmSet(kCheckinDate(), map);
   checkinListeners.forEach((cb) => {
     try {

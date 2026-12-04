@@ -85,7 +85,7 @@ export function useAutoCheckin({
         if (cancelled) return;
 
         if (res.success) {
-          markCheckedInToday(uid);
+          markCheckedInToday(uid, res.dateKey);
           lastFailedRef.current = null;
           if (typeof res.current === 'number') {
             onUpdateUserRef.current({ coin: res.current });
@@ -103,7 +103,7 @@ export function useAutoCheckin({
           );
         } else if (res.alreadyCheckedIn) {
           // Silently sync local check-in state so all check-in buttons reflect "今日已签"
-          markCheckedInToday(uid);
+          markCheckedInToday(uid, res.dateKey);
           lastFailedRef.current = null;
         } else {
           lastFailedRef.current = { uid, dateKey: todayKey, ts: Date.now() };

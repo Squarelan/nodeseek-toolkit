@@ -337,7 +337,7 @@ export function Spotlight({
                 try {
                   const res = await apiAttendance(true);
                   if (res.success || res.alreadyCheckedIn) {
-                    markCheckedInToday(user.member_id);
+                    markCheckedInToday(user.member_id, res.dateKey);
                   }
                   if (typeof res.current === 'number') {
                     onUpdateUser({ coin: res.current });

@@ -15,7 +15,8 @@ import type {
   NsTodayProgress,
 } from '../../types/nodeseek';
 import { seedFromSpaceProfile, seedUserBadge } from '../user-badges';
-import { cacheGet, cacheSet, dedupeInflight, fetchDoc, fetchJson, invalidateCache } from './client';
+import { getBeijingDateKey } from '../storage';
+import { cacheGet, dedupeInflight, fetchDoc, fetchJson, invalidateCache } from './client';
 
 function toFiniteNumber(val: unknown): number | undefined {
   if (val === undefined || val === null || val === '') return undefined;
@@ -48,12 +49,11 @@ export async function apiUserInfo(uid: number, force = false): Promise<NsSpacePr
       >(`/api/account/getInfo/${uid}?readme=1`);
       const p = res.detail || res.data || (res.member_id ? (res as NsSpaceProfile) : null);
       if (p) {
-        cacheSet(key, p, 90_000);
         seedFromSpaceProfile(p);
       }
       return p || null;
     },
-    { bypass: force }
+    { bypass: force, ttlMs: 90_000 }
   );
 }
 
@@ -78,10 +78,9 @@ export async function apiUserDiscussions(
         `/api/content/list-discussions?uid=${uid}&page=${page}`
       );
       const list = res.discussions || [];
-      cacheSet(key, list, 60_000);
       return list;
     },
-    { bypass: force }
+    { bypass: force, ttlMs: 60_000 }
   );
 }
 
@@ -106,10 +105,9 @@ export async function apiUserComments(
         `/api/content/list-comments?uid=${uid}&page=${page}`
       );
       const list = res.comments || [];
-      cacheSet(key, list, 60_000);
       return list;
     },
-    { bypass: force }
+    { bypass: force, ttlMs: 60_000 }
   );
 }
 
@@ -130,10 +128,9 @@ export async function apiUserCollections(page = 1, force = false): Promise<NsSpa
         `/api/statistics/list-collection?page=${page}`
       );
       const list = res.collections || [];
-      cacheSet(key, list, 60_000);
       return list;
     },
-    { bypass: force }
+    { bypass: force, ttlMs: 60_000 }
   );
 }
 
@@ -167,7 +164,8 @@ const ALREADY_CHECKED_IN_RX = /已.*签|重复|completed|already|今天.*签|请
 
 export async function apiAttendance(
   random: boolean
-): Promise<{ success: boolean; alreadyCheckedIn?: boolean; message?: string; gain?: number; current?: number }> {
+): Promise<{ success: boolean; alreadyCheckedIn?: boolean; message?: string; gain?: number; current?: number; dateKey: string }> {
+  const dateKey = getBeijingDateKey();
   const res = await fetch(`/api/attendance?random=${random ? 'true' : 'false'}`, {
     method: 'POST',
     credentials: 'same-origin',
@@ -193,6 +191,7 @@ export async function apiAttendance(
 
   if (res.ok && body) {
     return {
+      dateKey,
       success: Boolean(body.success),
       alreadyCheckedIn: !body.success && alreadyCheckedIn,
       message: msg || (body.success ? '签到成功' : '今天已经签到过了'),
@@ -204,6 +203,7 @@ export async function apiAttendance(
   // NodeSeek returns HTTP 500 with JSON `{ success: false, message: "今天已完成签到，请勿重复操作" }` when already checked in!
   if (alreadyCheckedIn) {
     return {
+      dateKey,
       success: false,
       alreadyCheckedIn: true,
       message: msg || '今天已经签到过了',
@@ -212,6 +212,7 @@ export async function apiAttendance(
 
   if (msg) {
     return {
+      dateKey,
       success: false,
       message: msg,
     };
@@ -459,10 +460,9 @@ export async function fetchProvidersPage(force = false): Promise<NsProviderItem[
     async () => {
       const { doc } = await fetchDoc('/providers');
       const items = parseProvidersFromDoc(doc);
-      cacheSet(key, items, 120_000);
       return items;
     },
-    { bypass: force }
+    { bypass: force, ttlMs: 120_000 }
   );
 }
 
@@ -490,10 +490,9 @@ export async function fetchFriendsPage(force = false): Promise<NsFriendItem[]> {
     async () => {
       const { doc } = await fetchDoc('/friends');
       const items = parseFriendsFromDoc(doc);
-      cacheSet(key, items, 120_000);
       return items;
     },
-    { bypass: force }
+    { bypass: force, ttlMs: 120_000 }
   );
 }
 
@@ -558,7 +557,10 @@ export async function apiSearchMemberCards(query: string, force = false): Promis
     const cached = cacheGet<NsMemberCardItem[]>(cacheKey);
     if (cached) return cached;
   }
+  return dedupeInflight(cacheKey, () => fetchMemberCards(trimmed, force), { bypass: force, ttlMs: 60_000 });
+}
 
+async function fetchMemberCards(trimmed: string, force: boolean): Promise<NsMemberCardItem[]> {
   const mapList = (list: NsFanMember[]): NsMemberCardItem[] =>
     list.map((m) => {
       if (m.member_id) {
@@ -593,7 +595,6 @@ export async function apiSearchMemberCards(query: string, force = false): Promis
     if (mount) {
       const domCards = parseMemberCardsFromDoc(document);
       if (domCards.length > 0) {
-        cacheSet(cacheKey, domCards, 60_000);
         return domCards;
       }
     }
@@ -608,7 +609,6 @@ export async function apiSearchMemberCards(query: string, force = false): Promis
     }>(`/api/account/find/${encodeURIComponent(trimmed)}`);
     const list = res.memberList || res.data || [];
     const mapped = mapList(list);
-    cacheSet(cacheKey, mapped, 60_000);
     return mapped;
   };
 
@@ -621,7 +621,6 @@ export async function apiSearchMemberCards(query: string, force = false): Promis
       if (matchesInitialSsrQuery) {
         const domCards = parseMemberCardsFromDoc(document);
         if (domCards.length > 0) {
-          cacheSet(cacheKey, domCards, 60_000);
           return domCards;
         }
       }

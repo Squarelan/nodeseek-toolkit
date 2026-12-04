@@ -644,7 +644,7 @@
   height: 38px;
   border-radius: 999px;
   background: var(--tg-input-bg);
-  border: 1.5px solid transparent;
+  border: 1px solid var(--ns-border-control);
   padding: 0 10px 0 12px;
   display: flex;
   align-items: center;
@@ -827,15 +827,18 @@
   background: var(--tg-input-bg);
 }
 
-#ns-tg-root .tg-sort-seg {
+#ns-tg-root .tg-sort-seg,
+#ns-tg-root .ns-seg-inline {
   display: inline-flex;
+  border: 1px solid var(--ns-border-control);
   background: var(--tg-input-bg);
   border-radius: 8px;
   padding: 2px;
   gap: 2px;
 }
 
-#ns-tg-root .tg-sort-btn {
+#ns-tg-root .tg-sort-btn,
+#ns-tg-root .ns-seg-inline-btn {
   height: 22px;
   padding: 0 8px;
   border-radius: 6px;
@@ -844,11 +847,25 @@
   color: var(--tg-ink-3);
 }
 
-#ns-tg-root .tg-sort-btn.is-active {
+#ns-tg-root .tg-sort-btn.is-active,
+#ns-tg-root .ns-seg-inline-btn.is-active {
   background: var(--tg-sidebar-bg);
   color: var(--tg-accent);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+#ns-tg-root .ns-seg-inline {
+  align-items: center;
+  min-width: 0;
+}
+
+#ns-tg-root .ns-seg-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  white-space: nowrap;
 }
 
 #ns-tg-root .tg-filter-stack {
@@ -2270,7 +2287,7 @@
 /* Docked ReplyComposer Adaptation for Telegram Bottom Bar */
 #ns-tg-root .tg-composer-wrap {
   background: var(--tg-header-bg);
-  border-top: 1px solid var(--tg-header-border);
+  border-top: 1px solid var(--ns-border-control);
   z-index: 4;
 }
 
@@ -2285,7 +2302,6 @@
 #ns-tg-root .tg-composer-wrap .ns-composer-box {
   border-radius: 16px;
   background: var(--tg-input-bg);
-  border-color: transparent;
 }
 
 #ns-tg-root .tg-composer-wrap .ns-composer-box:focus-within {
@@ -2315,7 +2331,7 @@
   max-height: 140px;
   padding: 9px 14px;
   border-radius: 20px;
-  border: 1.5px solid transparent;
+  border: 1px solid var(--ns-border-control);
   background: var(--tg-input-bg);
   color: var(--tg-ink);
   font-size: 14px;

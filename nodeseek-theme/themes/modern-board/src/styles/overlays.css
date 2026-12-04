@@ -1716,7 +1716,7 @@
   background: var(--ns-bg-glass);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-top: 0.5px solid var(--ns-border-hairline);
+  border-top: 1px solid var(--ns-border-control);
 }
 
 .ns-composer-reply-bar {
@@ -1736,13 +1736,14 @@
 .ns-composer-box {
   background: var(--ns-bg-surface);
   border-radius: var(--ns-radius-lg);
-  box-shadow: 0 0 0 0.5px var(--ns-border-subtle);
+  border: 1px solid var(--ns-border-control);
   padding: 8px 10px;
-  transition: box-shadow 180ms ease;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .ns-composer-box:focus-within {
-  box-shadow: 0 0 0 1.5px var(--ns-accent);
+  border-color: var(--ns-accent);
+  box-shadow: 0 0 0 1px var(--ns-accent);
 }
 
 .ns-composer-textarea {
@@ -1769,7 +1770,7 @@
   gap: 8px;
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 0.5px solid var(--ns-border-hairline);
+  border-top: 1px solid var(--ns-border-control);
 }
 
 .ns-composer-tools {
@@ -1882,7 +1883,7 @@
   align-items: center;
   gap: 12px;
   padding: 14px 18px;
-  border-bottom: 0.5px solid var(--ns-border-hairline);
+  border-bottom: 1px solid var(--ns-border-control);
 }
 
 .ns-spotlight-input {
@@ -1901,7 +1902,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 9px 16px;
-  border-bottom: 0.5px solid var(--ns-border-hairline);
+  border-bottom: 1px solid var(--ns-border-control);
   background: var(--ns-bg-elevated);
 }
 
@@ -2172,11 +2173,25 @@
   transform: translateX(18px);
 }
 
+.ns-new-post-title {
+  border: 0;
+  border-bottom: 1px solid var(--ns-border-control);
+}
+
+.ns-new-post-editor {
+  border: 1px solid var(--ns-border-control);
+}
+
+.ns-new-post-title:focus,
+.ns-new-post-editor:focus {
+  border-color: var(--ns-accent);
+}
+
 .ns-input {
   height: 34px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 0.5px solid var(--ns-border-subtle);
+  border: 1px solid var(--ns-border-control);
   background: var(--ns-bg-elevated);
   font-size: 13.5px;
   outline: none;
@@ -2900,12 +2915,14 @@
   height: 30px;
   padding: 0 9px;
   border-radius: var(--ns-radius-pill);
+  border: 1px solid var(--ns-border-control);
   background: var(--ns-bg-seg-track);
   color: var(--ns-text-secondary);
   transition: background var(--ns-dur-fast) ease, box-shadow var(--ns-dur-fast) ease, width 200ms var(--ns-ease-seg);
 }
 
 .ns-inline-filter:focus-within {
+  border-color: var(--ns-accent);
   background: var(--ns-bg-surface);
   box-shadow: 0 0 0 1.5px var(--ns-accent);
   color: var(--ns-text-primary);

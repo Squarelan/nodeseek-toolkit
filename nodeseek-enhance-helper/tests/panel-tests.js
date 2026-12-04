@@ -37,7 +37,7 @@ document.querySelector('#run').addEventListener('click', async () => {
     };
     const fixture = async (options = {}) => {
         const session = options.session || crypto.randomUUID();
-        const url = new URL('/fixture.html', location.href);
+        const url = new URL('/categories/helper-fixture', location.href);
         Object.entries({ theme: 'apple-ui', mode: 'light', visible: 'false', motion: 'off', ...options, session })
             .forEach(([key, value]) => url.searchParams.set(key, value));
         await new Promise(resolve => {
@@ -105,6 +105,48 @@ document.querySelector('#run').addEventListener('click', async () => {
             });
         }
     }
+
+    for (const theme of ['apple-ui', 'modern-board', 'tg']) for (const themeCss of ['before', 'after']) {
+        await test(`${theme} 真实主题 CSS ${themeCss}：助手按钮保持紧凑且不污染主题`, async () => {
+            const { page } = await fixture({ theme, themeCss, visible: 'true' });
+            await until(() => page.document.documentElement.dataset.themeCssReady === 'true', '真实主题 CSS 未加载');
+            const controls = [...page.document.querySelectorAll('.ns-card.autopage button')];
+            for (const element of controls) {
+                element.style.display = 'inline-flex';
+                const css = page.getComputedStyle(element);
+                assert(element.getBoundingClientRect().height === 28, `${element.textContent} 高度被主题覆盖：${element.getBoundingClientRect().height}`);
+                assert(css.fontSize === '11px' && css.lineHeight === '16px' && css.whiteSpace === 'nowrap', `${element.textContent} 字体、行高或换行规则错误`);
+                assert(element.type === 'button', '助手按钮不能是隐式表单提交按钮');
+            }
+            assert(page.getComputedStyle(page.document.querySelector('#ns-backup-confirm')).cursor === 'not-allowed', '禁用按钮仍显示可点击光标');
+            const probe = page.document.createElement('button');
+            probe.className = 'ns-btn ns-btn-secondary'; probe.textContent = '主题按钮'; page.document.body.append(probe);
+            const css = page.getComputedStyle(probe);
+            assert(css.fontSize === '13px' && css.paddingTop === '0px', `助手污染主题按钮：${css.fontSize}/${css.paddingTop}`);
+            assert([...page.document.querySelectorAll('.ns-sidebar button')].every(button => button.type === 'button'), '存在未声明 type 的面板按钮');
+        });
+    }
+
+    await test('自动翻页在主题列表复用下页控件，在末页与帖子页禁用', async () => {
+        const { page } = await fixture({ theme: 'apple-ui', visible: 'true' });
+        const host = page.document.createElement('div'); host.id = 'ns-apple-root';
+        host.innerHTML = '<div class="ns-load-more"><button type="button">加载下一页</button></div>';
+        page.document.body.append(host);
+        let clicked = 0;
+        host.querySelector('button').onclick = () => clicked++;
+        const start = page.document.querySelector('.ns-btn.start'), next = page.document.querySelector('.ns-btn.next');
+        await until(() => !next.disabled, '列表下页入口未启用');
+        next.click();
+        assert(clicked === 1 && page.location.pathname === '/categories/helper-fixture', '没有复用主题加载控件');
+        start.click();
+        assert(page.document.querySelector('.ns-timer').textContent === '60s', '启动后未显示倒计时');
+        host.querySelector('.ns-load-more').textContent = '已到达底部';
+        await until(() => next.disabled && start.disabled && page.document.querySelector('.ns-timer').textContent === '停止', '末页没有停止并禁用入口');
+        host.remove();
+        page.history.replaceState(null, '', '/post-123-1.html');
+        page.dispatchEvent(new page.PopStateEvent('popstate'));
+        await until(() => next.disabled && next.title.includes('列表'), '帖子页仍允许错误翻页');
+    });
 
     await test('长标题保留原文，由可用宽度决定省略', async () => {
         const { page } = await fixture({ visible: 'true' });
@@ -418,6 +460,21 @@ document.querySelector('#run').addEventListener('click', async () => {
         pointer(page, page, 'pointermove', 260, 210);
         pointer(page, page, 'pointerup', 260, 210);
         assert(Math.abs(button.getBoundingClientRect().left - 250) <= 1, '其他指针的捕获结束中断了当前拖动');
+    });
+
+    await test('窄屏保留展开偏好时第一次点击即可显示面板', async () => {
+        const width = frame.style.width;
+        try {
+            frame.style.width = '390px';
+            const { page } = await fixture({ visible: 'true' });
+            const sidebar = page.document.querySelector('.ns-sidebar');
+            assert(page.getComputedStyle(sidebar).display === 'none', '窄屏应默认收起面板');
+            page.document.querySelector('.ns-toggle-btn').click();
+            assert(!hidden(page) && page.getComputedStyle(sidebar).display !== 'none', '第一次点击仍未打开面板');
+            inside(page, sidebar);
+        } finally {
+            frame.style.width = width;
+        }
     });
 
     await test('没有尺寸观察器时窄屏首次打开也不越界', async () => {

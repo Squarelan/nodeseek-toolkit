@@ -5,6 +5,20 @@
     const theme = themes[params.get('theme') || 'apple-ui'];
     if (theme) document.documentElement.classList.add(`${theme}-active`);
     document.documentElement.setAttribute('data-ns-theme', params.get('mode') === 'dark' ? 'dark' : 'light');
+    if (params.has('themeCss')) {
+        const installThemeCss = async () => {
+            const themeId = params.get('theme') || 'apple-ui';
+            const sheets = { 'apple-ui': ['tokens', 'shell'], 'modern-board': ['tokens', 'overlays', 'workbench'], tg: ['tokens', 'overlays', 'tg'] }[themeId];
+            await Promise.all(sheets.map(sheet => new Promise((resolve, reject) => {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet'; link.href = `/theme/${themeId}/${sheet}.css`;
+                link.onload = resolve; link.onerror = reject; document.head.append(link);
+            })));
+            document.documentElement.dataset.themeCssReady = 'true';
+        };
+        if (params.get('themeCss') === 'after') window.addEventListener('load', installThemeCss, { once: true });
+        else installThemeCss();
+    }
 
     window.GM_getValue = (key, fallback) => {
         const value = localStorage.getItem(prefix + key);

@@ -109,6 +109,7 @@ Each theme lives under `themes/<theme-id>/` and compiles into a self-contained s
 | **`nodeseek-apple-ui`** | Minimalist Apple aesthetic · Ceramic Light / Obsidian Dark, Liquid Glass TopBar, Floating Reading Sheet, Left Benchmark Split-Workbench, Auto Check-In & Full SPA | `v1.6.8` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [Read Guide](themes/apple-ui/README.md) |
 | **`nodeseek-modern-board`** | Edge-to-edge Linear-style Split Workbench · Studio Paper / Linear Graphite + Electric Cobalt, collapsible rail, resizable stream, inline right-pane thread reader, Auto Check-In & Today Cockpit | `v2.0.14` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [Read Guide](themes/modern-board/README.md) |
 | **`nodeseek-tg`** | Telegram Desktop / Web A Three-Column Client · Vertical folder rail, avatar chat-row stream, classic doodle wallpaper canvas, channel-post OP cards, tailed message bubbles & native DMs/notifications | `v1.1.10` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [Read Guide](themes/tg/README.md) |
+| **`seek-li-mail-shell`** | **NodeSeek Mail (`seek.li`) Full-Site Theme** · Single userscript bundling Apple UI, Modern Board, and TG structural skins with Auto/Light/Dark switching across inbox, manage pages, and login while keeping 100% of native Vue features and zero-touch SafeLine compatibility | `v0.5.8` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) | [Read Guide](themes/seek-mail/README.md) |
 | *Community Themes* | Contributions welcome for Linear, Notion, Terminal, Material, or Minimal themes | — | — | [Create a Theme](docs/THEME_DEVELOPMENT.md#7-从零创建一个新主题) |
 
 ---
@@ -162,6 +163,7 @@ npm install
 npm run dev:apple-ui      # Start apple-ui theme with HMR
 npm run dev:modern-board  # Start modern-board theme with HMR
 npm run dev:tg            # Start tg (Telegram client) theme with HMR
+npm run dev:seek-mail     # Start seek.li mail theme with HMR
 npm run typecheck:all     # Strict TypeScript check across all themes
 npm run build:all         # Typecheck + production single-file builds for all themes
 ```

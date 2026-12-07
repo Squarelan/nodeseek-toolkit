@@ -17,10 +17,11 @@
 | 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.8 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
 | 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.14 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.10 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| ✉️ [NodeSeek Mail 主题](nodeseek-theme/themes/seek-mail/README.md) | v0.5.8 | 适配 `seek.li` 网页邮箱：一套脚本内置 Apple UI / Modern Board / TG 三套全站深度主题与明暗切换 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) |
 | 🧩 增强助手 | v2.8.6 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
-> 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
+> 三个论坛主题三选一即可，也可以只装助手不装主题；**NodeSeek Mail 主题**仅作用于 `seek.li` 邮箱，可与论坛主题独立同装。所有链接均为 `raw.githubusercontent.com` 直链：
 > 本页主题为 Toolkit 修复版，主题与助手的 `@updateURL` 均指向本仓库。已装上游主题的用户需从本页重新安装一次修复版，之后由脚本管理器按其更新设置检查本仓库。
 
 | 组合 | 效果 |
@@ -47,6 +48,7 @@
 │   ├── themes/apple-ui/       #   Apple 质感主题 → dist/nodeseek-apple-ui.user.js
 │   ├── themes/modern-board/   #   Linear 风格工作台 → dist/nodeseek-modern-board.user.js
 │   ├── themes/tg/             #   Telegram 风格客户端 → dist/nodeseek-tg.user.js
+│   ├── themes/seek-mail/      #   seek.li 邮箱三套全站深度主题 → dist/seek-li-mail-shell.user.js
 │   ├── shared/                #   多主题共享内核（零 FOUC 护盾 / API 契约 / 存储）
 │   └── docs/THEME_DEVELOPMENT.md  #   官方主题开发文档
 └── nodeseek-enhance-helper/   # 增强助手（模块化重构）

@@ -1,0 +1,224 @@
+import { render } from 'preact';
+import './styles/site-themes.css';
+import { ThemeDock } from './components/ThemeDock';
+import { loadSettings, resolveColorMode, saveSettings } from './services/storage';
+import { startTgAvatarAnnotator } from './utils/tg-avatars';
+import type { ColorMode, ShellSkin, ThemeSettings } from './types/mail';
+
+declare function GM_registerMenuCommand(caption: string, onClick: () => void): void;
+
+const DOCK_MOUNT_ID = 'seek-mail-sidebar-dock';
+const SKIN_CLASS = 'seek-mail-skin';
+
+function isSecurityCheckPage(): boolean {
+  if (document.getElementById('slg-box') || document.getElementById('slg-bg')) {
+    return true;
+  }
+  if (document.querySelector('script[src*="safeline"], script[src*="challenge.rivers.chaitin.cn"]')) {
+    return true;
+  }
+  const title = (document.title || '').trim().toLowerCase();
+  return title === 'security check' || title === '安全检查' || title === '安全校验';
+}
+
+function isRealSeekApp(): boolean {
+  return window.top === window.self && Boolean(document.getElementById('app')) && !isSecurityCheckPage();
+}
+
+if (isRealSeekApp()) {
+  let currentSettings: ThemeSettings = loadSettings();
+  let savedOriginalDarkClass: boolean | null = null;
+  let stopAvatarAnnotator: (() => void) | null = null;
+  let mountScheduled = false;
+  let mutatingSelf = false;
+  const trackedDarkMediaRules = new Map<CSSMediaRule, string>();
+
+  const syncDarkMediaRules = (target: 'native' | 'auto' | 'light' | 'dark') => {
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      for (const rule of Array.from(rules)) {
+        if (rule.type !== CSSRule.MEDIA_RULE) continue;
+        const mediaRule = rule as CSSMediaRule;
+        if (!trackedDarkMediaRules.has(mediaRule)) {
+          const rawText = mediaRule.media.mediaText;
+          if (/prefers-color-scheme:\s*dark/i.test(rawText)) {
+            trackedDarkMediaRules.set(mediaRule, rawText);
+          }
+        }
+      }
+    }
+
+    for (const [mediaRule, originalText] of trackedDarkMediaRules.entries()) {
+      let nextText = originalText;
+      if (target === 'light') {
+        nextText = 'not all';
+      } else if (target === 'dark') {
+        nextText = 'all';
+      }
+      if (mediaRule.media.mediaText !== nextText) {
+        try {
+          mediaRule.media.mediaText = nextText;
+        } catch {
+          // ignore immutable rules
+        }
+      }
+    }
+  };
+
+  const applyToDocument = () => {
+    const html = document.documentElement;
+    if (!html) return;
+    const resolvedMode = resolveColorMode(currentSettings.colorMode);
+
+    mutatingSelf = true;
+    if (!currentSettings.enabled) {
+      if (html.classList.contains(SKIN_CLASS)) html.classList.remove(SKIN_CLASS);
+      if (html.hasAttribute('data-sm-skin')) html.removeAttribute('data-sm-skin');
+      if (html.hasAttribute('data-sm-mode')) html.removeAttribute('data-sm-mode');
+      if (savedOriginalDarkClass !== null) {
+        html.classList.toggle('dark', savedOriginalDarkClass);
+        savedOriginalDarkClass = null;
+      }
+      syncDarkMediaRules('native');
+      if (stopAvatarAnnotator) {
+        stopAvatarAnnotator();
+        stopAvatarAnnotator = null;
+      }
+    } else {
+      if (savedOriginalDarkClass === null) {
+        savedOriginalDarkClass = html.classList.contains('dark');
+      }
+      if (!html.classList.contains(SKIN_CLASS)) html.classList.add(SKIN_CLASS);
+      if (html.getAttribute('data-sm-skin') !== currentSettings.skin) {
+        html.setAttribute('data-sm-skin', currentSettings.skin);
+      }
+      if (html.getAttribute('data-sm-mode') !== resolvedMode) {
+        html.setAttribute('data-sm-mode', resolvedMode);
+      }
+      const desiredDark = resolvedMode === 'dark';
+      if (html.classList.contains('dark') !== desiredDark) {
+        html.classList.toggle('dark', desiredDark);
+      }
+      syncDarkMediaRules(currentSettings.colorMode);
+
+      if (currentSettings.skin === 'tg' && !stopAvatarAnnotator) {
+        stopAvatarAnnotator = startTgAvatarAnnotator();
+      } else if (currentSettings.skin !== 'tg' && stopAvatarAnnotator) {
+        stopAvatarAnnotator();
+        stopAvatarAnnotator = null;
+      }
+    }
+    mutatingSelf = false;
+
+    renderDock();
+  };
+
+  const updateSettings = (patch: Partial<ThemeSettings>) => {
+    currentSettings = { ...currentSettings, ...patch };
+    saveSettings(currentSettings);
+    applyToDocument();
+  };
+
+  const renderDock = () => {
+    if (!document.body) return;
+    const sidebar = document.querySelector('aside.mail-sidebar');
+    const isFloatingHost = !sidebar;
+    const targetHost = sidebar || document.body;
+    let mount = document.getElementById(DOCK_MOUNT_ID);
+    if (!mount) {
+      mount = document.createElement('div');
+      mount.id = DOCK_MOUNT_ID;
+      targetHost.appendChild(mount);
+    } else if (mount.parentElement !== targetHost) {
+      targetHost.appendChild(mount);
+    }
+    mount.classList.toggle('is-floating-auth', isFloatingHost);
+    render(
+      <ThemeDock
+        settings={currentSettings}
+        resolvedMode={resolveColorMode(currentSettings.colorMode)}
+        onChangeSkin={(skin: ShellSkin) => updateSettings({ enabled: true, skin })}
+        onChangeColorMode={(colorMode: ColorMode) => updateSettings({ enabled: true, colorMode })}
+        onToggleEnabled={() => updateSettings({ enabled: !currentSettings.enabled })}
+      />,
+      mount
+    );
+  };
+
+  const scheduleDockCheck = () => {
+    if (mountScheduled) return;
+    const sidebar = document.querySelector('aside.mail-sidebar');
+    const targetHost = sidebar || document.body;
+    const existing = document.getElementById(DOCK_MOUNT_ID);
+    if (targetHost && existing && existing.parentElement === targetHost) {
+      return;
+    }
+    mountScheduled = true;
+    requestAnimationFrame(() => {
+      mountScheduled = false;
+      renderDock();
+    });
+  };
+
+  const classObserver = new MutationObserver(() => {
+    if (mutatingSelf || !currentSettings.enabled) return;
+    const desiredDark = resolveColorMode(currentSettings.colorMode) === 'dark';
+    if (document.documentElement.classList.contains('dark') !== desiredDark) {
+      mutatingSelf = true;
+      document.documentElement.classList.toggle('dark', desiredDark);
+      mutatingSelf = false;
+    }
+  });
+  classObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+  const appEl = document.getElementById('app');
+  if (appEl) {
+    const sidebarObserver = new MutationObserver(scheduleDockCheck);
+    sidebarObserver.observe(appEl, { childList: true, subtree: true });
+  }
+
+  if (document.head) {
+    const headObserver = new MutationObserver(() => {
+      if (currentSettings.enabled) {
+        syncDarkMediaRules(currentSettings.colorMode);
+      }
+    });
+    headObserver.observe(document.head, { childList: true });
+  }
+
+  const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+  media?.addEventListener?.('change', () => {
+    if (currentSettings.colorMode === 'auto') applyToDocument();
+  });
+
+  for (const methodName of ['pushState', 'replaceState'] as const) {
+    const original = window.history[methodName];
+    if (typeof original === 'function') {
+      window.history[methodName] = function (...args) {
+        const result = original.apply(this, args);
+        queueMicrotask(applyToDocument);
+        return result;
+      };
+    }
+  }
+  window.addEventListener('popstate', applyToDocument);
+
+  if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('切换主题：Apple UI', () => updateSettings({ enabled: true, skin: 'apple-ui' }));
+    GM_registerMenuCommand('切换主题：Modern Board', () => updateSettings({ enabled: true, skin: 'modern-board' }));
+    GM_registerMenuCommand('切换主题：TG', () => updateSettings({ enabled: true, skin: 'tg' }));
+    GM_registerMenuCommand('外观模式：跟随系统', () => updateSettings({ enabled: true, colorMode: 'auto' }));
+    GM_registerMenuCommand('外观模式：浅色', () => updateSettings({ enabled: true, colorMode: 'light' }));
+    GM_registerMenuCommand('外观模式：深色', () => updateSettings({ enabled: true, colorMode: 'dark' }));
+    GM_registerMenuCommand('切换 主题 / 原版 seek.li', () =>
+      updateSettings({ enabled: !currentSettings.enabled })
+    );
+  }
+
+  applyToDocument();
+}

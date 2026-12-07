@@ -183,29 +183,45 @@ if (isRealSeekApp()) {
   }
 
   if (document.head) {
-    const headObserver = new MutationObserver(() => {
-      if (currentSettings.enabled) {
-        syncDarkMediaRules(currentSettings.colorMode);
+    const attachStylesheetLoadListener = (node: Node) => {
+      if (node instanceof HTMLLinkElement && node.rel.toLowerCase().includes('stylesheet')) {
+        node.addEventListener(
+          'load',
+          () => {
+            if (currentSettings.enabled) {
+              syncDarkMediaRules(currentSettings.colorMode);
+            }
+          },
+          { once: true }
+        );
       }
+    };
+    for (const existingLink of Array.from(document.head.querySelectorAll('link[rel~="stylesheet"]'))) {
+      attachStylesheetLoadListener(existingLink);
+    }
+    const headObserver = new MutationObserver(mutations => {
+      if (!currentSettings.enabled) return;
+      for (const mutation of mutations) {
+        for (const added of Array.from(mutation.addedNodes)) {
+          attachStylesheetLoadListener(added);
+        }
+      }
+      syncDarkMediaRules(currentSettings.colorMode);
     });
     headObserver.observe(document.head, { childList: true });
   }
+
+  window.addEventListener('load', () => {
+    if (currentSettings.enabled) {
+      syncDarkMediaRules(currentSettings.colorMode);
+    }
+  });
 
   const media = window.matchMedia?.('(prefers-color-scheme: dark)');
   media?.addEventListener?.('change', () => {
     if (currentSettings.colorMode === 'auto') applyToDocument();
   });
 
-  for (const methodName of ['pushState', 'replaceState'] as const) {
-    const original = window.history[methodName];
-    if (typeof original === 'function') {
-      window.history[methodName] = function (...args) {
-        const result = original.apply(this, args);
-        queueMicrotask(applyToDocument);
-        return result;
-      };
-    }
-  }
   window.addEventListener('popstate', applyToDocument);
 
   if (typeof GM_registerMenuCommand === 'function') {

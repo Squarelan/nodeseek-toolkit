@@ -20,7 +20,7 @@ function readRaw(): string | null {
       if (typeof stored === 'string' && stored) return stored;
     }
   } catch {
-    return null;
+    // fall through to localStorage
   }
   try {
     return localStorage.getItem(STORAGE_KEY);

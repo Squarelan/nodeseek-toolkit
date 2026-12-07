@@ -16,12 +16,14 @@ export default defineConfig({
       userscript: {
         name: 'NodeSeek Mail 全站深度主题 (Apple UI / Modern Board / TG)',
         namespace: 'https://github.com/Squarelan/nodeseek-toolkit',
-        version: '0.5.8',
+        version: '0.5.9',
         description:
           'seek.li 全站结构级三套主题引擎（完整保留原版全部功能与后台）：侧栏原生嵌入 Apple UI / Modern Board / TG 与跟随系统/浅/深切换，后台通透分层，登录页全适配，SafeLine 安全校验零侵入。',
         author: 'nodeseek-toolkit',
         license: 'MIT',
+        homepage: 'https://github.com/Squarelan/nodeseek-toolkit/tree/main/nodeseek-theme/themes/seek-mail',
         homepageURL: 'https://github.com/Squarelan/nodeseek-toolkit/tree/main/nodeseek-theme/themes/seek-mail',
+        source: 'https://github.com/Squarelan/nodeseek-toolkit.git',
         supportURL: 'https://github.com/Squarelan/nodeseek-toolkit/issues',
         updateURL: `${RAW_BASE}/themes/seek-mail/dist/${SCRIPT_FILENAME}`,
         downloadURL: `${RAW_BASE}/themes/seek-mail/dist/${SCRIPT_FILENAME}`,
@@ -29,10 +31,8 @@ export default defineConfig({
         'run-at': 'document-end',
         noframes: true,
         grant: [
-          'unsafeWindow',
           'GM_getValue',
           'GM_setValue',
-          'GM_deleteValue',
           'GM_registerMenuCommand',
           'GM_addStyle',
         ],

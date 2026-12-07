@@ -107,6 +107,7 @@
 | **`nodeseek-apple-ui`** | 极简 Apple 质感 · 陶瓷白 / 深曜石双主题、液态毛玻璃顶栏、宽幅悬浮抽屉、测评左侧分屏工作台、每日自动签到与全站 SPA 增强 | `v1.6.8` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [查看完整文档](themes/apple-ui/README.md) |
 | **`nodeseek-modern-board`** | 全屏左右分屏工作台（Linear / Studio 架构）· Studio Paper / Linear Graphite + 电光钴蓝、可折叠导轨、可拖拽讨论流、右侧内嵌直读、每日自动签到与社区驾驶舱 | `v2.0.14` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [查看完整文档](themes/modern-board/README.md) |
 | **`nodeseek-tg`** | Telegram Desktop / Web A 原生三栏客户端 · 竖向文件夹导轨、圆形头像聊天流、经典涂鸦壁纸画布、宽幅频道主帖卡、带尾讨论气泡与原生双栏私信通知 | `v1.1.10` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [查看完整文档](themes/tg/README.md) |
+| **`seek-li-mail-shell`** | **NodeSeek Mail (`seek.li`) 全站深度主题** · 单脚本内置 Apple UI / Modern Board / TG 三套结构级换肤与「自动 / 浅色 / 深色」切换，覆盖邮箱、后台与登录页，完整保留原版全部功能且 SafeLine 零侵入 | `v0.5.8` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) | [查看完整文档](themes/seek-mail/README.md) |
 | *社区共建主题* | 欢迎贡献 Linear / Notion / Terminal / Material / Minimal 等全新风格主题 | — | — | [创建新主题](docs/THEME_DEVELOPMENT.md#7-从零创建一个新主题) |
 
 ---
@@ -188,7 +189,7 @@ nodeseek-theme/
     │   ├── dist/
     │   │   └── nodeseek-modern-board.user.js # 单文件生产构建产物
     │   └── src/                           # 主题源码
-    └── tg/                                # nodeseek-tg 主题（Telegram Desktop / Web A 原生三栏客户端）
+    ├── tg/                                # nodeseek-tg 主题（Telegram Desktop / Web A 原生三栏客户端）
         ├── README.md                      # 主题特性、实机截图与快捷键说明
         ├── theme.json                     # 主题元数据清单
         ├── tsconfig.json                  # TypeScript 配置
@@ -196,6 +197,13 @@ nodeseek-theme/
         ├── assets/screenshots/            # 主题实机预览截图
         ├── dist/
         │   └── nodeseek-tg.user.js        # 单文件生产构建产物
+        └── src/                           # 主题源码
+    └── seek-mail/                         # seek.li 网页邮箱全站深度主题（内置 Apple UI / Modern Board / TG）
+        ├── README.md                      # 主题特性、安装与构建说明
+        ├── tsconfig.json                  # TypeScript 配置
+        ├── vite.config.ts                 # Vite 6 + vite-plugin-monkey 配置
+        ├── dist/
+        │   └── seek-li-mail-shell.user.js # 单文件生产构建产物
         └── src/                           # 主题源码
 ```
 
@@ -211,10 +219,11 @@ git clone https://github.com/youbilin/nodeseek-theme.git
 cd nodeseek-theme
 npm install
 
-# 启动热重载开发模式（apple-ui / modern-board / tg）
+# 启动热重载开发模式（apple-ui / modern-board / tg / seek-mail）
 npm run dev:apple-ui
 npm run dev:modern-board
 npm run dev:tg
+npm run dev:seek-mail
 
 # 执行全量 TypeScript 严格类型检查
 npm run typecheck:all

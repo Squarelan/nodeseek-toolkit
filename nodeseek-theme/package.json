@@ -28,9 +28,9 @@
   "scripts": {
     "dev": "npm run dev:apple-ui",
     "build": "npm run build:apple-ui",
-    "build:all": "npm run build:apple-ui && npm run build:modern-board && npm run build:tg",
+    "build:all": "npm run build:apple-ui && npm run build:modern-board && npm run build:tg && npm run build:seek-mail",
     "typecheck": "npm run typecheck:apple-ui",
-    "typecheck:all": "npm run typecheck:apple-ui && npm run typecheck:modern-board && npm run typecheck:tg",
+    "typecheck:all": "npm run typecheck:apple-ui && npm run typecheck:modern-board && npm run typecheck:tg && npm run typecheck:seek-mail",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser/serve.mjs",
     "dev:apple-ui": "vite --config themes/apple-ui/vite.config.ts",

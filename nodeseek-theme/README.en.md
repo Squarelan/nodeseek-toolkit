@@ -98,6 +98,23 @@ Click any theme below to expand or collapse live NodeSeek screenshots:
 
 </details>
 
+<details>
+<summary><strong>seek-li-mail-shell</strong> (v0.5.8 · NodeSeek Mail <code>seek.li</code> Full-Site Theme / Apple UI · Modern Board · TG) — Click to expand</summary>
+<br />
+
+<p align="center">
+  <img src="themes/seek-mail/assets/screenshots/apple-ui-light.png" alt="seek-li-mail-shell Apple UI Light" width="49%" />
+  <img src="themes/seek-mail/assets/screenshots/apple-ui-dark.png" alt="seek-li-mail-shell Apple UI Dark" width="49%" />
+</p>
+<p align="center">
+  <img src="themes/seek-mail/assets/screenshots/modern-board-dark.png" alt="seek-li-mail-shell Modern Board Dark" width="49%" />
+  <img src="themes/seek-mail/assets/screenshots/tg-light.png" alt="seek-li-mail-shell TG Light" width="49%" />
+</p>
+
+> For full screenshots (Modern Board Light, TG Dark, Manage Settings & Login) and documentation, see **[`themes/seek-mail/README.md`](themes/seek-mail/README.md)**.
+
+</details>
+
 ---
 
 ## Theme Registry

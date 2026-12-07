@@ -96,6 +96,23 @@
 
 </details>
 
+<details>
+<summary><strong>seek-li-mail-shell</strong>（v0.5.8 · NodeSeek Mail <code>seek.li</code> 全站深度主题 / 内置 Apple UI · Modern Board · TG）— 点击展开截图</summary>
+<br />
+
+<p align="center">
+  <img src="themes/seek-mail/assets/screenshots/apple-ui-light.png" alt="seek-li-mail-shell Apple UI 浅色" width="49%" />
+  <img src="themes/seek-mail/assets/screenshots/apple-ui-dark.png" alt="seek-li-mail-shell Apple UI 深色" width="49%" />
+</p>
+<p align="center">
+  <img src="themes/seek-mail/assets/screenshots/modern-board-dark.png" alt="seek-li-mail-shell Modern Board 深色" width="49%" />
+  <img src="themes/seek-mail/assets/screenshots/tg-light.png" alt="seek-li-mail-shell TG 浅色" width="49%" />
+</p>
+
+> 更多视图截图（Modern Board 浅色、TG 深色、后台设置通透分层与登录页适配）与完整说明，请参阅 **[`themes/seek-mail/README.md`](themes/seek-mail/README.md)**。
+
+</details>
+
 ---
 
 ## 主题目录
@@ -202,6 +219,7 @@ nodeseek-theme/
         ├── README.md                      # 主题特性、安装与构建说明
         ├── tsconfig.json                  # TypeScript 配置
         ├── vite.config.ts                 # Vite 6 + vite-plugin-monkey 配置
+        ├── assets/screenshots/            # 主题预览截图
         ├── dist/
         │   └── seek-li-mail-shell.user.js # 单文件生产构建产物
         └── src/                           # 主题源码

@@ -16,7 +16,7 @@
 | :--- | :-: | :--- | :-: |
 | 🍎&nbsp;[Apple&nbsp;UI](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | `v1.6.8` | 陶瓷白 / 深曜石 · 毛玻璃顶栏 · 悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
 | 📋&nbsp;[Modern&nbsp;Board](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | `v2.0.14` | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
-| 💬&nbsp;[TG&nbsp;主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | `v1.1.10` | Telegram 式三栏客户端 · 气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| 💬&nbsp;[TG](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | `v1.1.10` | Telegram 式三栏客户端 · 气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
 | ✉️&nbsp;[Seek&nbsp;Mail](nodeseek-theme/themes/seek-mail/README.md) | `v0.5.8` | `seek.li` 邮箱全站主题 · 内置 Apple / Board / TG | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) |
 | 🧩&nbsp;增强助手 | `v2.8.6` | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
@@ -42,7 +42,7 @@
 
 ## ✉️ Seek Mail 邮箱主题
 
-`Seek Mail` 专用于 `https://seek.li/` 网页邮箱，在完整保留原版全部 Vue 功能（验证码提取、富文本写信、附件、定时发送、全部后台管理与知识林）的前提下，单脚本内置 **Apple UI**、**Modern Board**、**TG** 三套全站结构级皮肤，覆盖收发信三栏、后台设置页与登录页。侧栏底部支持实时切换主题风格、**跟随系统 / 浅色 / 深色** 及一键还原原版，且对 SafeLine 安全校验页零侵入。详见 [Seek Mail 说明](nodeseek-theme/themes/seek-mail/README.md)。
+`Seek Mail` 专用于 `https://seek.li/` 网页邮箱，视觉体系参考 [youbilin/nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 的 **Apple UI**、**Modern Board** 与 **TG** 三套主题。在完整保留原版全部 Vue 功能（验证码提取、富文本写信、附件、定时发送、全部后台管理与知识林）的前提下，单脚本内置三套全站结构级皮肤，覆盖收发信三栏、后台设置页与登录页；侧栏底部支持实时切换主题风格、**跟随系统 / 浅色 / 深色** 及一键还原原版，且对 SafeLine 安全校验页零侵入。详见 [Seek Mail 说明](nodeseek-theme/themes/seek-mail/README.md)。
 
 ## 📁 目录结构
 

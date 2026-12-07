@@ -41,7 +41,10 @@
     "typecheck:modern-board": "tsc -p themes/modern-board/tsconfig.json --noEmit",
     "dev:tg": "vite --config themes/tg/vite.config.ts",
     "build:tg": "tsc -p themes/tg/tsconfig.json --noEmit && vite build --config themes/tg/vite.config.ts",
-    "typecheck:tg": "tsc -p themes/tg/tsconfig.json --noEmit"
+    "typecheck:tg": "tsc -p themes/tg/tsconfig.json --noEmit",
+    "dev:seek-mail": "vite --config themes/seek-mail/vite.config.ts",
+    "build:seek-mail": "tsc -p themes/seek-mail/tsconfig.json --noEmit && vite build --config themes/seek-mail/vite.config.ts",
+    "typecheck:seek-mail": "tsc -p themes/seek-mail/tsconfig.json --noEmit"
   },
   "dependencies": {
     "preact": "^10.25.4"

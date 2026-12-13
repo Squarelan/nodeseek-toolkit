@@ -18,7 +18,7 @@
 | 📋&nbsp;[Modern&nbsp;Board](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | `v2.0.16` | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬&nbsp;[TG](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | `v1.1.11` | Telegram 式三栏客户端 · 气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
 | ✉️&nbsp;[Seek&nbsp;Mail](nodeseek-theme/themes/seek-mail/README.md) | `v0.5.9` | `seek.li` 邮箱全站主题 · 内置 Apple / Board / TG | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) |
-| 🧩&nbsp;增强助手 | `v2.8.7` | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩&nbsp;增强助手 | `v2.9.0` | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个论坛主题三选一即可，也可以只装助手不装主题；**NodeSeek Mail 主题**仅作用于 `seek.li` 邮箱，可与论坛主题独立同装。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -90,3 +90,4 @@ npm run build:all --prefix nodeseek-theme
 
 - 主题生态：[youbilin/nodeseek-theme](https://github.com/youbilin/nodeseek-theme)（MIT License）
 - 增强助手：基于 [weiruankeji2025/weiruan-nodeseek-Sign.in](https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in) 的 v2.6.1 脚本模块化重构（MIT License）
+- 签到鸡腿统计：整合 [ftmihu / NodeSeek 签到鸡腿统计助手](https://greasyfork.org/zh-CN/scripts/610711) v1.2.0（MIT License），在「📌 助手 → 签到鸡腿统计」首次同步。

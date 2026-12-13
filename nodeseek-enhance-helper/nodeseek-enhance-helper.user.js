@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.8.7
-// @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
+// @version      2.9.0
+// @description  NodeSeek论坛增强：自动签到 + 鸡腿统计 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
 // @icon         https://www.nodeseek.com/favicon.ico
@@ -28,6 +28,7 @@
  *   Util        通用工具函数
  *   Visited     已浏览帖子管理 + 全站标红
  *   Checkin     自动签到
+ *   SigninStats 签到鸡腿统计（按账号存储）
  *   DataSource  页面标题抓取（fetch + DOMParser，与页面渲染方式无关）
  *   Trade       交易帖获取
  *   Lottery     抽奖帖获取
@@ -525,6 +526,10 @@
         .ns-card-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
         .ns-dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 999px; background: var(--dot, var(--ns-accent)); }
         .ns-card.autopage { --dot: var(--ns-accent); }
+        .ns-card.signin-stats { --dot: var(--ns-amber); }
+        .ns-card.signin-stats [data-summary] { font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+        .ns-card.signin-stats label:not([hidden]) { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+        .ns-card.signin-stats [data-open] { margin-left: auto; }
         .ns-card.settings { --dot: var(--ns-text-3); }
         .ns-card.keyword { --dot: var(--ns-green); }
         .ns-card.trade { --dot: var(--ns-amber); }
@@ -1136,6 +1141,1371 @@
         return { extractLotteryTime, fetchActiveLotteries };
     })();
 
+    /*
+     * NodeSeek 签到鸡腿统计助手 1.2.0 · Copyright (c) ftmihu · MIT
+     * https://greasyfork.org/zh-CN/scripts/610711
+     * Toolkit adaptation: sidebar entry, per-account opt-in, theme and sync integration.
+     * Permission is hereby granted, free of charge, to any person obtaining a copy
+     * of this software and associated documentation files (the "Software"), to deal
+     * in the Software without restriction, including without limitation the rights
+     * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+     * copies of the Software, and to permit persons to whom the Software is
+     * furnished to do so, subject to the following conditions:
+     *
+     * The above copyright notice and this permission notice shall be included in all
+     * copies or substantial portions of the Software.
+     *
+     * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+     * SOFTWARE.
+     */
+    const SigninStats = (() => {
+        const site = { code: 'ns', name: 'NodeSeek' };
+        const MAX_LEDGER_PAGES = 100;
+        const PAGE_SIZE = 20;
+        const PAGE_DELAY_MS = 250;
+        const INCREMENTAL_COOLDOWN_MS = 30 * 60 * 1000;
+        const DEFAULT_FLOAT_POS = { right: 18, bottom: 180 };
+
+        // ===== Pure helpers (syntax- & unit-testable) =====
+        const COPY_STYLES = [
+            { key: 'A', name: '方案 A · 直白账单式', desc: '数字与结论分行对照，不套括号' },
+            { key: 'B', name: '方案 B · 大白话极简式', desc: '去掉重复算式，只留顺口结论' },
+            { key: 'C', name: '方案 C · 欧非调侃式（默认）', desc: '带欧非手气反馈，轻松直观' },
+            { key: 'D', name: '方案 D · 紧凑盈亏条式', desc: '短标签面板风格，字数最少' },
+            { key: 'CUSTOM', name: '✍️ 自定义语句（支持 18 种变量）', desc: '自由编写摘要与盈亏提示词，点击变量即插' }
+        ];
+
+        const TEMPLATE_VARS = [
+            { token: '{today}', label: '今日鸡腿', desc: '今日签到获得的鸡腿数（未签为 0）' },
+            { token: '{todayDiff}', label: '今日盈亏', desc: '今日相比 5 鸡腿的带符号差值（如 +2 / -1 / 0）' },
+            { token: '{days}', label: '累计天数', desc: '已记录的累计签到总天数' },
+            { token: '{actual}', label: '随机实得', desc: '随机签到累计实得总鸡腿' },
+            { token: '{fixed}', label: '固定保底', desc: '全程选固定 5 鸡腿应得总数（天数×5）' },
+            { token: '{absDiff}', label: '差值绝对值', desc: '实得与固定保底相差的鸡腿数（正数，适合填在“多拿/少拿 X 个”中）' },
+            { token: '{signedDiff}', label: '带符号总差值', desc: '实得减固定保底，带正负号（如 +26 / -15 / 0）' },
+            { token: '{diff}', label: '原始差值', desc: '实得减固定保底的数值（如 26 / -15 / 0）' },
+            { token: '{avg}', label: '日均鸡腿', desc: '平均每天签到获得的鸡腿数（两位小数）' },
+            { token: '{lucky}', label: '欧皇天数', desc: '单日获得 > 5 鸡腿的天数' },
+            { token: '{equal}', label: '持平天数', desc: '单日获得 = 5 鸡腿的天数' },
+            { token: '{unlucky}', label: '非酋天数', desc: '单日获得 < 5 鸡腿的天数' },
+            { token: '{winRate}', label: '不亏率', desc: '获得 >= 5 鸡腿天数占比（如 62.5%）' },
+            { token: '{max}', label: '历史最高', desc: '单日最高签到鸡腿数' },
+            { token: '{min}', label: '历史最低', desc: '单日最低签到鸡腿数' },
+            { token: '{earliest}', label: '起始日期', desc: '本地记录最早一天的日期' },
+            { token: '{latest}', label: '最近日期', desc: '本地记录最近一天的日期' },
+            { token: '{site}', label: '站点名称', desc: '当前站点名（NodeSeek 或 DeepFlood）' }
+        ];
+
+        const DEFAULT_CUSTOM_TPL = {
+            summarySigned: '今日手气 +{today} 🍗（今日 {todayDiff}）｜{days} 天实得 {actual} 🍗（日均 {avg}，不亏率 {winRate}）',
+            summaryUnsigned: '累计 {days} 天实得 {actual} 🍗（日均 {avg}，不亏率 {winRate}，今日暂未入账）',
+            conclusionWin: '幸亏没选固定 5 鸡腿（{fixed} 🍗），不然要少拿 {absDiff} 个鸡腿！（净赚 {signedDiff} 🍗，单日最高 {max} 🍗）',
+            conclusionLose: '大意了！要是当初一直选固定 5 鸡腿（{fixed} 🍗），本来能多拿 {absDiff} 个鸡腿…（目前 {signedDiff} 🍗）',
+            conclusionTie: '不欧不非刚刚好：累计 {actual} 🍗，和一直选固定 5 鸡腿（{fixed} 🍗）分毫不差！'
+        };
+
+        const CUSTOM_TPL_FIELDS = [
+            { key: 'summarySigned', label: '顶部摘要（今日已签）' },
+            { key: 'summaryUnsigned', label: '顶部摘要（今日未签）' },
+            { key: 'conclusionWin', label: '对比结论（随机赚了：实得 > 固定5）' },
+            { key: 'conclusionLose', label: '对比结论（随机亏了：实得 < 固定5）' },
+            { key: 'conclusionTie', label: '对比结论（刚好持平：实得 = 固定5）' }
+        ];
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[c]));
+        }
+
+        function toBeijingParts(input) {
+            if (input == null || input === '') return null;
+            const d = input instanceof Date ? input : new Date(input);
+            if (!Number.isFinite(d.getTime())) return null;
+            const bj = new Date(d.getTime() + 8 * 3600 * 1000);
+            const y = bj.getUTCFullYear();
+            const m = String(bj.getUTCMonth() + 1).padStart(2, '0');
+            const day = String(bj.getUTCDate()).padStart(2, '0');
+            const hh = String(bj.getUTCHours()).padStart(2, '0');
+            const mm = String(bj.getUTCMinutes()).padStart(2, '0');
+            const ss = String(bj.getUTCSeconds()).padStart(2, '0');
+            return {
+                day: `${y}-${m}-${day}`,
+                time: `${y}-${m}-${day} ${hh}:${mm}:${ss}`,
+                ts: d.getTime()
+            };
+        }
+
+        function getBeijingToday() {
+            return toBeijingParts(Date.now()).day;
+        }
+
+        function parseCreditRow(row) {
+            let delta, balance, reason, rawTime;
+            if (Array.isArray(row)) {
+                if (row.length < 4) return null;
+                delta = Number(row[0]);
+                balance = Number(row[1]);
+                reason = row[2];
+                rawTime = row[row.length - 1];
+            } else if (row && typeof row === 'object') {
+                delta = Number(row.amount ?? row.change ?? row.delta ?? row.coin ?? row.gain);
+                balance = Number(row.balance ?? row.total ?? row.current ?? NaN);
+                reason = row.reason ?? row.description ?? row.desc ?? row.type ?? '';
+                rawTime = row.created_at ?? row.createdAt ?? row.time ?? row.date;
+            } else {
+                return null;
+            }
+
+            if (!Number.isFinite(delta) || delta <= 0) return null;
+            if (typeof reason !== 'string') return null;
+            const cleanReason = reason.trim();
+            if (!/签到/.test(cleanReason) || /扣|罚|退回|取消/.test(cleanReason)) return null;
+
+            const bj = toBeijingParts(rawTime);
+            if (!bj) return null;
+
+            return {
+                day: bj.day,
+                gain: delta,
+                balance: Number.isFinite(balance) ? balance : null,
+                reason: cleanReason,
+                time: bj.time,
+                ts: bj.ts
+            };
+        }
+
+        function computeStats(records) {
+            const list = Object.values(records || {}).sort((a, b) => (b.ts - a.ts) || b.day.localeCompare(a.day));
+            const days = list.length;
+            let actualTotal = 0;
+            let luckyDays = 0;
+            let equalDays = 0;
+            let unluckyDays = 0;
+            let best = null;
+            let worst = null;
+
+            for (const r of list) {
+                actualTotal += r.gain;
+                if (r.gain > 5) luckyDays++;
+                else if (r.gain === 5) equalDays++;
+                else unluckyDays++;
+                if (!best || r.gain > best.gain) best = r;
+                if (!worst || r.gain < worst.gain) worst = r;
+            }
+
+            const fixedTotal = days * 5;
+            const diff = actualTotal - fixedTotal;
+            const avg = days ? (actualTotal / days).toFixed(2) : '0.00';
+            const winRate = days ? `${(((luckyDays + equalDays) / days) * 100).toFixed(1)}%` : '0.0%';
+            const maxGain = best ? best.gain : 0;
+            const minGain = worst ? worst.gain : 0;
+            const earliestDay = days ? list[list.length - 1].day : '';
+            const latestDay = days ? list[0].day : '';
+
+            return {
+                list,
+                days,
+                actualTotal,
+                fixedTotal,
+                diff,
+                avg,
+                luckyDays,
+                equalDays,
+                unluckyDays,
+                winRate,
+                maxGain,
+                minGain,
+                best,
+                worst,
+                earliestDay,
+                latestDay
+            };
+        }
+
+        function buildVarMap(stats, todayRec, siteName = 'NodeSeek') {
+            const todayGain = todayRec ? Number(todayRec.gain) || 0 : 0;
+            const todayRawDiff = todayRec ? todayGain - 5 : 0;
+            const todayDiff = todayRec
+                ? (todayRawDiff > 0 ? `+${todayRawDiff}` : String(todayRawDiff))
+                : '0';
+            const diff = Number(stats?.diff) || 0;
+            const signedDiff = diff > 0 ? `+${diff}` : String(diff);
+
+            return {
+                today: String(todayGain),
+                todayDiff,
+                days: String(stats?.days || 0),
+                actual: String(stats?.actualTotal || 0),
+                fixed: String(stats?.fixedTotal || 0),
+                absDiff: String(Math.abs(diff)),
+                signedDiff,
+                diff: String(diff),
+                avg: String(stats?.avg || '0.00'),
+                lucky: String(stats?.luckyDays || 0),
+                equal: String(stats?.equalDays || 0),
+                unlucky: String(stats?.unluckyDays || 0),
+                winRate: String(stats?.winRate || '0.0%'),
+                max: String(stats?.maxGain || 0),
+                min: String(stats?.minGain || 0),
+                earliest: String(stats?.earliestDay || '-'),
+                latest: String(stats?.latestDay || '-'),
+                site: String(siteName || 'NodeSeek')
+            };
+        }
+
+        function renderTemplate(tplStr, varMap) {
+            return String(tplStr ?? '').replace(/\{([a-zA-Z]+)\}/g, (match, name) => (
+                Object.prototype.hasOwnProperty.call(varMap, name) ? varMap[name] : match
+            ));
+        }
+
+        function formatCopy(styleKey, stats, todayRec, customTemplates = DEFAULT_CUSTOM_TPL, siteName = (typeof site !== 'undefined' ? site.name : 'NodeSeek')) {
+            const key = ['A', 'B', 'C', 'D', 'CUSTOM'].includes(styleKey) ? styleKey : 'C';
+            if (!stats || !stats.days) {
+                return {
+                    summaryHtml: '暂未检测到签到流水记录',
+                    conclusionText: '请点击「重新全量同步账簿」拉取历史签到数据。'
+                };
+            }
+
+            const { days, actualTotal, fixedTotal, diff, avg } = stats;
+            const absDiff = Math.abs(diff);
+
+            if (key === 'CUSTOM') {
+                const tpl = { ...DEFAULT_CUSTOM_TPL, ...(customTemplates || {}) };
+                const varMap = buildVarMap(stats, todayRec, siteName);
+                const sumTpl = todayRec
+                    ? (tpl.summarySigned || DEFAULT_CUSTOM_TPL.summarySigned)
+                    : (tpl.summaryUnsigned || DEFAULT_CUSTOM_TPL.summaryUnsigned);
+                const conTpl = diff > 0
+                    ? (tpl.conclusionWin || DEFAULT_CUSTOM_TPL.conclusionWin)
+                    : diff < 0
+                        ? (tpl.conclusionLose || DEFAULT_CUSTOM_TPL.conclusionLose)
+                        : (tpl.conclusionTie || DEFAULT_CUSTOM_TPL.conclusionTie);
+                return {
+                    summaryHtml: escapeHtml(renderTemplate(sumTpl, varMap)),
+                    conclusionText: renderTemplate(conTpl, varMap)
+                };
+            }
+
+            if (key === 'A') {
+                const summaryHtml = todayRec
+                    ? `今日签到：<b>+${todayRec.gain} 🍗</b>（累计 ${days} 天）<div class="ns-ss-subline">随机实得 <b>${actualTotal} 🍗</b> ｜ 固定保底 <b>${fixedTotal} 🍗</b></div>`
+                    : `累计统计 <b>${days} 天</b>（今日暂未入账）<div class="ns-ss-subline">随机实得 <b>${actualTotal} 🍗</b> ｜ 固定保底 <b>${fixedTotal} 🍗</b></div>`;
+                const conclusionText = diff > 0
+                    ? `换成一直选固定 5 鸡腿，会少拿 ${diff} 个鸡腿`
+                    : diff < 0
+                        ? `换成一直选固定 5 鸡腿，能多拿 ${absDiff} 个鸡腿`
+                        : '换成一直选固定 5 鸡腿，和现在一模一样（不赚不亏）';
+                return { summaryHtml, conclusionText };
+            }
+
+            if (key === 'B') {
+                const summaryHtml = todayRec
+                    ? `今日签到 <b>+${todayRec.gain} 🍗</b> · ${days} 天共拿 <b>${actualTotal} 🍗</b>`
+                    : `${days} 天共拿 <b>${actualTotal} 🍗</b>（今日暂未入账）`;
+                const conclusionText = diff > 0
+                    ? `要是当初一直选固定 5 鸡腿，到现在会少拿 ${diff} 个鸡腿。`
+                    : diff < 0
+                        ? `要是当初一直选固定 5 鸡腿，到现在能多拿 ${absDiff} 个鸡腿。`
+                        : '要是当初一直选固定 5 鸡腿，到现在拿的鸡腿数刚好一样。';
+                return { summaryHtml, conclusionText };
+            }
+
+            if (key === 'D') {
+                const summaryHtml = todayRec
+                    ? `今日 <b>+${todayRec.gain} 🍗</b> ｜ ${days} 天实得 <b>${actualTotal} 🍗</b>（日均 ${avg}）`
+                    : `${days} 天实得 <b>${actualTotal} 🍗</b>（日均 ${avg} · 今日未入账）`;
+                const conclusionText = diff > 0
+                    ? `对比固定 5 鸡腿（${fixedTotal} 🍗）：选固定会少 ${diff} 🍗`
+                    : diff < 0
+                        ? `对比固定 5 鸡腿（${fixedTotal} 🍗）：选固定能多 ${absDiff} 🍗`
+                        : `对比固定 5 鸡腿（${fixedTotal} 🍗）：刚好持平 0 🍗`;
+                return { summaryHtml, conclusionText };
+            }
+
+            // Default: Style C (欧非调侃式)
+            const summaryHtml = todayRec
+                ? `今日手气 <b>+${todayRec.gain} 🍗</b>（${days} 天共 <b>${actualTotal} 🍗</b>，日均 ${avg}）`
+                : `${days} 天共 <b>${actualTotal} 🍗</b>（日均 ${avg}，今日暂未入账）`;
+            const conclusionText = diff > 0
+                ? `幸亏没选固定 5 鸡腿，不然到现在要少拿 ${diff} 个鸡腿！`
+                : diff < 0
+                    ? `非酋落泪：要是老老实实选固定 5 鸡腿，本来能多拿 ${absDiff} 个鸡腿…`
+                    : '不欧不非刚刚好：和一直选固定 5 鸡腿一毛一样！';
+            return { summaryHtml, conclusionText };
+        }
+        // ===== End pure helpers =====
+
+
+        function resolveUserId() {
+            const cfg = Util.pageConfig(document) || window.__config__;
+            const id = cfg?.user?.member_id;
+            if (cfg) return Number.isSafeInteger(+id) && +id > 0 ? String(id) : '';
+            const link = document.querySelector('#nsk-left-panel-container a[href*="/space/"]');
+            return link?.getAttribute('href')?.match(/\/space\/(\d+)/)?.[1] || '';
+        }
+
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        let uid, STORAGE_KEY, card, state, syncPromise, stylesReady;
+        function updateCard() {
+            const stats = computeStats(state.records);
+            const today = state.records[getBeijingToday()];
+            const diff = stats.diff > 0 ? `+${stats.diff}` : String(stats.diff);
+            card.querySelector('[data-summary]').textContent = stats.days
+                ? `今日${today ? ' +' + today.gain : '未入账'} · ${stats.days} 天共 ${stats.actualTotal} 🍗 · 比固定 ${diff}`
+                : '暂无签到记录';
+            card.querySelector('[data-open]').textContent = '统计与设置';
+        }
+
+        function sanitizeCustomTemplates(rawTpl) {
+            const out = { ...DEFAULT_CUSTOM_TPL };
+            if (rawTpl && typeof rawTpl === 'object') {
+                for (const f of CUSTOM_TPL_FIELDS) {
+                    if (typeof rawTpl[f.key] === 'string') out[f.key] = rawTpl[f.key];
+                }
+            }
+            return out;
+        }
+
+        function loadState() {
+            const raw = GM_getValue(STORAGE_KEY, null);
+            const fp = raw?.floatPos;
+            return {
+                initialSyncDone: Boolean(raw?.initialSyncDone),
+                lastSyncAt: Number(raw?.lastSyncAt) || 0,
+                lastToastDay: typeof raw?.lastToastDay === 'string' ? raw.lastToastDay : '',
+                dailyToastEnabled: raw?.dailyToastEnabled !== false,
+                copyStyle: ['A', 'B', 'C', 'D', 'CUSTOM'].includes(raw?.copyStyle) ? raw.copyStyle : 'C',
+                customTemplates: sanitizeCustomTemplates(raw?.customTemplates),
+                floatBallEnabled: raw?.floatBallEnabled === true,
+                headerBtnEnabled: raw?.headerBtnEnabled === true,
+                floatPos: (fp && Number.isFinite(fp.right) && Number.isFinite(fp.bottom))
+                    ? { right: fp.right, bottom: fp.bottom }
+                    : { ...DEFAULT_FLOAT_POS },
+                records: (raw?.records && typeof raw.records === 'object') ? raw.records : {}
+            };
+        }
+
+        function saveState(nextState) {
+            GM_setValue(STORAGE_KEY, nextState);
+        }
+
+
+
+        function mergeRecord(records, item) {
+            const existing = records[item.day];
+            if (!existing || item.ts >= existing.ts) {
+                const changed = !existing || existing.gain !== item.gain || existing.ts !== item.ts;
+                records[item.day] = item;
+                return { added: !existing, changed };
+            }
+            return { added: false, changed: false };
+        }
+
+        async function fetchCreditPage(page) {
+            if (resolveUserId() !== uid) throw new Error('账号已变化，请刷新页面');
+            const res = await fetch(`/api/account/credit/page-${page}`, {
+                method: 'GET',
+                credentials: 'include'
+            });
+            if (!res.ok) throw new Error(`账簿接口返回 HTTP ${res.status}`);
+            const json = await res.json();
+            if (!json || json.success === false || !Array.isArray(json.data)) {
+                throw new Error(json?.message || '获取鸡腿账簿失败');
+            }
+            return {
+                total: Number(json.total) || 0,
+                rows: Array.isArray(json.data) ? json.data : []
+            };
+        }
+
+        function injectStyles() {
+            if (stylesReady) return;
+            stylesReady = true;
+            const css = `
+    #ns-signin-stats-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;padding:0 9px;margin:0 6px;border-radius:999px;border:1px solid rgba(15,23,42,.12);background:rgba(255,255,255,.78);color:#1e293b;font-size:12px;font-weight:600;cursor:pointer;vertical-align:middle;transition:transform .15s,background .15s,border-color .15s;line-height:1}
+    #ns-signin-stats-btn:hover{transform:translateY(-1px);background:#fff;border-color:rgba(245,158,11,.55)}
+    .dark-layout #ns-signin-stats-btn,html.ns-helper-dark #ns-signin-stats-btn{background:rgba(38,44,54,.88);color:#e2e8f0;border-color:rgba(255,255,255,.14)}
+    .dark-layout #ns-signin-stats-btn:hover,html.ns-helper-dark #ns-signin-stats-btn:hover{background:#334155;border-color:rgba(251,191,36,.6)}
+
+    #ns-signin-float-ball{position:fixed;z-index:2147482900;width:50px;height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;background:linear-gradient(145deg,rgba(255,251,235,.96),rgba(254,243,199,.92));border:1.5px solid rgba(245,158,11,.52);box-shadow:0 10px 26px -6px rgba(217,119,6,.38),0 2px 8px rgba(15,23,42,.12);transition:transform .16s ease,box-shadow .16s ease}
+    #ns-signin-float-ball:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 14px 30px -6px rgba(217,119,6,.48),0 4px 12px rgba(15,23,42,.16)}
+    #ns-signin-float-ball.is-dragging{cursor:grabbing;transition:none;transform:scale(1.06)}
+    .dark-layout #ns-signin-float-ball,html.ns-helper-dark #ns-signin-float-ball{background:linear-gradient(145deg,rgba(46,38,24,.95),rgba(30,36,46,.95));border-color:rgba(251,191,36,.5);box-shadow:0 12px 28px -6px rgba(0,0,0,.62),0 0 0 1px rgba(251,191,36,.18)}
+    .ns-ss-fab-icon{font-size:25px;line-height:1;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.15))}
+    .ns-ss-fab-badge{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;line-height:1.25;white-space:nowrap;pointer-events:none;background:#475569;color:#fff;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.22)}
+    .ns-ss-fab-badge.is-win{background:#10b981}
+    .ns-ss-fab-badge.is-lose{background:#ef4444}
+    .dark-layout .ns-ss-fab-badge,html.ns-helper-dark .ns-ss-fab-badge{border-color:#1e242e}
+
+    .ns-ss-toast{position:fixed;top:16px;right:16px;z-index:2147483000;width:min(392px,calc(100vw - 24px));padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#0f172a;border:1px solid rgba(15,23,42,.1);box-shadow:0 16px 40px -12px rgba(15,23,42,.28);font-size:13px;line-height:1.55;animation:ns-ss-in .22s ease-out}
+    .dark-layout .ns-ss-toast,html.ns-helper-dark .ns-ss-toast{background:rgba(26,32,42,.95);color:#e2e8f0;border-color:rgba(255,255,255,.12);box-shadow:0 18px 42px -12px rgba(0,0,0,.6)}
+    @keyframes ns-ss-in{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+    .ns-ss-toast-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-weight:700;font-size:14px}
+    .ns-ss-toast-close{border:0;background:transparent;color:inherit;opacity:.6;font-size:18px;line-height:1;cursor:pointer;padding:0 4px}
+    .ns-ss-toast-close:hover{opacity:1}
+    .ns-ss-summary{white-space:pre-line}
+    .ns-ss-subline{margin-top:2px;font-size:12.5px;opacity:.88}
+    .ns-ss-toast-diff{margin:8px 0;padding:9px 11px;border-radius:10px;font-weight:600;white-space:pre-line;background:rgba(245,158,11,.12);color:#92400e}
+    .ns-ss-toast-diff.is-win{background:rgba(16,185,129,.12);color:#065f46}
+    .ns-ss-toast-diff.is-lose{background:rgba(239,68,68,.12);color:#991b1b}
+    .dark-layout .ns-ss-toast-diff,html.ns-helper-dark .ns-ss-toast-diff{background:rgba(245,158,11,.18);color:#fde68a}
+    .dark-layout .ns-ss-toast-diff.is-win,html.ns-helper-dark .ns-ss-toast-diff.is-win{background:rgba(16,185,129,.18);color:#6ee7b7}
+    .dark-layout .ns-ss-toast-diff.is-lose,html.ns-helper-dark .ns-ss-toast-diff.is-lose{background:rgba(239,68,68,.2);color:#fca5a5}
+    .ns-ss-toast-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;color:#64748b}
+    .dark-layout .ns-ss-toast-ft,html.ns-helper-dark .ns-ss-toast-ft{color:#94a3b8}
+
+    .ns-ss-btn{border:1px solid rgba(15,23,42,.12);background:#f8fafc;color:#0f172a;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
+    .ns-ss-btn:hover{background:#e2e8f0}
+    .ns-ss-btn.primary{background:#0ea5e9;border-color:#0ea5e9;color:#fff}
+    .ns-ss-btn.primary:hover{background:#0284c7}
+    .dark-layout .ns-ss-btn,html.ns-helper-dark .ns-ss-btn{background:#334155;color:#f1f5f9;border-color:rgba(255,255,255,.12)}
+    .dark-layout .ns-ss-btn:hover,html.ns-helper-dark .ns-ss-btn:hover{background:#475569}
+    .dark-layout .ns-ss-btn.primary,html.ns-helper-dark .ns-ss-btn.primary{background:#0284c7;border-color:#0284c7}
+
+    dialog.ns-ss-dialog{margin:auto;padding:0;border:1px solid rgba(15,23,42,.12);border-radius:16px;width:min(780px,calc(100vw - 24px));max-height:90dvh;background:#fff;color:#0f172a;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden;display:flex;flex-direction:column}
+    dialog.ns-ss-dialog::backdrop{background:rgba(15,23,42,.5);backdrop-filter:blur(3px)}
+    .dark-layout dialog.ns-ss-dialog,html.ns-helper-dark dialog.ns-ss-dialog{background:#1e242e;color:#e2e8f0;border-color:rgba(255,255,255,.12)}
+    .ns-ss-dlg-hd{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid rgba(15,23,42,.08);font-weight:700;font-size:15.5px}
+    .dark-layout .ns-ss-dlg-hd,html.ns-helper-dark .ns-ss-dlg-hd{border-bottom-color:rgba(255,255,255,.1)}
+    .ns-ss-tabs{display:flex;gap:8px;padding:10px 18px 0;border-bottom:1px solid rgba(15,23,42,.08);background:rgba(248,250,252,.7)}
+    .dark-layout .ns-ss-tabs,html.ns-helper-dark .ns-ss-tabs{border-bottom-color:rgba(255,255,255,.08);background:rgba(15,23,42,.2)}
+    .ns-ss-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:#64748b;padding:7px 10px 9px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:-1px}
+    .ns-ss-tab:hover{color:#0f172a}
+    .ns-ss-tab.is-active{color:#0ea5e9;border-bottom-color:#0ea5e9}
+    .dark-layout .ns-ss-tab,html.ns-helper-dark .ns-ss-tab{color:#94a3b8}
+    .dark-layout .ns-ss-tab:hover,html.ns-helper-dark .ns-ss-tab:hover{color:#f1f5f9}
+    .dark-layout .ns-ss-tab.is-active,html.ns-helper-dark .ns-ss-tab.is-active{color:#38bdf8;border-bottom-color:#38bdf8}
+
+    .ns-ss-dlg-body{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+    .ns-ss-preview{padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid rgba(15,23,42,.07);font-size:13px;line-height:1.55}
+    .dark-layout .ns-ss-preview,html.ns-helper-dark .ns-ss-preview{background:#252d3a;border-color:rgba(255,255,255,.08)}
+    .ns-ss-preview-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:#64748b}
+    .dark-layout .ns-ss-preview-bar,html.ns-helper-dark .ns-ss-preview-bar{color:#94a3b8}
+    .ns-ss-sim-group{display:inline-flex;flex-wrap:wrap;gap:4px}
+    .ns-ss-sim-btn{border:1px solid rgba(15,23,42,.12);background:#fff;color:#475569;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600;cursor:pointer}
+    .ns-ss-sim-btn.is-active{background:#0ea5e9;border-color:#0ea5e9;color:#fff}
+    .dark-layout .ns-ss-sim-btn,html.ns-helper-dark .ns-ss-sim-btn{background:#1e242e;color:#cbd5e1;border-color:rgba(255,255,255,.12)}
+    .dark-layout .ns-ss-sim-btn.is-active,html.ns-helper-dark .ns-ss-sim-btn.is-active{background:#0284c7;border-color:#0284c7;color:#fff}
+    .ns-ss-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+    .ns-ss-pill{padding:3px 9px;border-radius:999px;font-size:11.5px;background:rgba(15,23,42,.06);color:#334155;font-weight:600}
+    .dark-layout .ns-ss-pill,html.ns-helper-dark .ns-ss-pill{background:rgba(255,255,255,.08);color:#cbd5e1}
+
+    .ns-ss-sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:13px;font-weight:700}
+    .ns-ss-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    @media (max-width:560px){.ns-ss-style-grid{grid-template-columns:1fr}}
+    .ns-ss-style-card{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:11px;border:1.5px solid rgba(15,23,42,.1);background:#fff;color:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+    .ns-ss-style-card.is-full{grid-column:1 / -1}
+    .ns-ss-style-card:hover{border-color:rgba(14,165,233,.5);background:#f8fafc}
+    .ns-ss-style-card.is-active{border-color:#0ea5e9;background:rgba(14,165,233,.07)}
+    .ns-ss-style-card small{font-size:11.5px;color:#64748b;line-height:1.4}
+    .dark-layout .ns-ss-style-card,html.ns-helper-dark .ns-ss-style-card{background:#252d3a;border-color:rgba(255,255,255,.1)}
+    .dark-layout .ns-ss-style-card:hover,html.ns-helper-dark .ns-ss-style-card:hover{background:#2d3646;border-color:rgba(56,189,248,.55)}
+    .dark-layout .ns-ss-style-card.is-active,html.ns-helper-dark .ns-ss-style-card.is-active{border-color:#38bdf8;background:rgba(56,189,248,.12)}
+    .dark-layout .ns-ss-style-card small,html.ns-helper-dark .ns-ss-style-card small{color:#94a3b8}
+
+    .ns-ss-custom-box{padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid rgba(14,165,233,.28);display:flex;flex-direction:column;gap:10px}
+    .dark-layout .ns-ss-custom-box,html.ns-helper-dark .ns-ss-custom-box{background:#252d3a;border-color:rgba(56,189,248,.3)}
+    .ns-ss-var-chips{display:flex;flex-wrap:wrap;gap:5px}
+    .ns-ss-var-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:7px;border:1px solid rgba(15,23,42,.12);background:#fff;color:#0f172a;font-size:11px;cursor:pointer}
+    .ns-ss-var-chip:hover{border-color:#0ea5e9;background:rgba(14,165,233,.08)}
+    .ns-ss-var-chip code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;color:#0284c7;font-weight:600}
+    .dark-layout .ns-ss-var-chip,html.ns-helper-dark .ns-ss-var-chip{background:#1e242e;color:#e2e8f0;border-color:rgba(255,255,255,.12)}
+    .dark-layout .ns-ss-var-chip:hover,html.ns-helper-dark .ns-ss-var-chip:hover{border-color:#38bdf8;background:rgba(56,189,248,.14)}
+    .dark-layout .ns-ss-var-chip code,html.ns-helper-dark .ns-ss-var-chip code{color:#38bdf8}
+    .ns-ss-tpl-field{display:flex;flex-direction:column;gap:4px}
+    .ns-ss-tpl-field label{font-size:12px;font-weight:600;color:#334155}
+    .dark-layout .ns-ss-tpl-field label,html.ns-helper-dark .ns-ss-tpl-field label{color:#cbd5e1}
+    .ns-ss-tpl-field textarea{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(15,23,42,.15);background:#fff;color:#0f172a;font:inherit;font-size:12.5px;line-height:1.45;resize:vertical}
+    .ns-ss-tpl-field textarea:focus{outline:none;border-color:#0ea5e9;box-shadow:0 0 0 2px rgba(14,165,233,.18)}
+    .dark-layout .ns-ss-tpl-field textarea,html.ns-helper-dark .ns-ss-tpl-field textarea{background:#1b2029;color:#e2e8f0;border-color:rgba(255,255,255,.14)}
+    .dark-layout .ns-ss-tpl-field textarea:focus,html.ns-helper-dark .ns-ss-tpl-field textarea:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.2)}
+
+    .ns-ss-switches{display:flex;flex-direction:column;gap:8px}
+    .ns-ss-sw-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:11px;background:#f8fafc;border:1px solid rgba(15,23,42,.06)}
+    .dark-layout .ns-ss-sw-row,html.ns-helper-dark .ns-ss-sw-row{background:#252d3a;border-color:rgba(255,255,255,.08)}
+    .ns-ss-sw-info{display:flex;flex-direction:column;gap:2px}
+    .ns-ss-sw-info span{font-size:13px;font-weight:600}
+    .ns-ss-sw-info small{font-size:11.5px;color:#64748b}
+    .dark-layout .ns-ss-sw-info small,html.ns-helper-dark .ns-ss-sw-info small{color:#94a3b8}
+    .ns-ss-sw-ctrl{display:flex;align-items:center;gap:8px;flex-shrink:0}
+    .ns-ss-sw-ctrl input[type="checkbox"]{width:17px;height:17px;accent-color:#0ea5e9;cursor:pointer}
+
+    .ns-ss-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#64748b}
+    .dark-layout .ns-ss-toolbar,html.ns-helper-dark .ns-ss-toolbar{color:#94a3b8}
+    .ns-ss-btn-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+    .ns-ss-table-wrap{border:1px solid rgba(15,23,42,.08);border-radius:12px;overflow:auto;max-height:360px}
+    .dark-layout .ns-ss-table-wrap,html.ns-helper-dark .ns-ss-table-wrap{border-color:rgba(255,255,255,.1)}
+    .ns-ss-table{width:100%;border-collapse:collapse;font-size:12.5px;text-align:left}
+    .ns-ss-table th,.ns-ss-table td{padding:8px 10px;border-bottom:1px solid rgba(15,23,42,.06);white-space:nowrap}
+    .dark-layout .ns-ss-table th,.dark-layout .ns-ss-table td,html.ns-helper-dark .ns-ss-table th,html.ns-helper-dark .ns-ss-table td{border-bottom-color:rgba(255,255,255,.06)}
+    .ns-ss-table thead th{position:sticky;top:0;background:#f1f5f9;font-weight:600;z-index:1}
+    .dark-layout .ns-ss-table thead th,html.ns-helper-dark .ns-ss-table thead th{background:#252d3a}
+    .ns-ss-pos{color:#059669;font-weight:600}
+    .ns-ss-neg{color:#dc2626;font-weight:600}
+    .dark-layout .ns-ss-pos,html.ns-helper-dark .ns-ss-pos{color:#34d399}
+    .dark-layout .ns-ss-neg,html.ns-helper-dark .ns-ss-neg{color:#f87171}
+    `;
+            if (typeof GM_addStyle === 'function') {
+                GM_addStyle(css);
+            } else {
+                const st = document.createElement('style');
+                st.id = 'ns-signin-stats-style';
+                st.textContent = css;
+                (document.head || document.documentElement).appendChild(st);
+            }
+        }
+
+        let statusToastEl = null;
+        function showStatusToast(text, autoCloseMs = 0) {
+            injectStyles();
+            if (!statusToastEl || !statusToastEl.isConnected) {
+                statusToastEl = document.createElement('div');
+                statusToastEl.className = 'ns-ss-toast';
+                (document.querySelector('dialog.ns-ss-dialog[open]') || document.body).appendChild(statusToastEl);
+            }
+            statusToastEl.innerHTML = `
+                <div class="ns-ss-toast-hd">
+                    <span>🍗 签到鸡腿统计助手</span>
+                    <button type="button" class="ns-ss-toast-close" aria-label="关闭">×</button>
+                </div>
+                <div>${escapeHtml(text)}</div>
+            `;
+            statusToastEl.querySelector('.ns-ss-toast-close').onclick = () => removeStatusToast();
+            if (autoCloseMs > 0) {
+                setTimeout(() => removeStatusToast(), autoCloseMs);
+            }
+        }
+
+        function removeStatusToast() {
+            statusToastEl?.remove();
+            statusToastEl = null;
+        }
+
+        function getPreviewData(previewMode) {
+            const realStats = computeStats(state.records);
+            const realTodayRec = state.records[getBeijingToday()] || null;
+            if (previewMode === 'real') {
+                return { stats: realStats, todayRec: realTodayRec };
+            }
+            const today = getBeijingToday();
+            if (previewMode === 'win') {
+                return {
+                    stats: {
+                        days: 80, actualTotal: 426, fixedTotal: 400, diff: 26, avg: '5.33',
+                        luckyDays: 34, equalDays: 22, unluckyDays: 24, winRate: '70.0%',
+                        maxGain: 10, minGain: 1, earliestDay: '2026-09-26', latestDay: today
+                    },
+                    todayRec: { day: today, gain: 7 }
+                };
+            }
+            if (previewMode === 'lose') {
+                return {
+                    stats: {
+                        days: 80, actualTotal: 385, fixedTotal: 400, diff: -15, avg: '4.81',
+                        luckyDays: 20, equalDays: 24, unluckyDays: 36, winRate: '55.0%',
+                        maxGain: 9, minGain: 1, earliestDay: '2026-09-26', latestDay: today
+                    },
+                    todayRec: { day: today, gain: 3 }
+                };
+            }
+            return {
+                stats: {
+                    days: 80, actualTotal: 400, fixedTotal: 400, diff: 0, avg: '5.00',
+                    luckyDays: 26, equalDays: 28, unluckyDays: 26, winRate: '67.5%',
+                    maxGain: 8, minGain: 2, earliestDay: '2026-09-26', latestDay: today
+                },
+                todayRec: { day: today, gain: 5 }
+            };
+        }
+
+        function showSummaryToast({ force = false, previewMode = 'real' } = {}) {
+            injectStyles();
+            const today = getBeijingToday();
+            if (!force && !state.dailyToastEnabled) return;
+            const { stats, todayRec } = getPreviewData(previewMode);
+            const copy = formatCopy(state.copyStyle, stats, todayRec, state.customTemplates, site.name);
+            const diffCls = stats.diff > 0 ? 'is-win' : stats.diff < 0 ? 'is-lose' : '';
+            const styleTag = state.copyStyle === 'CUSTOM' ? '自定义' : `风格 ${state.copyStyle}`;
+
+            document.querySelectorAll('.ns-ss-toast').forEach(el => el.remove());
+            const toast = document.createElement('div');
+            toast.className = 'ns-ss-toast';
+
+            toast.innerHTML = `
+                <div class="ns-ss-toast-hd">
+                    <span>🍗 ${escapeHtml(site.name)} 签到鸡腿对比</span>
+                    <button type="button" class="ns-ss-toast-close" aria-label="关闭">×</button>
+                </div>
+                <div class="ns-ss-summary">${copy.summaryHtml}</div>
+                <div class="ns-ss-toast-diff ${diffCls}">${escapeHtml(copy.conclusionText)}</div>
+                <div class="ns-ss-toast-ft">
+                    <span>${escapeHtml(styleTag)} · 仅读账簿不代签</span>
+                    <div style="display:flex;gap:6px">
+                        <button type="button" class="ns-ss-btn" data-action="settings">设置</button>
+                        <button type="button" class="ns-ss-btn primary" data-action="detail">明细</button>
+                    </div>
+                </div>
+            `;
+
+            let timer = setTimeout(() => toast.remove(), 11000);
+            toast.addEventListener('mouseenter', () => { clearTimeout(timer); timer = null; });
+            toast.addEventListener('mouseleave', () => {
+                if (!timer) timer = setTimeout(() => toast.remove(), 5000);
+            });
+            toast.querySelector('.ns-ss-toast-close').onclick = () => toast.remove();
+            toast.querySelector('[data-action="settings"]').onclick = () => {
+                toast.remove();
+                openModal('settings');
+            };
+            toast.querySelector('[data-action="detail"]').onclick = () => {
+                toast.remove();
+                openModal('history');
+            };
+            (document.querySelector('dialog.ns-ss-dialog[open]') || document.body).appendChild(toast);
+
+            if (todayRec && !force && previewMode === 'real') {
+                state.lastToastDay = today;
+                saveState(state);
+            }
+        }
+
+        function clampFloatPos(pos) {
+            const maxRight = Math.max(8, window.innerWidth - 58);
+            const maxBottom = Math.max(8, window.innerHeight - 58);
+            return {
+                right: Math.min(maxRight, Math.max(8, Math.round(pos?.right ?? DEFAULT_FLOAT_POS.right))),
+                bottom: Math.min(maxBottom, Math.max(8, Math.round(pos?.bottom ?? DEFAULT_FLOAT_POS.bottom)))
+            };
+        }
+
+        function applyFloatPos(ball, pos) {
+            const clamped = clampFloatPos(pos);
+            ball.style.right = `${clamped.right}px`;
+            ball.style.bottom = `${clamped.bottom}px`;
+            return clamped;
+        }
+
+        function updateFloatBall() {
+            const ball = document.getElementById('ns-signin-float-ball');
+            if (!ball) return;
+            const stats = computeStats(state.records);
+            const todayRec = state.records[getBeijingToday()];
+            const copy = formatCopy(state.copyStyle, stats, todayRec, state.customTemplates, site.name);
+            const badge = ball.querySelector('.ns-ss-fab-badge');
+            if (badge) {
+                badge.classList.remove('is-win', 'is-lose');
+                if (!stats.days) {
+                    badge.textContent = '设置';
+                } else {
+                    const sign = stats.diff > 0 ? `+${stats.diff}` : String(stats.diff);
+                    badge.textContent = sign;
+                    if (stats.diff > 0) badge.classList.add('is-win');
+                    else if (stats.diff < 0) badge.classList.add('is-lose');
+                }
+            }
+            ball.title = `${copy.conclusionText}\n点击打开设置 · 按住可拖动位置`;
+        }
+
+        function mountFloatBall() {
+            const existing = document.getElementById('ns-signin-float-ball');
+            if (!state.floatBallEnabled) {
+                existing?.remove();
+                return;
+            }
+            if (existing) {
+                applyFloatPos(existing, state.floatPos);
+                updateFloatBall();
+                return;
+            }
+            injectStyles();
+            const ball = document.createElement('div');
+            ball.id = 'ns-signin-float-ball';
+            ball.setAttribute('role', 'button');
+            ball.setAttribute('tabindex', '0');
+            ball.setAttribute('aria-label', '打开签到鸡腿设置');
+            ball.innerHTML = `<span class="ns-ss-fab-icon">🍗</span><span class="ns-ss-fab-badge">设置</span>`;
+            applyFloatPos(ball, state.floatPos);
+
+            let drag = null;
+            ball.addEventListener('pointerdown', e => {
+                if (e.button !== 0) return;
+                const cur = clampFloatPos(state.floatPos);
+                drag = {
+                    id: e.pointerId,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origRight: cur.right,
+                    origBottom: cur.bottom,
+                    moved: false
+                };
+                ball.setPointerCapture?.(e.pointerId);
+            });
+            ball.addEventListener('pointermove', e => {
+                if (!drag || e.pointerId !== drag.id) return;
+                const dx = e.clientX - drag.startX;
+                const dy = e.clientY - drag.startY;
+                if (!drag.moved && Math.hypot(dx, dy) > 5) {
+                    drag.moved = true;
+                    ball.classList.add('is-dragging');
+                }
+                if (drag.moved) {
+                    state.floatPos = applyFloatPos(ball, {
+                        right: drag.origRight - dx,
+                        bottom: drag.origBottom - dy
+                    });
+                }
+            });
+            const endDrag = e => {
+                if (!drag || e.pointerId !== drag.id) return;
+                const wasMoved = drag.moved;
+                drag = null;
+                ball.classList.remove('is-dragging');
+                if (wasMoved) {
+                    saveState(state);
+                } else {
+                    openModal('settings');
+                }
+            };
+            ball.addEventListener('pointerup', endDrag);
+            ball.addEventListener('pointercancel', () => {
+                drag = null;
+                ball.classList.remove('is-dragging');
+            });
+            ball.addEventListener('keydown', e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openModal('settings');
+                }
+            });
+
+            document.body.appendChild(ball);
+            updateFloatBall();
+        }
+
+        function updateHeaderBadge() {
+            const btn = document.getElementById('ns-signin-stats-btn');
+            if (!btn) return;
+            const stats = computeStats(state.records);
+            const todayRec = state.records[getBeijingToday()];
+            const copy = formatCopy(state.copyStyle, stats, todayRec, state.customTemplates, site.name);
+            if (!stats.days) {
+                btn.textContent = '🍗';
+                btn.title = '打开签到鸡腿设置与统计';
+                return;
+            }
+            const sign = stats.diff > 0 ? `+${stats.diff}` : String(stats.diff);
+            btn.textContent = `🍗 ${sign}`;
+            btn.title = `${copy.conclusionText}（点击打开设置）`;
+        }
+
+        function mountHeaderButton() {
+            const existing = document.getElementById('ns-signin-stats-btn');
+            if (!state.headerBtnEnabled) {
+                existing?.remove();
+                return;
+            }
+            const head = document.getElementById('nsk-head');
+            if (!head) return;
+            let btn = existing;
+            if (!btn) {
+                injectStyles();
+                btn = document.createElement('button');
+                btn.id = 'ns-signin-stats-btn';
+                btn.type = 'button';
+                btn.textContent = '🍗';
+                btn.onclick = () => openModal('settings');
+            }
+            const anchor = head.querySelector('.color-theme-switcher') || head.querySelector('.search-box');
+            if (anchor && anchor.parentElement === head) {
+                if (btn.nextSibling !== anchor) head.insertBefore(btn, anchor);
+            } else if (btn.parentElement !== head) {
+                head.appendChild(btn);
+            }
+            updateHeaderBadge();
+        }
+
+        function refreshAllWidgets() {
+            updateCard();
+            mountFloatBall();
+            mountHeaderButton();
+            updateFloatBall();
+            updateHeaderBadge();
+        }
+
+        function exportBackupJson() {
+            const payload = {
+                app: 'NodeSeek SignIn Stats',
+                version: '1.2.0',
+                site: site.code,
+                uid,
+                exportedAt: new Date().toISOString(),
+                state
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `nodeseek-signin-stats-${site.code}-${uid}-${getBeijingToday()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function importBackupJson(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const parsed = JSON.parse(String(reader.result || ''));
+                        if ((parsed?.uid != null && String(parsed.uid) !== uid) || (parsed?.site && parsed.site !== site.code)) {
+                            throw new Error('备份与当前站点或账号不符');
+                        }
+                        const srcState = parsed?.state && typeof parsed.state === 'object' ? parsed.state : parsed;
+                        const recMap = srcState?.records;
+                        if (!recMap || typeof recMap !== 'object') {
+                            throw new Error('JSON 中缺少 records 签到记录字段');
+                        }
+                        let added = 0;
+                        let updated = 0;
+                        for (const [dayKey, item] of Object.entries(recMap)) {
+                            if (!item || typeof item !== 'object') continue;
+                            const gain = Number(item.gain);
+                            const day = typeof item.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.day) ? item.day : dayKey;
+                            if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(gain) || gain <= 0) continue;
+                            const norm = {
+                                day,
+                                gain,
+                                balance: Number.isFinite(Number(item.balance)) ? Number(item.balance) : null,
+                                reason: typeof item.reason === 'string' ? item.reason : '导入记录',
+                                time: typeof item.time === 'string' ? item.time : `${day} 00:00:00`,
+                                ts: Number.isFinite(Number(item.ts)) ? Number(item.ts) : Date.parse(`${day}T00:00:00+08:00`)
+                            };
+                            const res = mergeRecord(state.records, norm);
+                            if (res.added) added++;
+                            else if (res.changed) updated++;
+                        }
+                        if (['A', 'B', 'C', 'D', 'CUSTOM'].includes(srcState?.copyStyle)) {
+                            state.copyStyle = srcState.copyStyle;
+                        }
+                        if (srcState?.customTemplates && typeof srcState.customTemplates === 'object') {
+                            state.customTemplates = sanitizeCustomTemplates(srcState.customTemplates);
+                        }
+                        saveState(state);
+                        refreshAllWidgets();
+                        resolve({ added, updated });
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                reader.onerror = () => reject(new Error('读取文件失败'));
+                reader.readAsText(file, 'utf-8');
+            });
+        }
+
+        function refreshPreviewOnly(dialog, previewMode) {
+            const box = dialog.querySelector('#ns-ss-preview-box');
+            if (!box) return;
+            const { stats, todayRec } = getPreviewData(previewMode);
+            const copy = formatCopy(state.copyStyle, stats, todayRec, state.customTemplates, site.name);
+            const diffCls = stats.diff > 0 ? 'is-win' : stats.diff < 0 ? 'is-lose' : '';
+
+            const sumEl = box.querySelector('.ns-ss-summary');
+            const diffEl = box.querySelector('.ns-ss-toast-diff');
+            const pillsEl = box.querySelector('.ns-ss-pills');
+            if (sumEl) sumEl.innerHTML = copy.summaryHtml;
+            if (diffEl) {
+                diffEl.className = `ns-ss-toast-diff ${diffCls}`;
+                diffEl.textContent = copy.conclusionText;
+            }
+            if (pillsEl) {
+                pillsEl.innerHTML = `
+                    <span class="ns-ss-pill">累计 ${stats.days} 天</span>
+                    <span class="ns-ss-pill">实得 ${stats.actualTotal} 🍗</span>
+                    <span class="ns-ss-pill">固定保底 ${stats.fixedTotal} 🍗</span>
+                    <span class="ns-ss-pill">日均 ${stats.avg} 🍗</span>
+                    <span class="ns-ss-pill">欧皇 ${stats.luckyDays} / 持平 ${stats.equalDays} / 非酋 ${stats.unluckyDays}</span>
+                `;
+            }
+            box.querySelectorAll('.ns-ss-sim-btn').forEach(b => {
+                b.classList.toggle('is-active', b.dataset.sim === previewMode);
+            });
+        }
+
+        function renderModal(dialog, activeTab, previewMode = 'real') {
+            const realStats = computeStats(state.records);
+            const { stats, todayRec } = getPreviewData(previewMode);
+            const copy = formatCopy(state.copyStyle, stats, todayRec, state.customTemplates, site.name);
+            const diffCls = stats.diff > 0 ? 'is-win' : stats.diff < 0 ? 'is-lose' : '';
+            const varMap = buildVarMap(stats, todayRec, site.name);
+
+            const styleCardsHtml = COPY_STYLES.map(s => `
+                <button type="button" class="ns-ss-style-card ${s.key === 'CUSTOM' ? 'is-full' : ''} ${state.copyStyle === s.key ? 'is-active' : ''}" data-style="${s.key}">
+                    <b>${escapeHtml(s.name)}</b>
+                    <small>${escapeHtml(s.desc)}</small>
+                </button>
+            `).join('');
+
+            const varChipsHtml = TEMPLATE_VARS.map(v => {
+                const sample = varMap[v.token.slice(1, -1)] ?? '';
+                return `<button type="button" class="ns-ss-var-chip" data-token="${escapeHtml(v.token)}" title="${escapeHtml(v.desc)}（当前值：${escapeHtml(sample)}）"><code>${escapeHtml(v.token)}</code><span>${escapeHtml(v.label)}</span></button>`;
+            }).join('');
+
+            const customFieldsHtml = CUSTOM_TPL_FIELDS.map(f => `
+                <div class="ns-ss-tpl-field">
+                    <label>${escapeHtml(f.label)}</label>
+                    <textarea rows="2" data-tpl-field="${f.key}">${escapeHtml(state.customTemplates[f.key] ?? '')}</textarea>
+                </div>
+            `).join('');
+
+            const customEditorHtml = state.copyStyle === 'CUSTOM' ? `
+                <div class="ns-ss-custom-box">
+                    <div class="ns-ss-sec-hd" style="margin-bottom:0">
+                        <span>✍️ 自定义语句编辑器（点下方变量即可插入光标处）</span>
+                        <button type="button" class="ns-ss-btn" data-action="reset-custom">↺ 恢复默认模板</button>
+                    </div>
+                    <div class="ns-ss-var-chips">${varChipsHtml}</div>
+                    ${customFieldsHtml}
+                </div>
+            ` : '';
+
+            const rowsHtml = realStats.list.length
+                ? realStats.list.map(r => {
+                    const d = r.gain - 5;
+                    const dText = d > 0 ? `+${d}` : String(d);
+                    const dCls = d > 0 ? 'ns-ss-pos' : d < 0 ? 'ns-ss-neg' : '';
+                    return `<tr>
+                        <td>${escapeHtml(r.day)}</td>
+                        <td><b>+${r.gain}</b> 🍗</td>
+                        <td class="${dCls}">${dText}</td>
+                        <td>${escapeHtml(r.reason)}</td>
+                        <td>${escapeHtml(r.time)}</td>
+                    </tr>`;
+                }).join('')
+                : `<tr><td colspan="5" style="text-align:center;padding:20px;opacity:.7">暂无签到记录，请在设置页点击「重新全量同步账簿」</td></tr>`;
+
+            const simLabels = [
+                { key: 'real', label: '真实数据' },
+                { key: 'win', label: '模拟赚了' },
+                { key: 'lose', label: '模拟亏了' },
+                { key: 'tie', label: '模拟持平' }
+            ];
+
+            const settingsBodyHtml = `
+                <div class="ns-ss-preview" id="ns-ss-preview-box">
+                    <div class="ns-ss-preview-bar">
+                        <span>效果实时预览</span>
+                        <div class="ns-ss-sim-group">
+                            ${simLabels.map(s => `<button type="button" class="ns-ss-sim-btn ${previewMode === s.key ? 'is-active' : ''}" data-sim="${s.key}">${s.label}</button>`).join('')}
+                        </div>
+                    </div>
+                    <div class="ns-ss-summary">${copy.summaryHtml}</div>
+                    <div class="ns-ss-toast-diff ${diffCls}" style="margin:8px 0 0">${escapeHtml(copy.conclusionText)}</div>
+                    <div class="ns-ss-pills">
+                        <span class="ns-ss-pill">累计 ${stats.days} 天</span>
+                        <span class="ns-ss-pill">实得 ${stats.actualTotal} 🍗</span>
+                        <span class="ns-ss-pill">固定保底 ${stats.fixedTotal} 🍗</span>
+                        <span class="ns-ss-pill">日均 ${stats.avg} 🍗</span>
+                        <span class="ns-ss-pill">欧皇 ${stats.luckyDays} / 持平 ${stats.equalDays} / 非酋 ${stats.unluckyDays}</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="ns-ss-sec-hd">
+                        <span>提示语风格（5 选 1，点击即时切换）</span>
+                        <button type="button" class="ns-ss-btn primary" data-action="preview-toast">🔔 试弹一次提示</button>
+                    </div>
+                    <div class="ns-ss-style-grid">${styleCardsHtml}</div>
+                </div>
+
+                ${customEditorHtml}
+
+                <div>
+                    <div class="ns-ss-sec-hd"><span>悬浮窗与界面设置</span></div>
+                    <div class="ns-ss-switches">
+                        <div class="ns-ss-sw-row">
+                            <div class="ns-ss-sw-info">
+                                <span>显示 🍗 桌面悬浮窗</span>
+                                <small>可拖动位置，关闭后可从助手侧栏重新打开</small>
+                            </div>
+                            <div class="ns-ss-sw-ctrl">
+                                ${state.floatBallEnabled ? '<button type="button" class="ns-ss-btn" data-action="reset-pos">重置位置</button>' : ''}
+                                <input type="checkbox" data-action="toggle-float" ${state.floatBallEnabled ? 'checked' : ''}>
+                            </div>
+                        </div>
+                        <div class="ns-ss-sw-row">
+                            <div class="ns-ss-sw-info">
+                                <span>显示页面顶栏 🍗 快捷按钮</span>
+                                <small>在原生网站顶部导航栏显示差值徽章，点开即进入本设置</small>
+                            </div>
+                            <div class="ns-ss-sw-ctrl">
+                                <input type="checkbox" data-action="toggle-header" ${state.headerBtnEnabled ? 'checked' : ''}>
+                            </div>
+                        </div>
+                        <div class="ns-ss-sw-row">
+                            <div class="ns-ss-sw-info">
+                                <span>每天签到后自动弹出右上角对比提示</span>
+                                <small>仅读取账簿后提示一次，不执行自动签到</small>
+                            </div>
+                            <div class="ns-ss-sw-ctrl">
+                                <input type="checkbox" data-action="toggle-toast" ${state.dailyToastEnabled ? 'checked' : ''}>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ns-ss-toolbar">
+                    <span>${realStats.earliestDay ? `已保存记录：${escapeHtml(realStats.earliestDay)} ~ ${escapeHtml(realStats.latestDay)}（共 ${realStats.days} 天）` : '尚未同步历史记录'}</span>
+                    <div class="ns-ss-btn-row">
+                        <button type="button" class="ns-ss-btn" data-action="export-json">📤 导出JSON</button>
+                        <button type="button" class="ns-ss-btn" data-action="import-json">📥 导入JSON</button>
+                        <button type="button" class="ns-ss-btn primary" data-action="resync">🔄 重新全量同步账簿</button>
+                    </div>
+                </div>
+            `;
+
+            const historyBodyHtml = `
+                <div class="ns-ss-toolbar">
+                    <span>数据来源：仅读取 <code>/api/account/credit/page-*</code>（最多回溯近 100 页共 2000 条流水），历史记录永久累计保存。</span>
+                    <div class="ns-ss-btn-row">
+                        <button type="button" class="ns-ss-btn" data-action="export-json">📤 导出JSON</button>
+                        <button type="button" class="ns-ss-btn primary" data-action="resync">🔄 重新全量同步账簿</button>
+                    </div>
+                </div>
+                <div class="ns-ss-table-wrap">
+                    <table class="ns-ss-table">
+                        <thead>
+                            <tr><th>日期 (北京时间)</th><th>实得鸡腿</th><th>比固定5多/少</th><th>账簿理由</th><th>入账时间</th></tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+
+            dialog.innerHTML = `
+                <div class="ns-ss-dlg-hd">
+                    <span>🍗 ${escapeHtml(site.name)} 签到鸡腿统计 · ftmihu</span>
+                    <button type="button" class="ns-ss-toast-close" data-action="close" aria-label="关闭">×</button>
+                </div>
+                <div class="ns-ss-tabs">
+                    <button type="button" class="ns-ss-tab ${activeTab === 'settings' ? 'is-active' : ''}" data-tab="settings">⚙️ 设置与总览</button>
+                    <button type="button" class="ns-ss-tab ${activeTab === 'history' ? 'is-active' : ''}" data-tab="history">📋 历史明细 (${realStats.days})</button>
+                </div>
+                <div class="ns-ss-dlg-body">
+                    ${activeTab === 'history' ? historyBodyHtml : settingsBodyHtml}
+                </div>
+                <input type="file" accept=".json,application/json" style="display:none" data-role="import-file">
+            `;
+
+            let currentPreviewMode = previewMode;
+            let lastFocusedInput = dialog.querySelector('textarea[data-tpl-field="conclusionWin"]');
+
+            dialog.querySelector('[data-action="close"]').onclick = () => dialog.close();
+            dialog.querySelectorAll('[data-tab]').forEach(tabBtn => {
+                tabBtn.onclick = () => renderModal(dialog, tabBtn.dataset.tab, currentPreviewMode);
+            });
+
+            dialog.querySelectorAll('.ns-ss-sim-btn').forEach(btn => {
+                btn.onclick = () => {
+                    currentPreviewMode = btn.dataset.sim;
+                    refreshPreviewOnly(dialog, currentPreviewMode);
+                };
+            });
+
+            dialog.querySelectorAll('[data-style]').forEach(card => {
+                card.onclick = () => {
+                    state.copyStyle = card.dataset.style;
+                    saveState(state);
+                    refreshAllWidgets();
+                    renderModal(dialog, 'settings', currentPreviewMode);
+                };
+            });
+
+            dialog.querySelectorAll('textarea[data-tpl-field]').forEach(ta => {
+                ta.addEventListener('focus', () => {
+                    lastFocusedInput = ta;
+                });
+                ta.addEventListener('input', () => {
+                    state.customTemplates[ta.dataset.tplField] = ta.value;
+                    saveState(state);
+                    refreshAllWidgets();
+                    refreshPreviewOnly(dialog, currentPreviewMode);
+                });
+            });
+
+            dialog.querySelectorAll('.ns-ss-var-chip').forEach(chip => {
+                chip.addEventListener('mousedown', e => e.preventDefault());
+                chip.addEventListener('click', () => {
+                    const target = lastFocusedInput?.isConnected
+                        ? lastFocusedInput
+                        : dialog.querySelector('textarea[data-tpl-field="conclusionWin"]');
+                    if (!target) return;
+                    const token = chip.dataset.token || '';
+                    const start = target.selectionStart ?? target.value.length;
+                    const end = target.selectionEnd ?? start;
+                    const nextVal = target.value.slice(0, start) + token + target.value.slice(end);
+                    target.value = nextVal;
+                    state.customTemplates[target.dataset.tplField] = nextVal;
+                    saveState(state);
+                    refreshAllWidgets();
+                    refreshPreviewOnly(dialog, currentPreviewMode);
+                    target.focus();
+                    target.setSelectionRange(start + token.length, start + token.length);
+                });
+            });
+
+            const resetCustomBtn = dialog.querySelector('[data-action="reset-custom"]');
+            if (resetCustomBtn) {
+                resetCustomBtn.onclick = () => {
+                    state.customTemplates = { ...DEFAULT_CUSTOM_TPL };
+                    saveState(state);
+                    dialog.querySelectorAll('textarea[data-tpl-field]').forEach(ta => {
+                        ta.value = state.customTemplates[ta.dataset.tplField] ?? '';
+                    });
+                    refreshAllWidgets();
+                    refreshPreviewOnly(dialog, currentPreviewMode);
+                };
+            }
+
+            const previewBtn = dialog.querySelector('[data-action="preview-toast"]');
+            if (previewBtn) {
+                previewBtn.onclick = () => showSummaryToast({ force: true, previewMode: currentPreviewMode });
+            }
+
+            const floatToggle = dialog.querySelector('[data-action="toggle-float"]');
+            if (floatToggle) {
+                floatToggle.onchange = e => {
+                    state.floatBallEnabled = Boolean(e.target.checked);
+                    saveState(state);
+                    refreshAllWidgets();
+                    renderModal(dialog, 'settings', currentPreviewMode);
+                };
+            }
+
+            const resetPosBtn = dialog.querySelector('[data-action="reset-pos"]');
+            if (resetPosBtn) {
+                resetPosBtn.onclick = () => {
+                    state.floatPos = { ...DEFAULT_FLOAT_POS };
+                    saveState(state);
+                    refreshAllWidgets();
+                };
+            }
+
+            const headerToggle = dialog.querySelector('[data-action="toggle-header"]');
+            if (headerToggle) {
+                headerToggle.onchange = e => {
+                    state.headerBtnEnabled = Boolean(e.target.checked);
+                    saveState(state);
+                    refreshAllWidgets();
+                };
+            }
+
+            const toastToggle = dialog.querySelector('[data-action="toggle-toast"]');
+            if (toastToggle) {
+                toastToggle.onchange = e => {
+                    state.dailyToastEnabled = Boolean(e.target.checked);
+                    saveState(state);
+                };
+            }
+
+            const exportBtn = dialog.querySelector('[data-action="export-json"]');
+            if (exportBtn) {
+                exportBtn.onclick = () => exportBackupJson();
+            }
+
+            const importBtn = dialog.querySelector('[data-action="import-json"]');
+            const fileInput = dialog.querySelector('[data-role="import-file"]');
+            if (importBtn && fileInput) {
+                importBtn.onclick = () => fileInput.click();
+                fileInput.onchange = async () => {
+                    const file = fileInput.files?.[0];
+                    fileInput.value = '';
+                    if (!file) return;
+                    try {
+                        const res = await importBackupJson(file);
+                        renderModal(dialog, activeTab, currentPreviewMode);
+                        showStatusToast(`导入完成：新增 ${res.added} 天，更新 ${res.updated} 天。`, 3500);
+                    } catch (err) {
+                        alert(`导入失败：${err?.message || err}`);
+                    }
+                };
+            }
+
+            const resyncBtn = dialog.querySelector('[data-action="resync"]');
+            if (resyncBtn) {
+                resyncBtn.onclick = async () => {
+                    resyncBtn.disabled = true;
+                    resyncBtn.textContent = '同步中…';
+                    try {
+                        await syncLedger({ full: true, interactive: true });
+                        renderModal(dialog, activeTab, currentPreviewMode);
+                    } catch (err) {
+                        removeStatusToast();
+                        alert(`同步失败：${err?.message || err}`);
+                        resyncBtn.disabled = false;
+                        resyncBtn.textContent = '🔄 重新全量同步账簿';
+                    }
+                };
+            }
+        }
+
+        function openModal(initialTab = 'settings') {
+            injectStyles();
+            document.querySelectorAll('dialog.ns-ss-dialog').forEach(el => {
+                try { el.close(); } catch {}
+                el.remove();
+            });
+            const dialog = document.createElement('dialog');
+            dialog.className = 'ns-ss-dialog';
+            renderModal(dialog, initialTab, 'real');
+            dialog.addEventListener('click', e => {
+                if (e.target === dialog) dialog.close();
+            });
+            dialog.addEventListener('close', () => dialog.remove(), { once: true });
+            document.body.appendChild(dialog);
+            dialog.showModal();
+        }
+
+        async function runSync({ full = false, interactive = false } = {}) {
+            const records = {};
+            const firstPage = await fetchCreditPage(1);
+            const totalPages = Math.max(1, Math.min(MAX_LEDGER_PAGES, Math.ceil(firstPage.total / PAGE_SIZE) || 1));
+            const maxPagesToScan = full ? totalPages : Math.min(totalPages, 5);
+            let newAdded = 0;
+
+            const processRows = rows => {
+                let hitKnown = false;
+                for (const row of rows) {
+                    const parsed = parseCreditRow(row);
+                    if (!parsed) continue;
+                    const { added } = mergeRecord(records, parsed);
+                    if (state.records[parsed.day]) hitKnown = true;
+                    else if (added) newAdded++;
+                }
+                return hitKnown;
+            };
+
+            let hitKnown = processRows(firstPage.rows);
+            if (full && interactive && totalPages > 1) {
+                showStatusToast(`正在同步鸡腿账簿：第 1 / ${maxPagesToScan} 页…`);
+            }
+
+            for (let page = 2; page <= maxPagesToScan; page++) {
+                if (!full && hitKnown) break;
+                await sleep(PAGE_DELAY_MS);
+                const res = await fetchCreditPage(page);
+                if (!res.rows.length) break;
+                hitKnown = processRows(res.rows);
+                if (full && interactive) {
+                    showStatusToast(`正在同步鸡腿账簿：第 ${page} / ${maxPagesToScan} 页…`);
+                }
+            }
+
+            if (resolveUserId() !== uid) throw new Error('账号已变化，请刷新页面');
+            for (const item of Object.values(records)) mergeRecord(state.records, item);
+            if (full) state.initialSyncDone = true;
+            state.lastSyncAt = Date.now();
+            saveState(state);
+            removeStatusToast();
+            refreshAllWidgets();
+            return { newAdded, totalPages };
+        }
+
+        function syncLedger(opts = {}) {
+            if (syncPromise) return opts.full && !syncPromise.full
+                ? syncPromise.then(() => syncLedger(opts)) : syncPromise;
+            syncPromise = runSync(opts).finally(() => {
+                syncPromise = null;
+            });
+            syncPromise.full = Boolean(opts.full);
+            return syncPromise;
+        }
+
+
+        function install(container) {
+            card = container;
+            const summary = card.querySelector('[data-summary]');
+            const open = card.querySelector('[data-open]');
+            const auto = card.querySelector('[data-auto]');
+            const conflict = () => document.documentElement.hasAttribute('data-ns-signin-stats');
+            function connect() {
+                if (state) return uid === resolveUserId();
+                if (conflict()) {
+                    summary.textContent = '独立版已运行，请先停用独立版并刷新。';
+                    return false;
+                }
+                uid = resolveUserId();
+                if (!uid) return false;
+                STORAGE_KEY = `ledger_ns_${uid}`;
+                state = loadState();
+                auto.checked = Boolean(GM_getValue(STORAGE_KEY + '_auto', false));
+                auto.parentElement.hidden = !state.initialSyncDone;
+                if (state.initialSyncDone) refreshAllWidgets();
+                window.addEventListener('resize', () => {
+                    const ball = document.getElementById('ns-signin-float-ball');
+                    if (ball) applyFloatPos(ball, state.floatPos);
+                });
+                return true;
+            }
+
+            auto.onchange = () => GM_setValue(STORAGE_KEY + '_auto', auto.checked);
+            open.onclick = async () => {
+                if (conflict()) {
+                    summary.textContent = '独立版已运行，请先停用独立版并刷新。';
+                    return;
+                }
+                if (!connect()) {
+                    summary.textContent = '请登录 NodeSeek 后刷新页面';
+                    return;
+                }
+                if (!state.initialSyncDone) {
+                    open.disabled = true;
+                    summary.textContent = '正在读取鸡腿账簿…';
+                    try {
+                        await syncLedger({ full: true, interactive: true });
+                        auto.parentElement.hidden = false;
+                        auto.checked = true;
+                        auto.onchange();
+                    } catch (err) {
+                        removeStatusToast();
+                        summary.textContent = `同步失败：${err.message}`;
+                        return;
+                    } finally {
+                        open.disabled = false;
+                    }
+                }
+                openModal();
+            };
+
+            if (!connect() || !auto.checked || !state.initialSyncDone) return;
+            const today = getBeijingToday();
+            const needsSync = !state.records[today] || location.pathname.startsWith('/credit') ||
+                Date.now() - state.lastSyncAt >= INCREMENTAL_COOLDOWN_MS;
+            setTimeout(async () => {
+                if (!auto.checked || conflict() || document.hidden || uid !== resolveUserId()) return;
+                if (needsSync) {
+                    try { await syncLedger(); }
+                    catch (err) { summary.textContent = `同步失败：${err.message}`; return; }
+                }
+                if (state.records[today] && state.lastToastDay !== today) showSummaryToast();
+            }, 2200);
+        }
+
+        return { install };
+    })();
+
     // ==================== 模块：WinCheck（中奖检测） ====================
     const WinCheck = (() => {
         let cursor = 0, checking = false;
@@ -1432,7 +2802,7 @@
     const ConfigBackup = (() => {
         const MAX_BYTES = 4 * 1024 * 1024;
         const settingsKeys = ['sidebarScale', 'sidebarVisible', 'sidebarPosition', 'collapsedCards', 'autoPageInterval', 'showProfileStats'];
-        const cardKeys = ['autopage', 'settings', 'reply-templates', 'user-marks', 'keyword', 'trade', 'lottery', 'history', 'config-backup'];
+        const cardKeys = ['autopage', 'signin-stats', 'settings', 'reply-templates', 'user-marks', 'keyword', 'trade', 'lottery', 'history', 'config-backup'];
         const requireValue = (valid, message) => { if (!valid) throw new Error(message); };
         const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
         const keys = (obj, allowed, label, optional = false) => {
@@ -2629,6 +3999,18 @@
                         </div>
                     </div>
                 </div>
+                <div class="ns-card signin-stats" data-card="signin-stats">
+                    <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>🍗 签到鸡腿统计</span><span class="ns-card-toggle">−</span></div>
+                    <div class="ns-card-body">
+                        <div class="ns-panel">
+                            <div data-summary role="status" class="ns-info">首次同步后自动更新，可随时关闭</div>
+                            <div class="ns-row" style="margin:8px 0 0">
+                                <label hidden class="ns-info"><input type="checkbox" data-auto> 自动更新</label>
+                                <button type="button" class="ns-btn blue" data-open>同步账簿</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="ns-card settings" data-card="settings">
                     <div class="ns-card-header"><span class="ns-card-title"><i class="ns-dot"></i>⚙️ 面板设置</span><span class="ns-card-toggle">−</span></div>
                     <div class="ns-card-body">
@@ -2810,6 +4192,7 @@
                 setTimeout(() => e.target.textContent = '保存关键字', 1500);
             };
 
+            SigninStats.install(sidebar.querySelector('[data-card="signin-stats"]'));
             ReadingHistory.installCard(sidebar.querySelector('[data-card="history"] .ns-card-body'));
             ConfigBackup.installCard(sidebar.querySelector('[data-card="config-backup"] .ns-card-body'));
             ReplyTemplates.installCard(sidebar.querySelector('[data-card="reply-templates"]'));
@@ -2882,7 +4265,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.8.7' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.9.0' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

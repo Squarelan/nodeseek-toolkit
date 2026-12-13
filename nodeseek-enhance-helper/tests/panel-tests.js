@@ -736,6 +736,64 @@ document.querySelector('#run').addEventListener('click', async () => {
         assert(card.querySelectorAll('a').length === 1, '按标题搜索未过滤其他帖子');
     });
 
+    await test('鸡腿统计按需同步、跨页去重、预览及账号隔离', async () => {
+        const { page, session } = await fixture({ visible: 'true', mode: 'dark' });
+        const doc = page.document;
+        const card = doc.querySelector('[data-card="signin-stats"]');
+        const open = card.querySelector('[data-open]');
+        const requests = [];
+        page.__config__ = { user: { member_id: 123 } };
+        page.fetch = async (url, options) => {
+            if (!url.startsWith('/api/account/credit/page-') || options.method !== 'GET') throw Error('意外接口');
+            requests.push(url);
+            const data = url.endsWith('-1')
+                ? [[8, 44, '每日签到', '2026-01-01T16:10:00Z'], [7, 43, '每日签到', '2026-01-01T16:00:00Z']]
+                : [[4, 36, '签到', '2026-01-01T07:00:00Z'], [20, 32, '发帖', '2025-12-31T07:00:00Z']];
+            return page.Response.json({ success: true, total: 22, data });
+        };
+        assert(!page.GM_getValue('ledger_ns_123'), '未启用就已同步');
+        open.click();
+        open.click();
+        await until(() => doc.querySelector('dialog.ns-ss-dialog[open]'), '同步未打开统计详情：' + card.textContent);
+        assert(requests.length === 2 && requests[1].endsWith('-2'), '重复同步或缺页');
+        assert(card.textContent.includes('2 天共 12') && card.textContent.includes('比固定 +2'), '累计或盈亏不正确');
+        assert(!doc.querySelector('#ns-signin-float-ball'), '默认不应多出悬浮球');
+        const dlg = doc.querySelector('dialog.ns-ss-dialog');
+        dlg.querySelector('[data-action="preview-toast"]').click();
+        assert(dlg.querySelector('.ns-ss-toast'), '预览未出现在模态框中');
+        dlg.querySelector('[data-tab="history"]').click();
+        assert(dlg.querySelectorAll('tbody tr').length === 2, '历史明细天数不符');
+        dlg.querySelector('[data-action="close"]').click();
+        card.querySelector('[data-auto]').click();
+        assert(page.GM_getValue('ledger_ns_123_auto') === false, '关闭更新未保存');
+        page.__config__.user.member_id = 456;
+        open.click();
+        assert(!doc.querySelector('dialog[open]') && !page.GM_getValue('ledger_ns_456'), '切换账号后沿用原账簿');
+        const next = await fixture({ session, visible: 'true' });
+        assert(!next.page.document.querySelector('[data-card="signin-stats"]').textContent.includes('2 天共'), '未登录显示了上一账号摘要');
+    });
+
+    await test('鸡腿账簿部分失败不写入，可重试；检测独立版避免重复请求', async () => {
+        const { page } = await fixture({ visible: 'true', theme: 'native' });
+        const doc = page.document;
+        const card = doc.querySelector('[data-card="signin-stats"]');
+        const open = card.querySelector('[data-open]');
+        page.__config__ = { user: { member_id: 789 } };
+        let count = 0;
+        page.fetch = async () => ++count === 2 ? new page.Response('', { status: 503 })
+            : page.Response.json({ total: count === 1 ? 21 : 1, data: [[6, 9, '签到', '2026-03-01T04:00:00Z']] });
+        doc.documentElement.setAttribute('data-ns-signin-stats', '1');
+        open.click();
+        assert(count === 0 && card.textContent.includes('独立版'), '重复运行');
+        doc.documentElement.removeAttribute('data-ns-signin-stats');
+        open.click();
+        await until(() => card.textContent.includes('503') && !open.disabled, '失败后不能重试');
+        assert(!page.GM_getValue('ledger_ns_789'), '只同步一半就已保存');
+        open.click();
+        await until(() => doc.querySelector('dialog[open]'), '重试未成功');
+        assert(page.GM_getValue('ledger_ns_789').initialSyncDone && count === 3, '重试请求不符');
+    });
+
     for (const suite of ['testPostPreview', 'testProfileStats', 'testConfigBackup']) {
         activeGroup = suite;
         if (typeof window[suite] === 'function') await window[suite]({ test, fixture, until, assert });

@@ -1,8 +1,8 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.8.7-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.9.0-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
-> **NodeSeek 论坛增强脚本**：自动签到 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
+> **NodeSeek 论坛增强脚本**：自动签到 · 鸡腿统计 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**。适配读取主题已有标记，主题另行维护本仓库的局部缺陷修复。
 
 ---
@@ -14,6 +14,7 @@
 | 💬 常用回复 | 在助手内管理模板，从回复框旁插入到光标或选区，保留草稿与引用 |
 | ☆ 用户标记 | 按 UID 保存本地备注和好友星标，在资料卡及楼层作者旁显示 |
 | 📌 自动签到 | 每日自动签到，随机模式领鸡腿，成功后桌面通知 |
+| 🍗 签到鸡腿统计 | 按北京时间汇总签到收益，对比每天固定领 5 鸡腿，支持查看明细和导入导出 |
 | 💰 交易监控 | 侧边栏实时展示最新出售 / 求购帖，过滤已成交 |
 | 🎁 抽奖追踪 | 抓取进行中的抽奖帖并解析开奖时间，自动跟踪是否中奖 |
 | 🔍 关键字监控 | 精准 / 模糊关键字两级匹配，命中即时桌面通知 |
@@ -22,6 +23,16 @@
 | ↔️ 自由拖动 | 拖动「📌 助手」带着面板移动，位置跨页面与主题保留；自动适应屏幕边界，设置内可一键重置位置 |
 | 🫥 悬浮预览 / 自动收起 | 鼠标悬浮 📌 按钮即弹出面板，移开自动收起；点击固定打开（再点取消）；点面板外部或按 `Esc` 也可收起 |
 | 🎨 主题适配 | 装了 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题时：深浅色跟随主题、标红作用于主题渲染的链接、面板悬浮于主题界面之上 |
+
+### 🍗 使用签到鸡腿统计
+
+登录 NodeSeek，打开 **📌 助手 → 签到鸡腿统计 → 同步账簿**。首次读取最近最多 100 页流水。此模块只读取账簿，沿用助手原有的签到逻辑。
+
+- 以北京时间按天去重，只计入签到正收益。盈亏等于实得总额减去签到天数 × 5，历史中固定和随机领取的签到都计入。
+- 首次同步成功后自动更新，可在卡片中关闭。打开「统计与设置」查看历史明细、切换四种文案或自定义模板，也可开启每日提示、悬浮球和原站顶栏按钮。
+- 账簿按账号保存在本地，独立于面板配置备份。可从统计设置导入、导出 JSON，或重新全量同步。原版用户请先导出 JSON，停用独立版并刷新，再从这里导入。不要同时运行两个版本。
+
+本模块基于 [ftmihu / NodeSeek 签到鸡腿统计助手](https://greasyfork.org/zh-CN/scripts/610711) v1.2.0（MIT）改编，仅随助手在 NodeSeek 运行，不扩展到 DeepFlood。
 
 ---
 
@@ -34,7 +45,7 @@
 | 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.5 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
 | 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.11 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.7 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手（本脚本） | v2.8.7 | 常用回复 · 用户标记 · 签到 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩 增强助手（本脚本） | v2.9.0 | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -71,6 +82,7 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 | `DataSource` | 页面标题抓取（fetch 原始 HTML，与渲染方式无关） |
 | `Trade` | 交易帖获取 |
 | `Lottery` | 抽奖帖获取 |
+| `SigninStats` | 签到流水、收益对比和统计设置 |
 | `WinCheck` | 中奖检测 |
 | `Keyword` | 关键字监控 |
 | `AutoPage` | 自动翻页（支持 NodeSeek 路径分页 `/page-{n}`） |
@@ -104,6 +116,10 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.9.0
+
+- 整合签到鸡腿统计，增加按需同步、收益对比、历史明细、可选快捷入口和独立 JSON 备份。支持主题深浅色，首次使用前不会请求账簿。
 
 ### v2.8.7
 

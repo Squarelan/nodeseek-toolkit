@@ -1,6 +1,6 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.9.2-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.9.3-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 鸡腿统计 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**。适配读取主题已有标记，主题另行维护本仓库的局部缺陷修复。
@@ -20,7 +20,7 @@
 | 🔍 关键字监控 | 精准 / 模糊关键字两级匹配，命中即时桌面通知 |
 | 📄 自动翻页 | 仅在列表可用；主题内加载更多，原站跨页继续计时，遇到明确末页自动停止，支持手动「下页」 |
 | ✅ 已浏览标红 | 全站已浏览帖子标红并加「[已浏览]」后缀，自动清理 14 天前记录 |
-| ↔️ 自由拖动 | 拖动「📌 助手」带着面板移动，位置跨页面与主题保留；自动适应屏幕边界，设置内可一键重置位置 |
+| ↔️ 自由拖动 | 拖动「📌 助手」带着面板移动，两个悬浮入口按比例定位并自动避让，位置跨页面与主题保留 |
 | 🫥 悬浮预览 / 自动收起 | 鼠标悬浮 📌 按钮即弹出面板，移开自动收起；点击固定打开（再点取消）；点面板外部或按 `Esc` 也可收起 |
 | 🎨 主题适配 | 装了 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题时：深浅色跟随主题、标红作用于主题渲染的链接、面板悬浮于主题界面之上 |
 
@@ -45,7 +45,7 @@
 | 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.5 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
 | 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.11 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.7 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手（本脚本） | v2.9.2 | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩 增强助手（本脚本） | v2.9.3 | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -116,6 +116,11 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.9.3
+
+- 📌 助手和 🍗 鸡腿悬浮球按各自可移动范围的比例记忆位置，首次加载时自动换算旧坐标。调整窗口、缩放页面或改变图标尺寸后重新定位。
+- 两个入口靠得太近时，鸡腿悬浮球会移到最近的可用位置。助手移开后，悬浮球回到原先的位置。可在面板设置和鸡腿统计设置中分别重置。
 
 ### v2.9.2
 

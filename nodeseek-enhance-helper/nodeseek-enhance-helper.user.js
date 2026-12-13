@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.9.2
+// @version      2.9.3
 // @description  NodeSeek论坛增强：自动签到 + 鸡腿统计 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -1157,6 +1157,53 @@
         return { extractLotteryTime, fetchActiveLotteries };
     })();
 
+    // 两个入口共用可视区域；比例对应扣除边距和控件实际尺寸后的可移动范围。
+    const Floating = (() => {
+        const gap = 8;
+        const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+        const relative = p => !!p && [p.rx, p.ry].every(n => Number.isFinite(n) && n >= 0 && n <= 1);
+        function viewport() {
+            const v = window.visualViewport;
+            const left = v?.offsetLeft || 0, top = v?.offsetTop || 0;
+            const width = Math.min(document.documentElement.clientWidth, v?.width || innerWidth);
+            const height = Math.min(innerHeight, v?.height || innerHeight);
+            return { left, top, width, height, right: left + width, bottom: top + height };
+        }
+        function bounds(el, view, badge) {
+            const w = el.offsetWidth, h = el.offsetHeight;
+            const side = Math.max(0, ((badge?.offsetWidth || 0) - w) / 2);
+            const extra = badge ? Math.max(0, badge.offsetTop + badge.offsetHeight - el.clientHeight) : 0;
+            const left = view.left + gap + side, top = view.top + gap;
+            const right = Math.max(left, view.right - gap - w - side);
+            const bottom = Math.max(top, view.bottom - gap - h - extra);
+            return { left, top, right, bottom, w, h, side, extra };
+        }
+        function save(b, px, py) {
+            const x = clamp(px, b.left, b.right), y = clamp(py, b.top, b.bottom);
+            return { x, y, rx: (x - b.left) / (b.right - b.left || 1), ry: (y - b.top) / (b.bottom - b.top || 1) };
+        }
+        function restore(b, pos) {
+            return {
+                x: Math.round(b.left + pos.rx * (b.right - b.left)),
+                y: Math.round(b.top + pos.ry * (b.bottom - b.top)),
+            };
+        }
+        function avoidButton(b, point, btn) {
+            if (!btn?.offsetWidth) return point;
+            const { x, y } = point;
+            const left = btn.offsetLeft - gap - b.w - b.side;
+            const right = btn.offsetLeft + btn.offsetWidth + gap + b.side;
+            const above = btn.offsetTop - gap - b.h - b.extra;
+            const below = btn.offsetTop + btn.offsetHeight + gap;
+            if (x <= left || x >= right || y <= above || y >= below) return point;
+            const candidates = [{ x, y: above }, { x, y: below }, { x: left, y }, { x: right, y }]
+                .filter(p => p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom);
+            const distance = p => Math.abs(p.x - x) + Math.abs(p.y - y);
+            return candidates.sort((a, b) => distance(a) - distance(b))[0] || point;
+        }
+        return { viewport, bounds, save, restore, relative, avoidButton };
+    })();
+
     /*
      * NodeSeek 签到鸡腿统计助手 1.2.0 · Copyright (c) ftmihu · MIT
      * https://greasyfork.org/zh-CN/scripts/610711
@@ -1544,9 +1591,8 @@
                 customTemplates: sanitizeCustomTemplates(raw?.customTemplates),
                 floatBallEnabled: raw?.floatBallEnabled === true,
                 headerBtnEnabled: raw?.headerBtnEnabled === true,
-                floatPos: (fp && Number.isFinite(fp.right) && Number.isFinite(fp.bottom))
-                    ? { right: fp.right, bottom: fp.bottom }
-                    : { ...DEFAULT_FLOAT_POS },
+                floatPos: Floating.relative(fp) ? fp :
+                    fp && Number.isFinite(fp.right) && Number.isFinite(fp.bottom) ? { right: fp.right, bottom: fp.bottom } : null,
                 records: (raw?.records && typeof raw.records === 'object') ? raw.records : {}
             };
         }
@@ -1594,8 +1640,8 @@
     html.ns-helper-dark #ns-signin-stats-btn:hover{background:#334155;border-color:rgba(251,191,36,.6)}
 
     #ns-signin-float-ball{position:fixed;z-index:2147482900;width:50px;height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;background:linear-gradient(145deg,rgba(255,251,235,.96),rgba(254,243,199,.92));border:1.5px solid rgba(245,158,11,.52);box-shadow:0 10px 26px -6px rgba(217,119,6,.38),0 2px 8px rgba(15,23,42,.12);transition:transform .16s ease,box-shadow .16s ease}
-    #ns-signin-float-ball:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 14px 30px -6px rgba(217,119,6,.48),0 4px 12px rgba(15,23,42,.16)}
-    #ns-signin-float-ball.is-dragging{cursor:grabbing;transition:none;transform:scale(1.06)}
+    #ns-signin-float-ball:hover{box-shadow:0 14px 30px -6px rgba(217,119,6,.48),0 4px 12px rgba(15,23,42,.16)}
+    #ns-signin-float-ball.is-dragging{cursor:grabbing;transition:none;transform:none}
     html.ns-helper-dark #ns-signin-float-ball{background:linear-gradient(145deg,rgba(46,38,24,.95),rgba(30,36,46,.95));border-color:rgba(251,191,36,.5);box-shadow:0 12px 28px -6px rgba(0,0,0,.62),0 0 0 1px rgba(251,191,36,.18)}
     .ns-ss-fab-icon{font-size:25px;line-height:1;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.15))}
     .ns-ss-fab-badge{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;line-height:1.25;white-space:nowrap;pointer-events:none;background:#475569;color:#fff;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.22)}
@@ -1850,20 +1896,24 @@
             }
         }
 
-        function clampFloatPos(pos) {
-            const maxRight = Math.max(8, window.innerWidth - 58);
-            const maxBottom = Math.max(8, window.innerHeight - 58);
-            return {
-                right: Math.min(maxRight, Math.max(8, Math.round(pos?.right ?? DEFAULT_FLOAT_POS.right))),
-                bottom: Math.min(maxBottom, Math.max(8, Math.round(pos?.bottom ?? DEFAULT_FLOAT_POS.bottom)))
-            };
-        }
-
-        function applyFloatPos(ball, pos) {
-            const clamped = clampFloatPos(pos);
-            ball.style.right = `${clamped.right}px`;
-            ball.style.bottom = `${clamped.bottom}px`;
-            return clamped;
+        let ballObserver;
+        function layoutBall(btn = document.querySelector('.ns-toggle-btn')) {
+            if (!state?.floatBallEnabled) return;
+            const ball = document.getElementById('ns-signin-float-ball');
+            if (!ball?.offsetWidth) return;
+            const view = Floating.viewport();
+            const b = Floating.bounds(ball, view, ball.querySelector('.ns-ss-fab-badge'));
+            const pos = state.floatPos || DEFAULT_FLOAT_POS;
+            const preferred = Floating.relative(pos) ? pos :
+                Floating.save(b, view.right - b.w - pos.right, view.bottom - b.h - pos.bottom);
+            if (state.floatPos && !Floating.relative(pos)) {
+                state.floatPos = preferred;
+                saveState(state);
+            }
+            // 避让仅调整显示位置，不修改用户保存的偏好。
+            const point = Floating.avoidButton(b, Floating.restore(b, preferred), btn);
+            ball.style.left = `${point.x}px`;
+            ball.style.top = `${point.y}px`;
         }
 
         function updateFloatBall() {
@@ -1890,11 +1940,12 @@
         function mountFloatBall() {
             const existing = document.getElementById('ns-signin-float-ball');
             if (!state.floatBallEnabled) {
+                ballObserver?.disconnect();
                 existing?.remove();
                 return;
             }
             if (existing) {
-                applyFloatPos(existing, state.floatPos);
+                layoutBall();
                 updateFloatBall();
                 return;
             }
@@ -1905,21 +1956,17 @@
             ball.setAttribute('tabindex', '0');
             ball.setAttribute('aria-label', '打开签到鸡腿设置');
             ball.innerHTML = `<span class="ns-ss-fab-icon">🍗</span><span class="ns-ss-fab-badge">设置</span>`;
-            applyFloatPos(ball, state.floatPos);
-
             let drag = null;
             ball.addEventListener('pointerdown', e => {
-                if (e.button !== 0) return;
-                const cur = clampFloatPos(state.floatPos);
+                if (e.button !== 0 || !e.isPrimary || drag) return;
                 drag = {
                     id: e.pointerId,
                     startX: e.clientX,
                     startY: e.clientY,
-                    origRight: cur.right,
-                    origBottom: cur.bottom,
+                    x: ball.offsetLeft, y: ball.offsetTop, original: state.floatPos,
                     moved: false
                 };
-                ball.setPointerCapture?.(e.pointerId);
+                try { ball.setPointerCapture(e.pointerId); } catch { /* 指针已取消 */ }
             });
             ball.addEventListener('pointermove', e => {
                 if (!drag || e.pointerId !== drag.id) return;
@@ -1930,10 +1977,9 @@
                     ball.classList.add('is-dragging');
                 }
                 if (drag.moved) {
-                    state.floatPos = applyFloatPos(ball, {
-                        right: drag.origRight - dx,
-                        bottom: drag.origBottom - dy
-                    });
+                    const bounds = Floating.bounds(ball, Floating.viewport(), ball.querySelector('.ns-ss-fab-badge'));
+                    state.floatPos = Floating.save(bounds, drag.x + dx, drag.y + dy);
+                    layoutBall();
                 }
             });
             const endDrag = e => {
@@ -1948,10 +1994,15 @@
                 }
             };
             ball.addEventListener('pointerup', endDrag);
-            ball.addEventListener('pointercancel', () => {
+            const cancel = e => {
+                if (drag?.id !== e.pointerId) return;
+                state.floatPos = drag.original;
                 drag = null;
                 ball.classList.remove('is-dragging');
-            });
+                layoutBall();
+            };
+            ball.addEventListener('pointercancel', cancel);
+            ball.addEventListener('lostpointercapture', cancel);
             ball.addEventListener('keydown', e => {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -1961,6 +2012,12 @@
 
             document.body.appendChild(ball);
             updateFloatBall();
+            layoutBall();
+            if (typeof ResizeObserver !== 'undefined') {
+                ballObserver = new ResizeObserver(() => layoutBall());
+                ballObserver.observe(ball);
+                ballObserver.observe(ball.querySelector('.ns-ss-fab-badge'));
+            }
         }
 
         function updateHeaderBadge() {
@@ -2367,7 +2424,7 @@
             const resetPosBtn = dialog.querySelector('[data-action="reset-pos"]');
             if (resetPosBtn) {
                 resetPosBtn.onclick = () => {
-                    state.floatPos = { ...DEFAULT_FLOAT_POS };
+                    state.floatPos = null;
                     saveState(state);
                     refreshAllWidgets();
                 };
@@ -2526,8 +2583,6 @@
                 auto.parentElement.hidden = !state.initialSyncDone;
                 if (state.initialSyncDone) refreshAllWidgets();
                 window.addEventListener('resize', () => {
-                    const ball = document.getElementById('ns-signin-float-ball');
-                    if (ball) applyFloatPos(ball, state.floatPos);
                     document.querySelectorAll('.ns-ss-dialog[open], .ns-ss-toast').forEach(el => {
                         if (el.style.inset) placeWindow(el, el.offsetLeft, el.offsetTop);
                     });
@@ -2593,7 +2648,7 @@
             }, 2200);
         }
 
-        return { install };
+        return { install, layoutBall };
     })();
 
     // ==================== 模块：WinCheck（中奖检测） ====================
@@ -2917,7 +2972,8 @@
                     requireValue(Object.values(v).every(boolean), '折叠状态必须是开关');
                 } else if (k === 'sidebarPosition') {
                     if (v !== null) {
-                        keys(v, ['x', 'y'], '面板位置');
+                        keys(v, ['x', 'y', 'rx', 'ry'], '面板位置');
+                        if ('rx' in v || 'ry' in v) requireValue(Floating.relative(v), '面板位置比例无效');
                         requireValue(Number.isFinite(v.x) && Number.isFinite(v.y), '面板坐标无效');
                     }
                 } else {
@@ -2956,7 +3012,7 @@
             const s = pick(settings, settingsKeys);
             if (s.autoPageInterval !== undefined) s.autoPageInterval = AutoPage.normalizeInterval(s.autoPageInterval);
             if (s.collapsedCards !== undefined) s.collapsedCards = pick(s.collapsedCards, cardKeys);
-            if (s.sidebarPosition != null) s.sidebarPosition = pick(s.sidebarPosition, ['x', 'y']);
+            if (s.sidebarPosition != null) s.sidebarPosition = pick(s.sidebarPosition, ['x', 'y', 'rx', 'ry']);
             requireValue(Array.isArray(templates) && record(marks), '本地模板或用户标记无效');
             return validate({ version: 1, ns_settings: s, keywords: pick(keywords, ['exact', 'fuzzy']),
                 reply_templates: templates.map(t => pick(t, ['id', 'name', 'text'])),
@@ -3854,34 +3910,38 @@
         const getInstance = () => sidebarInstance;
         const isVisible = sidebar => !sidebar.classList.contains('ns-hidden') && getComputedStyle(sidebar).display !== 'none';
 
-        // 入口保存视口坐标；面板根据实际缩放尺寸选择展开方向，始终留在可视区域。
+        // 入口保存可移动范围内的比例；面板根据实际缩放尺寸选择展开方向，始终留在可视区域。
         const layoutPosition = () => {
             const btn = toggleBtnRef, sidebar = getInstance();
             if (!btn || !sidebar) return;
-            const width = document.documentElement.clientWidth, height = window.innerHeight;
-            const clamp = (value, min, max) => Math.max(min, Math.min(Math.max(min, max), value));
-            const x = clamp(position ? position.x : width - 8 - btn.offsetWidth, 8, width - 8 - btn.offsetWidth);
-            const y = clamp(position ? position.y : 60, 8, height - 8 - btn.offsetHeight);
-            if (position) position = { x, y };
-            // 尺寸事件有时延迟到下一次绘制。视口约束交给 CSS，回调只需重新选择展开方向。
-            const buttonWidth = btn.offsetWidth, buttonHeight = btn.offsetHeight;
+            const view = Floating.viewport();
+            const { width, left, top } = view;
+            const bounds = Floating.bounds(btn, view);
+            if (position && !Floating.relative(position) && btn.offsetWidth) {
+                position = Floating.save(bounds, position.x, position.y);
+                Store.saveSetting('sidebarPosition', position);
+            }
+            const { x, y } = position && Floating.relative(position) ? Floating.restore(bounds, position)
+                : { x: bounds.right, y: Math.min(bounds.bottom, top + 60) };
+            const buttonWidth = bounds.w, buttonHeight = bounds.h;
             const anchorX = `clamp(8px, ${x}px, 100% - ${buttonWidth + 8}px)`;
             const anchorY = `clamp(8px, ${y}px, 100% - ${buttonHeight + 8}px)`;
-            btn.style.left = position ? anchorX : 'auto';
-            btn.style.right = position ? 'auto' : '8px';
+            btn.style.left = anchorX;
+            btn.style.right = 'auto';
             btn.style.top = anchorY;
+            SigninStats.layoutBall(btn);
             const scale = Store.getScale() / 100;
-            sidebar.style.maxWidth = `calc((100% - 16px) / ${scale})`;
-            const below = height - y - buttonHeight - 16;
-            const above = y - 16;
+            sidebar.style.maxWidth = `calc((min(100%, ${width}px) - 16px) / ${scale})`;
+            const below = view.bottom - y - buttonHeight - 16;
+            const above = y - top - 16;
             const upwards = below < Math.min(240, sidebar.scrollHeight * scale) && above > below;
-            const availableHeight = upwards ? `${anchorY} - 16px` : `100% - ${anchorY} - ${buttonHeight + 16}px`;
+            const availableHeight = upwards ? `${anchorY} - ${top + 16}px` : `min(100%, ${view.bottom}px) - ${anchorY} - ${buttonHeight + 16}px`;
             sidebar.style.maxHeight = `max(1px, (${availableHeight}) / ${scale})`;
             const panelWidth = sidebar.offsetWidth * scale;
-            const alignRight = !position || x + panelWidth > width - 8;
-            const endInset = position ? `100% - ${anchorX} - ${buttonWidth}px` : '8px';
+            const alignRight = !position || x + panelWidth > view.right - 8;
+            const endInset = `100% - ${anchorX} - ${buttonWidth}px`;
             sidebar.style.left = alignRight ? 'auto' : `clamp(8px, ${anchorX}, 100% - ${panelWidth + 8}px)`;
-            sidebar.style.right = alignRight ? `clamp(8px, ${endInset}, 100% - ${panelWidth + 8}px)` : 'auto';
+            sidebar.style.right = alignRight ? `clamp(max(8px, 100% - ${view.right - 8}px), ${endInset}, 100% - ${left + panelWidth + 8}px)` : 'auto';
             sidebar.style.top = upwards ? 'auto' : `calc(${anchorY} + ${buttonHeight + 8}px)`;
             sidebar.style.bottom = upwards ? `calc(100% - ${anchorY} + 8px)` : 'auto';
             sidebar.style.transformOrigin = `${upwards ? 'bottom' : 'top'} ${alignRight ? 'right' : 'left'}`;
@@ -3934,7 +3994,7 @@
                 suppressDragClick = true;
                 clearHoverTimers();
                 btn.classList.add('ns-dragging');
-                position = { x: dragState.x + dx, y: dragState.y + dy };
+                position = Floating.save(Floating.bounds(btn, Floating.viewport()), dragState.x + dx, dragState.y + dy);
                 layoutPosition();
                 event.preventDefault();
             }, { passive: false });
@@ -3943,6 +4003,8 @@
             btn.addEventListener('lostpointercapture', finishDrag);
             window.addEventListener('blur', () => finishDrag());
             window.addEventListener('resize', layoutPosition);
+            window.visualViewport?.addEventListener('resize', layoutPosition);
+            window.visualViewport?.addEventListener('scroll', layoutPosition);
             if (typeof ResizeObserver !== 'undefined') {
                 const observer = new ResizeObserver(layoutPosition);
                 observer.observe(btn);
@@ -4355,7 +4417,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.9.2' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.9.3' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

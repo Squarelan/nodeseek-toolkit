@@ -399,6 +399,59 @@ document.querySelector('#run').addEventListener('click', async () => {
         }
     });
 
+    await test('双入口迁移旧坐标，缩放、尺寸变化和相撞时保留首选位置', async () => {
+        const first = await fixture();
+        first.page.GM_setValue('ns_settings', { sidebarPosition: { x: 245, y: 120 }, sidebarVisible: false });
+        first.page.GM_setValue('ledger_ns_81', { initialSyncDone: true, floatBallEnabled: true, floatPos: { right: 108, bottom: 126 } });
+        const { page } = await fixture({ session: first.session });
+        const doc = page.document;
+        page.__config__ = { user: { member_id: 81 } };
+        doc.querySelector('[data-open]').click();
+        doc.querySelector('dialog[open]').close();
+        const btn = doc.querySelector('.ns-toggle-btn'), ball = doc.querySelector('#ns-signin-float-ball');
+        const saved = page.GM_getValue('ns_settings').sidebarPosition;
+        const old = page.GM_getValue('ledger_ns_81').floatPos;
+        assert(Math.abs(btn.offsetLeft - 245) <= 1 && Number.isFinite(saved.rx), '助手旧坐标迁移失败');
+        assert(Math.abs(page.innerWidth - ball.offsetLeft - ball.offsetWidth - 108) <= 1 && Number.isFinite(old.ry), '鸡腿旧坐标迁移失败');
+        const moveBall = (x, y) => {
+            pointer(page, ball, 'pointerdown', ball.offsetLeft + 10, ball.offsetTop + 10);
+            pointer(page, ball, 'pointermove', x + 10, y + 10);
+            pointer(page, ball, 'pointerup', x + 10, y + 10);
+        };
+        moveBall(480, 420);
+        const pref = page.GM_getValue('ledger_ns_81').floatPos;
+        const width = page.innerWidth, height = page.innerHeight;
+        const sameRatio = (el, pos) => Math.abs(el.offsetLeft - (8 + pos.rx * (doc.documentElement.clientWidth - 16 - el.offsetWidth))) <= 1;
+        try {
+            frame.style.width = '480px';
+            frame.style.height = '510px';
+            await until(() => page.innerWidth === 480 && sameRatio(btn, saved) && sameRatio(ball, pref), '缩小后未维持相对位置');
+            inside(page, btn);
+            inside(page, ball);
+            ball.style.width = '94px';
+            await until(() => sameRatio(ball, pref), '鸡腿图标改变宽度未重新计算');
+            ball.style.width = '';
+        } finally {
+            frame.style.width = '';
+            frame.style.height = '';
+            await until(() => page.innerWidth === width && page.innerHeight === height, '窗口未还原');
+        }
+        await until(() => Math.abs(ball.offsetLeft - 480) <= 1 && Math.abs(ball.offsetTop - 420) <= 1, '放大后原位置丢失');
+        const separate = () => ball.offsetLeft >= btn.offsetLeft + btn.offsetWidth + 7 ||
+            btn.offsetLeft >= ball.offsetLeft + ball.offsetWidth + 7 ||
+            ball.offsetTop >= btn.offsetTop + btn.offsetHeight + 7 ||
+            btn.offsetTop >= ball.offsetTop + ball.offsetHeight + 7;
+        drag(page, 480, 420);
+        assert(separate(), '助手移向鸡腿时重叠');
+        drag(page, 200, 100);
+        assert(Math.abs(ball.offsetLeft - 480) <= 1 && Math.abs(ball.offsetTop - 420) <= 1, '避让覆盖首选位置');
+        moveBall(200, 100);
+        assert(separate(), '鸡腿移向助手时重叠');
+        moveBall(9999, 9999);
+        inside(page, ball);
+        inside(page, ball.querySelector('.ns-ss-fab-badge'));
+    });
+
     await test('重置位置只恢复右上角，不重置缩放与卡片偏好', async () => {
         const { page } = await fixture({ visible: 'true' });
         const initial = page.document.querySelector('.ns-toggle-btn').getBoundingClientRect();

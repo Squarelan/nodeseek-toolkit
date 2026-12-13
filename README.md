@@ -18,7 +18,7 @@
 | 📋&nbsp;[Modern&nbsp;Board](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | `v2.0.16` | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬&nbsp;[TG](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | `v1.1.11` | Telegram 式三栏客户端 · 气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
 | ✉️&nbsp;[Seek&nbsp;Mail](nodeseek-theme/themes/seek-mail/README.md) | `v0.5.9` | `seek.li` 邮箱全站主题 · 内置 Apple / Board / TG | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) |
-| 🧩&nbsp;增强助手 | `v2.9.1` | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩&nbsp;增强助手 | `v2.9.2` | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个论坛主题三选一即可，也可以只装助手不装主题；**NodeSeek Mail 主题**仅作用于 `seek.li` 邮箱，可与论坛主题独立同装。所有链接均为 `raw.githubusercontent.com` 直链：

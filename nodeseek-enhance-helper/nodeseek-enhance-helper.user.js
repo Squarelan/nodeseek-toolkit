@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.9.1
+// @version      2.9.2
 // @description  NodeSeek论坛增强：自动签到 + 鸡腿统计 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -172,8 +172,21 @@
 
         const isThemeDark = () => document.documentElement.getAttribute('data-ns-theme') === 'dark';
 
-        // 装了主题 → 跟随主题深浅色；未装主题 → 跟随系统（与原版 @media 行为一致）
-        const isDark = () => (active ? isThemeDark() : !!(darkQuery && darkQuery.matches));
+        // 主题显式设置优先，其次为原站模式，最后跟随系统。
+        const isDark = () => {
+            const html = document.documentElement;
+            if (active && /^(light|dark)$/.test(html.getAttribute('data-ns-theme'))) return isThemeDark();
+            for (const el of [document.body, html]) {
+                if (!el) continue;
+                if (el.classList.contains('dark-layout')) return true;
+                if (el.classList.contains('light-layout')) return false;
+                const mode = el.getAttribute('data-theme');
+                if (mode === 'light' || mode === 'dark') return mode === 'dark';
+            }
+            if (html.classList.contains('dark')) return true;
+            if (html.classList.contains('light')) return false;
+            return !!darkQuery?.matches;
+        };
 
         const syncDarkClass = () => {
             const html = document.documentElement;
@@ -219,8 +232,10 @@
             detect();
             syncDarkClass();
             try {
-                new MutationObserver(() => { detect(); syncDarkClass(); })
-                    .observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-ns-theme'] });
+                const observer = new MutationObserver(() => { detect(); syncDarkClass(); });
+                const options = { attributes: true, attributeFilter: ['class', 'data-ns-theme', 'data-theme'] };
+                observer.observe(document.documentElement, options);
+                observer.observe(document.body, options);
             } catch {}
             try {
                 darkQuery && darkQuery.addEventListener('change', syncDarkClass);
@@ -239,7 +254,7 @@
     //     助手必须高于它才能在主题下显示
     GM_addStyle(`
         /* ===== 设计变量（浅色 Ceramic / 深色 Obsidian） ===== */
-        .ns-sidebar, .ns-toggle-btn, .ns-helper-reply-menu {
+        .ns-sidebar, .ns-toggle-btn, :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
             --ns-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
             --ns-surface: #ffffff;
             --ns-elevated: #f6f6f9;
@@ -279,7 +294,7 @@
         }
         :where(html.ns-helper-dark) .ns-sidebar,
         :where(html.ns-helper-dark) .ns-toggle-btn,
-        :where(html.ns-helper-dark) .ns-helper-reply-menu {
+        :where(html.ns-helper-dark) :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
             --ns-surface: #1c1c1e;
             --ns-elevated: #252528;
             --ns-hover: rgba(255,255,255,0.05);
@@ -311,7 +326,7 @@
         /* ===== 主题专属风格对齐（Apple UI / Modern Board / TG） ===== */
         :where(html[data-ns-helper-theme="apple-ui"]) .ns-sidebar,
         :where(html[data-ns-helper-theme="apple-ui"]) .ns-toggle-btn,
-        :where(html[data-ns-helper-theme="apple-ui"]) .ns-helper-reply-menu {
+        :where(html[data-ns-helper-theme="apple-ui"]) :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
             --ns-accent: #0071e3;
             --ns-accent-hover: #0062c4;
             --ns-accent-text: #ffffff;
@@ -325,7 +340,7 @@
         }
         :where(html.ns-helper-dark[data-ns-helper-theme="apple-ui"]) .ns-sidebar,
         :where(html.ns-helper-dark[data-ns-helper-theme="apple-ui"]) .ns-toggle-btn,
-        :where(html.ns-helper-dark[data-ns-helper-theme="apple-ui"]) .ns-helper-reply-menu {
+        :where(html.ns-helper-dark[data-ns-helper-theme="apple-ui"]) :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
             --ns-accent: #0a84ff;
             --ns-accent-hover: #3197ff;
             --ns-accent-text: #ffffff;
@@ -336,7 +351,7 @@
         }
         :where(html[data-ns-helper-theme="modern-board"]) .ns-sidebar,
         :where(html[data-ns-helper-theme="modern-board"]) .ns-toggle-btn,
-        :where(html[data-ns-helper-theme="modern-board"]) .ns-helper-reply-menu {
+        :where(html[data-ns-helper-theme="modern-board"]) :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
             --ns-surface: #ffffff;
             --ns-elevated: #f4f5f8;
             --ns-hover: #eceef3;
@@ -367,7 +382,7 @@
         }
         :where(html.ns-helper-dark[data-ns-helper-theme="modern-board"]) .ns-sidebar,
         :where(html.ns-helper-dark[data-ns-helper-theme="modern-board"]) .ns-toggle-btn,
-        :where(html.ns-helper-dark[data-ns-helper-theme="modern-board"]) .ns-helper-reply-menu {
+        :where(html.ns-helper-dark[data-ns-helper-theme="modern-board"]) :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
             --ns-surface: #16181e;
             --ns-elevated: #1c1f26;
             --ns-hover: #21242d;
@@ -394,7 +409,7 @@
         }
         :where(html[data-ns-helper-theme="tg"]) .ns-sidebar,
         :where(html[data-ns-helper-theme="tg"]) .ns-toggle-btn,
-        :where(html[data-ns-helper-theme="tg"]) .ns-helper-reply-menu {
+        :where(html[data-ns-helper-theme="tg"]) :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
             --ns-surface: #ffffff;
             --ns-elevated: #f4f4f5;
             --ns-hover: #eceef1;
@@ -425,7 +440,7 @@
         }
         :where(html.ns-helper-dark[data-ns-helper-theme="tg"]) .ns-sidebar,
         :where(html.ns-helper-dark[data-ns-helper-theme="tg"]) .ns-toggle-btn,
-        :where(html.ns-helper-dark[data-ns-helper-theme="tg"]) .ns-helper-reply-menu {
+        :where(html.ns-helper-dark[data-ns-helper-theme="tg"]) :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
             --ns-surface: #17212b;
             --ns-elevated: #202b36;
             --ns-hover: #24313f;
@@ -1575,22 +1590,28 @@
             const css = `
     #ns-signin-stats-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;padding:0 9px;margin:0 6px;border-radius:999px;border:1px solid rgba(15,23,42,.12);background:rgba(255,255,255,.78);color:#1e293b;font-size:12px;font-weight:600;cursor:pointer;vertical-align:middle;transition:transform .15s,background .15s,border-color .15s;line-height:1}
     #ns-signin-stats-btn:hover{transform:translateY(-1px);background:#fff;border-color:rgba(245,158,11,.55)}
-    .dark-layout #ns-signin-stats-btn,html.ns-helper-dark #ns-signin-stats-btn{background:rgba(38,44,54,.88);color:#e2e8f0;border-color:rgba(255,255,255,.14)}
-    .dark-layout #ns-signin-stats-btn:hover,html.ns-helper-dark #ns-signin-stats-btn:hover{background:#334155;border-color:rgba(251,191,36,.6)}
+    html.ns-helper-dark #ns-signin-stats-btn{background:rgba(38,44,54,.88);color:#e2e8f0;border-color:rgba(255,255,255,.14)}
+    html.ns-helper-dark #ns-signin-stats-btn:hover{background:#334155;border-color:rgba(251,191,36,.6)}
 
     #ns-signin-float-ball{position:fixed;z-index:2147482900;width:50px;height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;background:linear-gradient(145deg,rgba(255,251,235,.96),rgba(254,243,199,.92));border:1.5px solid rgba(245,158,11,.52);box-shadow:0 10px 26px -6px rgba(217,119,6,.38),0 2px 8px rgba(15,23,42,.12);transition:transform .16s ease,box-shadow .16s ease}
     #ns-signin-float-ball:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 14px 30px -6px rgba(217,119,6,.48),0 4px 12px rgba(15,23,42,.16)}
     #ns-signin-float-ball.is-dragging{cursor:grabbing;transition:none;transform:scale(1.06)}
-    .dark-layout #ns-signin-float-ball,html.ns-helper-dark #ns-signin-float-ball{background:linear-gradient(145deg,rgba(46,38,24,.95),rgba(30,36,46,.95));border-color:rgba(251,191,36,.5);box-shadow:0 12px 28px -6px rgba(0,0,0,.62),0 0 0 1px rgba(251,191,36,.18)}
+    html.ns-helper-dark #ns-signin-float-ball{background:linear-gradient(145deg,rgba(46,38,24,.95),rgba(30,36,46,.95));border-color:rgba(251,191,36,.5);box-shadow:0 12px 28px -6px rgba(0,0,0,.62),0 0 0 1px rgba(251,191,36,.18)}
     .ns-ss-fab-icon{font-size:25px;line-height:1;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.15))}
     .ns-ss-fab-badge{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;line-height:1.25;white-space:nowrap;pointer-events:none;background:#475569;color:#fff;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.22)}
     .ns-ss-fab-badge.is-win{background:#10b981}
     .ns-ss-fab-badge.is-lose{background:#ef4444}
-    .dark-layout .ns-ss-fab-badge,html.ns-helper-dark .ns-ss-fab-badge{border-color:#1e242e}
+    html.ns-helper-dark .ns-ss-fab-badge{border-color:#1e242e}
 
-    .ns-ss-toast{position:fixed;top:16px;right:16px;z-index:2147483000;width:min(392px,calc(100vw - 24px));padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#0f172a;border:1px solid rgba(15,23,42,.1);box-shadow:0 16px 40px -12px rgba(15,23,42,.28);font-size:13px;line-height:1.55;animation:ns-ss-in .22s ease-out}
-    .dark-layout .ns-ss-toast,html.ns-helper-dark .ns-ss-toast{background:rgba(26,32,42,.95);color:#e2e8f0;border-color:rgba(255,255,255,.12);box-shadow:0 18px 42px -12px rgba(0,0,0,.6)}
-    @keyframes ns-ss-in{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+    .ns-ss-toast,dialog.ns-ss-dialog{box-sizing:border-box;font-family:var(--ns-font);color-scheme:light}
+    html.ns-helper-dark :is(.ns-ss-toast,dialog.ns-ss-dialog){color-scheme:dark}
+    .ns-ss-toast-hd,.ns-ss-dlg-hd{cursor:grab;touch-action:none;user-select:none}
+    .ns-ss-toast-hd:active,.ns-ss-dlg-hd:active{cursor:grabbing}
+    .ns-ss-toast-hd::before,.ns-ss-dlg-hd::before{content:"⠿";color:var(--ns-text-2);font-size:16px}
+    .ns-ss-toast-hd span,.ns-ss-dlg-hd span{flex:1}
+    .ns-ss-dlg-hd{gap:8px}
+    .ns-ss-toast{position:fixed;top:12px;right:12px;z-index:2147483000;width:min(392px,calc(100vw - 24px));padding:14px 16px;border-radius:14px;background:var(--ns-surface);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--ns-text);border:1px solid var(--ns-border);box-shadow:0 16px 40px -12px rgba(15,23,42,.28);font-size:13px;line-height:1.55;animation:ns-ss-in .18s ease-out;max-height:calc(100dvh - 24px);overflow:auto;overflow-wrap:anywhere}
+    @keyframes ns-ss-in{from{opacity:0}to{opacity:1}}
     .ns-ss-toast-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-weight:700;font-size:14px}
     .ns-ss-toast-close{border:0;background:transparent;color:inherit;opacity:.6;font-size:18px;line-height:1;cursor:pointer;padding:0 4px}
     .ns-ss-toast-close:hover{opacity:1}
@@ -1599,102 +1620,70 @@
     .ns-ss-toast-diff{margin:8px 0;padding:9px 11px;border-radius:10px;font-weight:600;white-space:pre-line;background:rgba(245,158,11,.12);color:#92400e}
     .ns-ss-toast-diff.is-win{background:rgba(16,185,129,.12);color:#065f46}
     .ns-ss-toast-diff.is-lose{background:rgba(239,68,68,.12);color:#991b1b}
-    .dark-layout .ns-ss-toast-diff,html.ns-helper-dark .ns-ss-toast-diff{background:rgba(245,158,11,.18);color:#fde68a}
-    .dark-layout .ns-ss-toast-diff.is-win,html.ns-helper-dark .ns-ss-toast-diff.is-win{background:rgba(16,185,129,.18);color:#6ee7b7}
-    .dark-layout .ns-ss-toast-diff.is-lose,html.ns-helper-dark .ns-ss-toast-diff.is-lose{background:rgba(239,68,68,.2);color:#fca5a5}
-    .ns-ss-toast-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;color:#64748b}
-    .dark-layout .ns-ss-toast-ft,html.ns-helper-dark .ns-ss-toast-ft{color:#94a3b8}
+    html.ns-helper-dark .ns-ss-toast-diff{background:rgba(245,158,11,.18);color:#fde68a}
+    html.ns-helper-dark .ns-ss-toast-diff.is-win{background:rgba(16,185,129,.18);color:#6ee7b7}
+    html.ns-helper-dark .ns-ss-toast-diff.is-lose{background:rgba(239,68,68,.2);color:#fca5a5}
+    .ns-ss-toast-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;color:var(--ns-text-2)}
 
-    .ns-ss-btn{border:1px solid rgba(15,23,42,.12);background:#f8fafc;color:#0f172a;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
-    .ns-ss-btn:hover{background:#e2e8f0}
-    .ns-ss-btn.primary{background:#0ea5e9;border-color:#0ea5e9;color:#fff}
-    .ns-ss-btn.primary:hover{background:#0284c7}
-    .dark-layout .ns-ss-btn,html.ns-helper-dark .ns-ss-btn{background:#334155;color:#f1f5f9;border-color:rgba(255,255,255,.12)}
-    .dark-layout .ns-ss-btn:hover,html.ns-helper-dark .ns-ss-btn:hover{background:#475569}
-    .dark-layout .ns-ss-btn.primary,html.ns-helper-dark .ns-ss-btn.primary{background:#0284c7;border-color:#0284c7}
+    .ns-ss-btn{border:1px solid var(--ns-border);background:var(--ns-elevated);color:var(--ns-text);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
+    .ns-ss-btn:hover{background:var(--ns-active-bg)}
+    .ns-ss-btn.primary{background:var(--ns-accent);border-color:var(--ns-accent);color:var(--ns-accent-text)}
+    .ns-ss-btn.primary:hover{background:var(--ns-accent-hover)}
 
-    dialog.ns-ss-dialog{margin:auto;padding:0;border:1px solid rgba(15,23,42,.12);border-radius:16px;width:min(780px,calc(100vw - 24px));max-height:90dvh;background:#fff;color:#0f172a;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden;display:flex;flex-direction:column}
+    dialog.ns-ss-dialog{position:fixed;margin:auto;padding:0;border:1px solid var(--ns-border);border-radius:16px;width:min(780px,calc(100vw - 24px));max-height:90dvh;background:var(--ns-surface);color:var(--ns-text);box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden;display:flex;flex-direction:column}
     dialog.ns-ss-dialog::backdrop{background:rgba(15,23,42,.5);backdrop-filter:blur(3px)}
-    .dark-layout dialog.ns-ss-dialog,html.ns-helper-dark dialog.ns-ss-dialog{background:#1e242e;color:#e2e8f0;border-color:rgba(255,255,255,.12)}
-    .ns-ss-dlg-hd{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid rgba(15,23,42,.08);font-weight:700;font-size:15.5px}
-    .dark-layout .ns-ss-dlg-hd,html.ns-helper-dark .ns-ss-dlg-hd{border-bottom-color:rgba(255,255,255,.1)}
-    .ns-ss-tabs{display:flex;gap:8px;padding:10px 18px 0;border-bottom:1px solid rgba(15,23,42,.08);background:rgba(248,250,252,.7)}
-    .dark-layout .ns-ss-tabs,html.ns-helper-dark .ns-ss-tabs{border-bottom-color:rgba(255,255,255,.08);background:rgba(15,23,42,.2)}
-    .ns-ss-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:#64748b;padding:7px 10px 9px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:-1px}
-    .ns-ss-tab:hover{color:#0f172a}
-    .ns-ss-tab.is-active{color:#0ea5e9;border-bottom-color:#0ea5e9}
-    .dark-layout .ns-ss-tab,html.ns-helper-dark .ns-ss-tab{color:#94a3b8}
-    .dark-layout .ns-ss-tab:hover,html.ns-helper-dark .ns-ss-tab:hover{color:#f1f5f9}
-    .dark-layout .ns-ss-tab.is-active,html.ns-helper-dark .ns-ss-tab.is-active{color:#38bdf8;border-bottom-color:#38bdf8}
+    .ns-ss-dlg-hd{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--ns-border);font-weight:700;font-size:15.5px}
+    .ns-ss-tabs{display:flex;gap:8px;padding:10px 18px 0;border-bottom:1px solid var(--ns-border);background:var(--ns-elevated)}
+    .ns-ss-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--ns-text-2);padding:7px 10px 9px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:-1px}
+    .ns-ss-tab:hover{color:var(--ns-text)}
+    .ns-ss-tab.is-active{color:var(--ns-accent);border-bottom-color:var(--ns-accent)}
 
     .ns-ss-dlg-body{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:14px}
-    .ns-ss-preview{padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid rgba(15,23,42,.07);font-size:13px;line-height:1.55}
-    .dark-layout .ns-ss-preview,html.ns-helper-dark .ns-ss-preview{background:#252d3a;border-color:rgba(255,255,255,.08)}
-    .ns-ss-preview-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:#64748b}
-    .dark-layout .ns-ss-preview-bar,html.ns-helper-dark .ns-ss-preview-bar{color:#94a3b8}
+    .ns-ss-preview{padding:12px 14px;border-radius:12px;background:var(--ns-elevated);border:1px solid var(--ns-border);font-size:13px;line-height:1.55}
+    .ns-ss-preview-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:var(--ns-text-2)}
     .ns-ss-sim-group{display:inline-flex;flex-wrap:wrap;gap:4px}
-    .ns-ss-sim-btn{border:1px solid rgba(15,23,42,.12);background:#fff;color:#475569;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600;cursor:pointer}
-    .ns-ss-sim-btn.is-active{background:#0ea5e9;border-color:#0ea5e9;color:#fff}
-    .dark-layout .ns-ss-sim-btn,html.ns-helper-dark .ns-ss-sim-btn{background:#1e242e;color:#cbd5e1;border-color:rgba(255,255,255,.12)}
-    .dark-layout .ns-ss-sim-btn.is-active,html.ns-helper-dark .ns-ss-sim-btn.is-active{background:#0284c7;border-color:#0284c7;color:#fff}
+    .ns-ss-sim-btn{border:1px solid var(--ns-border);background:var(--ns-surface);color:var(--ns-text-2);border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600;cursor:pointer}
+    .ns-ss-sim-btn.is-active{background:var(--ns-accent);border-color:var(--ns-accent);color:var(--ns-accent-text)}
     .ns-ss-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-    .ns-ss-pill{padding:3px 9px;border-radius:999px;font-size:11.5px;background:rgba(15,23,42,.06);color:#334155;font-weight:600}
-    .dark-layout .ns-ss-pill,html.ns-helper-dark .ns-ss-pill{background:rgba(255,255,255,.08);color:#cbd5e1}
+    .ns-ss-pill{padding:3px 9px;border-radius:999px;font-size:11.5px;background:var(--ns-active-bg);color:var(--ns-text);font-weight:600}
 
     .ns-ss-sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:13px;font-weight:700}
     .ns-ss-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     @media (max-width:560px){.ns-ss-style-grid{grid-template-columns:1fr}}
-    .ns-ss-style-card{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:11px;border:1.5px solid rgba(15,23,42,.1);background:#fff;color:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+    .ns-ss-style-card{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:11px;border:1.5px solid var(--ns-border);background:var(--ns-surface);color:inherit;cursor:pointer;transition:border-color .15s,background .15s}
     .ns-ss-style-card.is-full{grid-column:1 / -1}
-    .ns-ss-style-card:hover{border-color:rgba(14,165,233,.5);background:#f8fafc}
-    .ns-ss-style-card.is-active{border-color:#0ea5e9;background:rgba(14,165,233,.07)}
-    .ns-ss-style-card small{font-size:11.5px;color:#64748b;line-height:1.4}
-    .dark-layout .ns-ss-style-card,html.ns-helper-dark .ns-ss-style-card{background:#252d3a;border-color:rgba(255,255,255,.1)}
-    .dark-layout .ns-ss-style-card:hover,html.ns-helper-dark .ns-ss-style-card:hover{background:#2d3646;border-color:rgba(56,189,248,.55)}
-    .dark-layout .ns-ss-style-card.is-active,html.ns-helper-dark .ns-ss-style-card.is-active{border-color:#38bdf8;background:rgba(56,189,248,.12)}
-    .dark-layout .ns-ss-style-card small,html.ns-helper-dark .ns-ss-style-card small{color:#94a3b8}
+    .ns-ss-style-card:hover{border-color:var(--ns-accent-soft);background:var(--ns-elevated)}
+    .ns-ss-style-card.is-active{border-color:var(--ns-accent);background:var(--ns-accent-soft)}
+    .ns-ss-style-card small{font-size:11.5px;color:var(--ns-text-2);line-height:1.4}
 
-    .ns-ss-custom-box{padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid rgba(14,165,233,.28);display:flex;flex-direction:column;gap:10px}
-    .dark-layout .ns-ss-custom-box,html.ns-helper-dark .ns-ss-custom-box{background:#252d3a;border-color:rgba(56,189,248,.3)}
+    .ns-ss-custom-box{padding:12px 14px;border-radius:12px;background:var(--ns-elevated);border:1px solid var(--ns-accent-soft);display:flex;flex-direction:column;gap:10px}
     .ns-ss-var-chips{display:flex;flex-wrap:wrap;gap:5px}
-    .ns-ss-var-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:7px;border:1px solid rgba(15,23,42,.12);background:#fff;color:#0f172a;font-size:11px;cursor:pointer}
-    .ns-ss-var-chip:hover{border-color:#0ea5e9;background:rgba(14,165,233,.08)}
-    .ns-ss-var-chip code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;color:#0284c7;font-weight:600}
-    .dark-layout .ns-ss-var-chip,html.ns-helper-dark .ns-ss-var-chip{background:#1e242e;color:#e2e8f0;border-color:rgba(255,255,255,.12)}
-    .dark-layout .ns-ss-var-chip:hover,html.ns-helper-dark .ns-ss-var-chip:hover{border-color:#38bdf8;background:rgba(56,189,248,.14)}
-    .dark-layout .ns-ss-var-chip code,html.ns-helper-dark .ns-ss-var-chip code{color:#38bdf8}
+    .ns-ss-var-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:7px;border:1px solid var(--ns-border);background:var(--ns-surface);color:var(--ns-text);font-size:11px;cursor:pointer}
+    .ns-ss-var-chip:hover{border-color:var(--ns-accent);background:var(--ns-accent-soft)}
+    .ns-ss-var-chip code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;color:var(--ns-accent-hover);font-weight:600}
     .ns-ss-tpl-field{display:flex;flex-direction:column;gap:4px}
-    .ns-ss-tpl-field label{font-size:12px;font-weight:600;color:#334155}
-    .dark-layout .ns-ss-tpl-field label,html.ns-helper-dark .ns-ss-tpl-field label{color:#cbd5e1}
-    .ns-ss-tpl-field textarea{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid rgba(15,23,42,.15);background:#fff;color:#0f172a;font:inherit;font-size:12.5px;line-height:1.45;resize:vertical}
-    .ns-ss-tpl-field textarea:focus{outline:none;border-color:#0ea5e9;box-shadow:0 0 0 2px rgba(14,165,233,.18)}
-    .dark-layout .ns-ss-tpl-field textarea,html.ns-helper-dark .ns-ss-tpl-field textarea{background:#1b2029;color:#e2e8f0;border-color:rgba(255,255,255,.14)}
-    .dark-layout .ns-ss-tpl-field textarea:focus,html.ns-helper-dark .ns-ss-tpl-field textarea:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.2)}
+    .ns-ss-tpl-field label{font-size:12px;font-weight:600;color:var(--ns-text)}
+    .ns-ss-tpl-field textarea{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid var(--ns-border);background:var(--ns-surface);color:var(--ns-text);font:inherit;font-size:12.5px;line-height:1.45;resize:vertical}
+    .ns-ss-tpl-field textarea:focus{outline:none;border-color:var(--ns-accent);box-shadow:0 0 0 2px var(--ns-accent-soft)}
 
     .ns-ss-switches{display:flex;flex-direction:column;gap:8px}
-    .ns-ss-sw-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:11px;background:#f8fafc;border:1px solid rgba(15,23,42,.06)}
-    .dark-layout .ns-ss-sw-row,html.ns-helper-dark .ns-ss-sw-row{background:#252d3a;border-color:rgba(255,255,255,.08)}
+    .ns-ss-sw-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:11px;background:var(--ns-elevated);border:1px solid var(--ns-border)}
     .ns-ss-sw-info{display:flex;flex-direction:column;gap:2px}
     .ns-ss-sw-info span{font-size:13px;font-weight:600}
-    .ns-ss-sw-info small{font-size:11.5px;color:#64748b}
-    .dark-layout .ns-ss-sw-info small,html.ns-helper-dark .ns-ss-sw-info small{color:#94a3b8}
+    .ns-ss-sw-info small{font-size:11.5px;color:var(--ns-text-2)}
     .ns-ss-sw-ctrl{display:flex;align-items:center;gap:8px;flex-shrink:0}
-    .ns-ss-sw-ctrl input[type="checkbox"]{width:17px;height:17px;accent-color:#0ea5e9;cursor:pointer}
+    .ns-ss-sw-ctrl input[type="checkbox"]{width:17px;height:17px;accent-color:var(--ns-accent);cursor:pointer}
 
-    .ns-ss-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#64748b}
-    .dark-layout .ns-ss-toolbar,html.ns-helper-dark .ns-ss-toolbar{color:#94a3b8}
+    .ns-ss-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--ns-text-2)}
     .ns-ss-btn-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-    .ns-ss-table-wrap{border:1px solid rgba(15,23,42,.08);border-radius:12px;overflow:auto;max-height:360px}
-    .dark-layout .ns-ss-table-wrap,html.ns-helper-dark .ns-ss-table-wrap{border-color:rgba(255,255,255,.1)}
+    .ns-ss-table-wrap{border:1px solid var(--ns-border);border-radius:12px;overflow:auto;max-height:360px}
     .ns-ss-table{width:100%;border-collapse:collapse;font-size:12.5px;text-align:left}
-    .ns-ss-table th,.ns-ss-table td{padding:8px 10px;border-bottom:1px solid rgba(15,23,42,.06);white-space:nowrap}
-    .dark-layout .ns-ss-table th,.dark-layout .ns-ss-table td,html.ns-helper-dark .ns-ss-table th,html.ns-helper-dark .ns-ss-table td{border-bottom-color:rgba(255,255,255,.06)}
-    .ns-ss-table thead th{position:sticky;top:0;background:#f1f5f9;font-weight:600;z-index:1}
-    .dark-layout .ns-ss-table thead th,html.ns-helper-dark .ns-ss-table thead th{background:#252d3a}
+    .ns-ss-table th,.ns-ss-table td{padding:8px 10px;border-bottom:1px solid var(--ns-border);white-space:nowrap}
+    .ns-ss-table thead th{position:sticky;top:0;background:var(--ns-elevated);font-weight:600;z-index:1}
     .ns-ss-pos{color:#059669;font-weight:600}
     .ns-ss-neg{color:#dc2626;font-weight:600}
-    .dark-layout .ns-ss-pos,html.ns-helper-dark .ns-ss-pos{color:#34d399}
-    .dark-layout .ns-ss-neg,html.ns-helper-dark .ns-ss-neg{color:#f87171}
+    html.ns-helper-dark .ns-ss-pos{color:#34d399}
+    html.ns-helper-dark .ns-ss-neg{color:#f87171}
     `;
             if (typeof GM_addStyle === 'function') {
                 GM_addStyle(css);
@@ -1706,6 +1695,42 @@
             }
         }
 
+        // 提示与设置分别记忆位置。拖动只绑定外层，切换标签重绘标题后仍有效。
+        function placeWindow(el, x, y) {
+            const left = Math.max(0, Math.min(x, window.innerWidth - el.offsetWidth));
+            const top = Math.max(0, Math.min(y, window.innerHeight - el.offsetHeight));
+            Object.assign(el.style, { margin: '0', inset: `${top}px auto auto ${left}px` });
+        }
+
+        function movable(el, kind) {
+            const key = STORAGE_KEY + '_position_' + kind;
+            const saved = GM_getValue(key, null);
+            if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) placeWindow(el, saved.x, saved.y);
+            const handle = target => target.closest('.ns-ss-toast-hd, .ns-ss-dlg-hd') &&
+                target.closest('.ns-ss-toast, .ns-ss-dialog') === el && !target.closest('button');
+            let drag = null;
+            el.addEventListener('pointerdown', e => {
+                if (drag || e.button !== 0 || !handle(e.target)) return;
+                const box = el.getBoundingClientRect();
+                drag = { id: e.pointerId, x: e.clientX - box.left, y: e.clientY - box.top };
+                e.target.closest('.ns-ss-toast-hd, .ns-ss-dlg-hd').setPointerCapture(e.pointerId);
+            });
+            el.addEventListener('pointermove', e => {
+                if (drag?.id === e.pointerId) placeWindow(el, e.clientX - drag.x, e.clientY - drag.y);
+            });
+            const finish = e => {
+                if (drag?.id !== e.pointerId) return;
+                drag = null;
+                if (el.style.inset) GM_setValue(key, { x: el.offsetLeft, y: el.offsetTop });
+            };
+            for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, finish);
+            el.addEventListener('dblclick', e => {
+                if (!handle(e.target)) return;
+                el.style.inset = el.style.margin = '';
+                GM_setValue(key, null);
+            });
+        }
+
         let statusToastEl = null;
         function showStatusToast(text, autoCloseMs = 0) {
             injectStyles();
@@ -1713,15 +1738,19 @@
                 statusToastEl = document.createElement('div');
                 statusToastEl.className = 'ns-ss-toast';
                 (document.querySelector('dialog.ns-ss-dialog[open]') || document.body).appendChild(statusToastEl);
+                statusToastEl.innerHTML = `
+                    <div class="ns-ss-toast-hd" title="拖动移动，双击复位">
+                        <span>🍗 签到鸡腿统计助手</span>
+                        <button type="button" class="ns-ss-toast-close" aria-label="关闭">×</button>
+                    </div>
+                    <div role="status"></div>
+                `;
+                statusToastEl.lastElementChild.textContent = text;
+                movable(statusToastEl, 'toast');
+                statusToastEl.querySelector('.ns-ss-toast-close').onclick = removeStatusToast;
+            } else {
+                statusToastEl.lastElementChild.textContent = text;
             }
-            statusToastEl.innerHTML = `
-                <div class="ns-ss-toast-hd">
-                    <span>🍗 签到鸡腿统计助手</span>
-                    <button type="button" class="ns-ss-toast-close" aria-label="关闭">×</button>
-                </div>
-                <div>${escapeHtml(text)}</div>
-            `;
-            statusToastEl.querySelector('.ns-ss-toast-close').onclick = () => removeStatusToast();
             if (autoCloseMs > 0) {
                 setTimeout(() => removeStatusToast(), autoCloseMs);
             }
@@ -1783,7 +1812,7 @@
             toast.className = 'ns-ss-toast';
 
             toast.innerHTML = `
-                <div class="ns-ss-toast-hd">
+                <div class="ns-ss-toast-hd" title="拖动移动，双击复位">
                     <span>🍗 ${escapeHtml(site.name)} 签到鸡腿对比</span>
                     <button type="button" class="ns-ss-toast-close" aria-label="关闭">×</button>
                 </div>
@@ -1813,6 +1842,7 @@
                 openModal('history');
             };
             (document.querySelector('dialog.ns-ss-dialog[open]') || document.body).appendChild(toast);
+            movable(toast, 'toast');
 
             if (todayRec && !force && previewMode === 'real') {
                 state.lastToastDay = today;
@@ -2234,7 +2264,7 @@
             `;
 
             dialog.innerHTML = `
-                <div class="ns-ss-dlg-hd">
+                <div class="ns-ss-dlg-hd" title="拖动移动，双击复位">
                     <span>🍗 ${escapeHtml(site.name)} 签到鸡腿统计 · ftmihu</span>
                     <button type="button" class="ns-ss-toast-close" data-action="close" aria-label="关闭">×</button>
                 </div>
@@ -2248,6 +2278,7 @@
                 <input type="file" accept=".json,application/json" style="display:none" data-role="import-file">
             `;
 
+            if (dialog.open && dialog.style.inset) placeWindow(dialog, dialog.offsetLeft, dialog.offsetTop);
             let currentPreviewMode = previewMode;
             let lastFocusedInput = dialog.querySelector('textarea[data-tpl-field="conclusionWin"]');
 
@@ -2415,6 +2446,7 @@
             dialog.addEventListener('close', () => dialog.remove(), { once: true });
             document.body.appendChild(dialog);
             dialog.showModal();
+            movable(dialog, 'dialog');
         }
 
         async function runSync({ full = false, interactive = false, accountConfirmed = false } = {}) {
@@ -2496,6 +2528,9 @@
                 window.addEventListener('resize', () => {
                     const ball = document.getElementById('ns-signin-float-ball');
                     if (ball) applyFloatPos(ball, state.floatPos);
+                    document.querySelectorAll('.ns-ss-dialog[open], .ns-ss-toast').forEach(el => {
+                        if (el.style.inset) placeWindow(el, el.offsetLeft, el.offsetTop);
+                    });
                 });
                 return true;
             }
@@ -4320,7 +4355,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.9.1' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.9.2' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

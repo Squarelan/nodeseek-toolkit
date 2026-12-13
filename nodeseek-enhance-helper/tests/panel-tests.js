@@ -736,6 +736,48 @@ document.querySelector('#run').addEventListener('click', async () => {
         assert(card.querySelectorAll('a').length === 1, '按标题搜索未过滤其他帖子');
     });
 
+    await test('统计提示和设置可单独拖动、记忆位置、双击复位，实时跟随深浅色', async () => {
+        const { page } = await fixture({ theme: 'modern-board', mode: 'dark', visible: 'true' });
+        page.__config__ = { user: { member_id: 309 } };
+        page.fetch = async () => page.Response.json({ total: 0, data: [] });
+        const doc = page.document;
+        doc.querySelector('[data-open]').click();
+        await until(() => doc.querySelector('dialog[open]'), '未打开统计设置');
+        const dlg = doc.querySelector('dialog[open]');
+        const move = (el, dx, dy) => {
+            const h = el.querySelector('.ns-ss-dlg-hd, .ns-ss-toast-hd');
+            // 合成事件没有真实指针，浏览器不会为它提供捕获。
+            h.setPointerCapture = () => {};
+            const { left, top } = h.getBoundingClientRect();
+            pointer(page, h, 'pointerdown', left + 8, top + 8);
+            pointer(page, h, 'pointermove', left + 8 + dx, top + 8 + dy);
+            pointer(page, h, 'pointerup', left + 8 + dx, top + 8 + dy);
+        };
+        move(dlg, -1000, -1000);
+        assert(dlg.offsetLeft === 0 && dlg.offsetTop === 0, '设置拖动越界');
+        dlg.querySelector('[data-action="preview-toast"]').click();
+        const toast = dlg.querySelector('.ns-ss-toast');
+        move(toast, -1000, 60);
+        assert(toast.offsetLeft === 0 && toast.offsetTop > 12 && dlg.offsetTop === 0, '拖动提示时误移动设置窗口');
+        const y = toast.offsetTop;
+        toast.querySelector('button').click();
+        dlg.querySelector('[data-action="preview-toast"]').click();
+        const next = dlg.querySelector('.ns-ss-toast');
+        assert(next.offsetTop === y, '提示位置没有记住');
+        next.querySelector('.ns-ss-toast-hd').dispatchEvent(new page.MouseEvent('dblclick', { bubbles: true }));
+        assert(!next.style.inset && next.offsetTop === 12, '提示位置未复位');
+        for (const mode of ['light', 'dark']) {
+            doc.body.className = mode === 'dark' ? 'light-layout' : 'dark-layout';
+            doc.documentElement.dataset.nsTheme = mode;
+            await until(() => page.getComputedStyle(next).colorScheme === mode, '提示配色未跟随主题');
+            const surface = page.getComputedStyle(doc.querySelector('.ns-sidebar')).getPropertyValue('--ns-surface');
+            for (const win of [dlg, next]) {
+                const css = page.getComputedStyle(win);
+                assert(css.colorScheme === mode && css.getPropertyValue('--ns-surface') === surface, '弹窗和面板配色不一致');
+            }
+        }
+    });
+
     await test('鸡腿统计在油猴隔离环境中读取页面账号，忽略不完整的页面配置', async () => {
         const { page } = await fixture({ visible: 'true' });
         const doc = page.document;

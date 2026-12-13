@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.8.6
+// @version      2.8.7
 // @description  NodeSeek论坛增强：自动签到 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -793,7 +793,13 @@
         const truncate = (str, len) => str && str.length > len ? str.trim().slice(0, len) + '…' : (str || '').trim();
         const escapeHtml = (str) => str ? str.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) : '';
 
-        return { getToday, notify, extractPostId, truncate, escapeHtml };
+        const pageConfig = root => {
+            const encoded = root.querySelector('#temp-script')?.textContent.trim();
+            if (!encoded) return null;
+            try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)))); }
+            catch { return null; }
+        };
+        return { getToday, notify, extractPostId, truncate, escapeHtml, pageConfig };
     })();
 
     // ==================== 模块：Visited（已浏览帖子） ====================
@@ -1134,6 +1140,45 @@
     const WinCheck = (() => {
         let cursor = 0, checking = false;
         let lastCheckedAt = 0;
+        // 仅信任当前帖标题和主楼。评论、引用、侧栏以及页面脚本都可能提及其他抽奖。
+        const readDraw = (doc, postId) => {
+            const config = Util.pageConfig(doc);
+            const post = config?.postData;
+            if (post && String(post.postId) !== postId) return null;
+            const user = (config ? config.user?.member_name :
+                doc.querySelector('[data-username]:not(.content-item *, article *)')?.getAttribute('data-username'))?.trim();
+            if (!user) return null;
+            const title = (post?.title || doc.querySelector('#nsk-frame h1:not(.content-item *), main h1:not(.content-item *), .post-title h1')?.textContent || '').trim();
+            const article = doc.querySelector('.content-item[id="0"] article.post-content');
+            let body = post?.comments?.find(c => Number(c.floorIndex) === 0)?.markdown || '';
+            if (article) {
+                article.querySelectorAll('blockquote, pre, code, script, style').forEach(el => el.remove());
+                article.querySelectorAll('br, p, li, div, h1, h2, h3, h4').forEach(el => el.append('\n'));
+                body = article.textContent;
+            }
+            const lines = body.replace(/^```[^]*?^```/gm, '').split(/\r?\n/)
+                .map(line => line.trim().replace(/^[#*\s]+/, '')).filter(line => line && !line.startsWith('>'));
+            const marker = /^(?:[【\[(（]\s*)?(?:本帖|本次抽奖|抽奖)?(?:已开奖|开奖结果|中奖名单)(?=$|[\s:：,，。!！】\])）@*]|恭喜)/;
+            const announced = line => marker.test(line) && !/^[\s:：*】）\])]*(?:待|未|暂未|尚未|将于|稍后|敬请期待)/.test(line.replace(marker, ''));
+            const titleEnded = announced(title) || /[【\[（(](?:已开奖|开奖结果|中奖名单)[】\]）)]/.test(title);
+            if (!titleEnded && !lines.some(announced)) return null;
+
+            // 名字按完整字段比较，不把用户名拼进正则，也不扫描参与者列表。
+            const name = user.toLowerCase();
+            const isWinner = line => line.replace(marker, '').replace(/\[(@?[^\]]+)\]\([^)]+\)/g, '$1')
+                .split(/[\s,，、:：;；!！。()（）【】\[\]*]+/)
+                .some(token => token.replace(/^(?:恭喜)?@?/, '').toLowerCase() === name || token.toLowerCase() === name);
+            if (announced(title) && isWinner(title)) return { won: true };
+            let list = titleEnded;
+            for (const line of lines) {
+                const result = announced(line) || /^恭喜/.test(line);
+                const entry = /^(?:[-*]|\d+[.、])?\s*\[?@/.test(line);
+                list = result || (list && entry);
+                if (list && isWinner(line)) return { won: true };
+            }
+            return { won: false };
+        };
+
         const checkWinStatus = async () => {
             if (checking || globalThis.document?.hidden) return;
             lastCheckedAt = Date.now();
@@ -1146,13 +1191,12 @@
             try { for (const postId of postIds) {
                 try {
                     const res = await fetch(`https://www.nodeseek.com/post-${postId}.html`, { credentials: 'include' });
-                    if (!res.ok) continue;
+                    if (!res.ok || (res.url && Util.extractPostId(res.url) !== postId)) continue;
                     const html = await res.text();
-                    const userMatch = html.match(/data-username="([^"]+)"/);
-                    if (!userMatch) continue;
-                    if (/已开奖|开奖结果|中奖名单/i.test(html)) {
+                    const draw = readDraw(new DOMParser().parseFromString(html, 'text/html'), postId);
+                    if (draw) {
                         participated[postId].ended = true;
-                        if (new RegExp(`@${userMatch[1]}|恭喜\\s*${userMatch[1]}`, 'i').test(html)) {
+                        if (draw.won) {
                             participated[postId].won = true;
                             Util.notify('🎉 恭喜中奖！', `您在「${Util.truncate(participated[postId].title, 20)}」中奖了！`);
                         }
@@ -1166,8 +1210,13 @@
             const postId = Util.extractPostId(location.href);
             if (!postId || !/抽奖|开奖/i.test(document.title)) return;
             setTimeout(() => {
+                const config = Util.pageConfig(document);
+                const uid = config?.user?.member_id;
                 const user = document.querySelector('[data-username]')?.getAttribute('data-username');
-                if (user && document.querySelector(`[href*="${user}"]`)) {
+                const replied = config?.postData
+                    ? uid && String(config.postData.postId) === postId && config.postData.comments?.some(c => c.floorIndex > 0 && c.poster?.uid === uid)
+                    : user && Array.from(document.querySelectorAll('.content-item:not([id="0"]) a[href*="/space/"]')).some(a => a.textContent.trim() === user);
+                if (replied) {
                     const participated = GM_getValue(Config.WIN_CHECK_KEY) || {};
                     if (!participated[postId]) {
                         participated[postId] = { title: document.title.replace(/ - NodeSeek$/, ''), addedAt: Date.now() };
@@ -2066,12 +2115,7 @@
             return { floor, page, text, author, parent: reference(body, text, id) };
         }
         function parse(root, id, page) {
-            let pd;
-            const encoded = root.querySelector('#temp-script')?.textContent.trim();
-            if (encoded) {
-                try { pd = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)))).postData; }
-                catch { /* Older pages can still be read from floor markup. */ }
-            }
+            const pd = Util.pageConfig(root)?.postData;
             if (pd && (String(pd.postId) !== id || (pd.postPage != null && +pd.postPage !== page))) throw Error('返回的帖子或页码不符');
             const items = new Map();
             for (const c of Array.isArray(pd?.comments) ? pd.comments : []) {
@@ -2838,7 +2882,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.8.6' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.8.7' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

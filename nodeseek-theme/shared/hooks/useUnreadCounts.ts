@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { NsUnreadCounts, NsUser } from '../types/nodeseek';
 import { apiUnreadCount } from '../services/nodeseek-api';
 
@@ -33,11 +33,24 @@ export function useUnreadCounts({
   pollSeconds,
   initialCounts,
 }: UseUnreadCountsOptions) {
+  const uid = user?.member_id;
+  const activeUidRef = useRef(uid);
   const [unreadCounts, setUnreadCounts] = useState<NsUnreadCounts>(() =>
-    normalizeCounts(initialCounts)
+    uid ? normalizeCounts(initialCounts) : EMPTY_COUNTS
   );
   const lastMutationTsRef = useRef(0);
   const refreshInFlightRef = useRef<Promise<void> | null>(null);
+
+  // Invalidate the previous request before paint, including logout and re-login
+  // with the same UID. The next poll must not reuse an earlier session's promise.
+  useLayoutEffect(() => {
+    if (activeUidRef.current !== uid) {
+      activeUidRef.current = uid;
+      lastMutationTsRef.current = 0;
+      setUnreadCounts(EMPTY_COUNTS);
+    }
+    return () => { refreshInFlightRef.current = null; };
+  }, [uid, enabled]);
 
   const syncFromConfig = useCallback((counts?: Partial<NsUnreadCounts> | null) => {
     if (!counts) return;
@@ -69,30 +82,24 @@ export function useUnreadCounts({
     });
   }, []);
 
-  const isLoggedIn = Boolean(user?.member_id);
-
   const refreshUnread = useCallback(async () => {
-    if (!isLoggedIn) return;
+    if (!uid || !enabled || uid !== activeUidRef.current) return;
     if (refreshInFlightRef.current) return refreshInFlightRef.current;
-    const startedAt = Date.now();
-    const p = (async () => {
-      const u = await apiUnreadCount();
+    const mutationAtStart = lastMutationTsRef.current;
+    const p = apiUnreadCount().then((u) => {
       // Do not overwrite newer optimistic decrements/clears with a stale in-flight response
-      if (u && lastMutationTsRef.current <= startedAt) {
+      if (u && refreshInFlightRef.current === p && lastMutationTsRef.current === mutationAtStart) {
         setUnreadCounts(normalizeCounts(u));
       }
-    })().finally(() => {
-      refreshInFlightRef.current = null;
+    }).finally(() => {
+      if (refreshInFlightRef.current === p) refreshInFlightRef.current = null;
     });
     refreshInFlightRef.current = p;
     return p;
-  }, [isLoggedIn]);
+  }, [uid, enabled]);
 
   useEffect(() => {
-    if (!isLoggedIn || !enabled) {
-      if (!isLoggedIn) setUnreadCounts(EMPTY_COUNTS);
-      return;
-    }
+    if (!uid || !enabled) return;
     void refreshUnread();
     const intervalMs = Math.max(45, pollSeconds || 90) * 1000;
     const timer = window.setInterval(() => {
@@ -109,7 +116,7 @@ export function useUnreadCounts({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisChange);
     };
-  }, [user?.member_id, isLoggedIn, enabled, pollSeconds, refreshUnread]);
+  }, [uid, enabled, pollSeconds, refreshUnread]);
 
   return {
     unreadCounts,

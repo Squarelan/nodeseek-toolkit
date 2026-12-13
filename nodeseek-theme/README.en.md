@@ -12,7 +12,7 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v1.6.9-0071E3?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v1.6.10-0071E3?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-1d8a3a?style=flat-square)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Preact](https://img.shields.io/badge/Preact-10-673AB8?style=flat-square&logo=preact&logoColor=white)](https://preactjs.com/)
@@ -33,14 +33,14 @@ Zero-FOUC first paint · SPA-grade client shell · Unified Light/Dark craft · S
 
 > **NodeSeek Toolkit patched fork**: retains the upstream design and attribution with targeted reader, export, and navigation fixes. Installation and update URLs point to this repository; see the [changelog](CHANGELOG.md).
 
-With the optional **Enhance Helper 2.8.6**, use the preview button on a thread row or switch to the comment tree in a preview or an open reader. Previews and comment trees inherit the active theme's actual surfaces and borders: rounded cards and pill controls for Apple, compact small-radius panels without shadows for Board, and channel cards with bubble trees for TG. Profile badges wrap compactly. Identifiable authors can show their rank, account age, and activity score (the sum of posts and comments, calculated by the helper). Browsing history and configuration backup are in the helper panel, not theme settings; keyword search history belongs to each theme separately. See the [Simplified Chinese guide](../nodeseek-enhance-helper/README.md#新版使用指南).
+With the optional **Enhance Helper 2.8.7**, use the preview button on a thread row or switch to the comment tree in a preview or an open reader. Previews and comment trees inherit the active theme's actual surfaces and borders: rounded cards and pill controls for Apple, compact small-radius panels without shadows for Board, and channel cards with bubble trees for TG. Profile badges wrap compactly. Identifiable authors can show their rank, account age, and activity score (the sum of posts and comments, calculated by the helper). Browsing history and configuration backup are in the helper panel, not theme settings; keyword search history belongs to each theme separately. See the [Simplified Chinese guide](../nodeseek-enhance-helper/README.md#新版使用指南).
 
 ## Preview
 
 Click any theme below to expand or collapse live NodeSeek screenshots:
 
 <details>
-<summary><strong>nodeseek-apple-ui</strong> (v1.6.9 · Minimalist Apple Aesthetic / Ceramic Light & Obsidian Dark / Floating Sheet) — Click to expand</summary>
+<summary><strong>nodeseek-apple-ui</strong> (v1.6.10 · Minimalist Apple Aesthetic / Ceramic Light & Obsidian Dark / Floating Sheet) — Click to expand</summary>
 <br />
 
 <p align="center">
@@ -57,7 +57,7 @@ Click any theme below to expand or collapse live NodeSeek screenshots:
 </details>
 
 <details>
-<summary><strong>nodeseek-modern-board</strong> (v2.0.15 · Linear-style Edge-to-Edge Split-Pane Workbench / Inline Reader & Today Cockpit) — Click to expand</summary>
+<summary><strong>nodeseek-modern-board</strong> (v2.0.16 · Linear-style Edge-to-Edge Split-Pane Workbench / Inline Reader & Today Cockpit) — Click to expand</summary>
 <br />
 
 <p align="center">
@@ -78,7 +78,7 @@ Click any theme below to expand or collapse live NodeSeek screenshots:
 </details>
 
 <details>
-<summary><strong>nodeseek-tg</strong> (v1.1.10 · Telegram Desktop / Web A Three-Column Client / Doodle Wallpaper / Message Bubbles & Native DMs) — Click to expand</summary>
+<summary><strong>nodeseek-tg</strong> (v1.1.11 · Telegram Desktop / Web A Three-Column Client / Doodle Wallpaper / Message Bubbles & Native DMs) — Click to expand</summary>
 <br />
 
 <p align="center">
@@ -123,9 +123,9 @@ Each theme lives under `themes/<theme-id>/` and compiles into a self-contained s
 
 | Userscript | Style & Positioning | Version | Direct Install (Auto-Update) | Documentation |
 | :--- | :--- | :---: | :---: | :---: |
-| **`nodeseek-apple-ui`** | Minimalist Apple aesthetic · Ceramic Light / Obsidian Dark, Liquid Glass TopBar, Floating Reading Sheet, Left Benchmark Split-Workbench, Auto Check-In & Full SPA | `v1.6.9` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [Read Guide](themes/apple-ui/README.md) |
-| **`nodeseek-modern-board`** | Edge-to-edge Linear-style Split Workbench · Studio Paper / Linear Graphite + Electric Cobalt, collapsible rail, resizable stream, inline right-pane thread reader, Auto Check-In & Today Cockpit | `v2.0.15` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [Read Guide](themes/modern-board/README.md) |
-| **`nodeseek-tg`** | Telegram Desktop / Web A Three-Column Client · Vertical folder rail, avatar chat-row stream, classic doodle wallpaper canvas, channel-post OP cards, tailed message bubbles & native DMs/notifications | `v1.1.10` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [Read Guide](themes/tg/README.md) |
+| **`nodeseek-apple-ui`** | Minimalist Apple aesthetic · Ceramic Light / Obsidian Dark, Liquid Glass TopBar, Floating Reading Sheet, Left Benchmark Split-Workbench, Auto Check-In & Full SPA | `v1.6.10` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [Read Guide](themes/apple-ui/README.md) |
+| **`nodeseek-modern-board`** | Edge-to-edge Linear-style Split Workbench · Studio Paper / Linear Graphite + Electric Cobalt, collapsible rail, resizable stream, inline right-pane thread reader, Auto Check-In & Today Cockpit | `v2.0.16` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [Read Guide](themes/modern-board/README.md) |
+| **`nodeseek-tg`** | Telegram Desktop / Web A Three-Column Client · Vertical folder rail, avatar chat-row stream, classic doodle wallpaper canvas, channel-post OP cards, tailed message bubbles & native DMs/notifications | `v1.1.11` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [Read Guide](themes/tg/README.md) |
 | **`seek-li-mail-shell`** | **NodeSeek Mail (`seek.li`) Full-Site Theme** · Single userscript bundling Apple UI, Modern Board, and TG structural skins with Auto/Light/Dark switching across inbox, manage pages, and login while keeping 100% of native Vue features and zero-touch SafeLine compatibility | `v0.5.9` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) | [Read Guide](themes/seek-mail/README.md) |
 | *Community Themes* | Contributions welcome for Linear, Notion, Terminal, Material, or Minimal themes | — | — | [Create a Theme](docs/THEME_DEVELOPMENT.md#7-从零创建一个新主题) |
 

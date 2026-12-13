@@ -11,17 +11,73 @@ const storage = initial => {
     return { data, GM_getValue: (key, fallback) => clone(data[key] ?? fallback), GM_setValue: (key, value) => { data[key] = clone(value); } };
 };
 
-test('已结束的未中奖抽奖不阻塞后续检测', async () => {
+// 以站点的 base64 配置模拟 SSR 主楼和评论，实际执行助手的配置解码与轮询。
+async function checkDraw({ title = '抽奖', body, name = 'reader', postId = 300, reply = '' }) {
     const saved = storage({ wins: { 100: { ended: true }, 200: { ended: true }, 300: { title: '第三帖' } } });
     const requests = [], notices = [];
-    const ctx = vm.createContext({ ...saved, Config: { WIN_CHECK_KEY: 'wins' },
-        Util: { truncate: text => text, notify: (...args) => notices.push(args) },
-        fetch: async url => { requests.push(url); return { ok: true, text: async () => '<div data-username="reader">已开奖，恭喜 reader</div>' }; } });
-    vm.runInContext(section('WinCheck', 'Keyword') + ';globalThis.api = WinCheck;', ctx);
+    const config = { user: name ? { member_name: name } : null, postData: { postId, title, comments: [
+        { floorIndex: 0, markdown: body }, { floorIndex: 1, markdown: reply },
+    ] } };
+    const encoded = Buffer.from(JSON.stringify(config)).toString('base64');
+    class DOMParser {
+        parseFromString() {
+            return { querySelector: selector => selector === '#temp-script' ? { textContent: encoded } : null };
+        }
+    }
+    const ctx = vm.createContext({ ...saved, Config: { WIN_CHECK_KEY: 'wins' }, DOMParser, TextDecoder, atob,
+        GM_notification: notice => notices.push(notice),
+        fetch: async url => { requests.push(url); return { ok: true, text: async () => '' }; } });
+    vm.runInContext(section('Util', 'Visited') + section('WinCheck', 'Keyword') + ';globalThis.api = WinCheck;', ctx);
     await ctx.api.checkWinStatus();
+    return { record: saved.data.wins[300], requests, notices };
+}
+
+test('已结束的未中奖抽奖不阻塞后续检测', async () => {
+    const { requests, record, notices } = await checkDraw({ body: '已开奖，恭喜 reader' });
     assert.deepEqual(requests, ['https://www.nodeseek.com/post-300.html']);
-    assert.equal(saved.data.wins[300].won, true);
+    assert.equal(record.won, true);
     assert.equal(notices.length, 1);
+});
+
+test('评论、引用、规则说明和其他帖的开奖信息不能结束当前抽奖', async () => {
+    for (const fixture of [
+        { body: '中奖名单：待公布' },
+        { body: '开奖结果：暂未公布' },
+        { body: '今晚抽奖', reply: '已开奖，恭喜 reader' },
+        { body: '> 已开奖，恭喜 reader\n开奖结果将在明天公布' },
+        { body: '已开奖，恭喜 reader', postId: 301 },
+        { body: '已开奖，恭喜 reader', name: null },
+    ]) {
+        const { record, notices } = await checkDraw(fixture);
+        assert.equal(record.ended, undefined);
+        assert.equal(notices.length, 0);
+    }
+});
+
+test('仅匹配完整中奖者，忽略用户名正则字符和评论中的提及', async () => {
+    for (const fixture of [
+        { body: '已开奖，恭喜 reader2', reply: '@reader' },
+        { body: '中奖名单：@reader_2\n感谢 @reader 参与' },
+        { body: '开奖结果：@axb', name: 'a.b' },
+        { body: '已开奖，恭喜 @读者甲', name: '读者' },
+    ]) {
+        const { record, notices } = await checkDraw(fixture);
+        assert.equal(record.ended, true);
+        assert.equal(record.won, undefined);
+        assert.equal(notices.length, 0);
+    }
+});
+
+test('正确识别中文、多行名单、Markdown 链接及含特殊字符的用户名', async () => {
+    for (const fixture of [
+        { body: '中奖名单：\n@甲\n@读者', name: '读者' },
+        { body: '开奖结果：[@a+b](/space/123)', name: 'a+b' },
+        { title: '抽奖【已开奖】', body: '恭喜 @Reader！' },
+    ]) {
+        const { record, notices } = await checkDraw(fixture);
+        assert.equal(record.won, true);
+        assert.equal(notices.length, 1);
+    }
 });
 
 test('长期未结束的抽奖也会公平轮询后续记录', async () => {

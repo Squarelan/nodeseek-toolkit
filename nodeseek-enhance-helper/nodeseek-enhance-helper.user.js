@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.9.0
+// @version      2.9.1
 // @description  NodeSeek论坛增强：自动签到 + 鸡腿统计 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -13,6 +13,7 @@
 // @grant        GM_getValue
 // @grant        GM_notification
 // @grant        GM_addStyle
+// @grant        unsafeWindow
 // @run-at       document-end
 // @license      MIT
 // ==/UserScript==
@@ -1448,16 +1449,54 @@
         // ===== End pure helpers =====
 
 
+        function accountId(config) {
+            const id = config?.user?.member_id;
+            return /^[1-9]\d*$/.test(String(id)) && Number.isSafeInteger(Number(id)) ? String(id) : '';
+        }
+
+        function nativeAccount(doc) {
+            const link = doc.querySelector('#nsk-left-panel-container a[href*="/space/"]');
+            return link?.getAttribute('href')?.match(/\/space\/([1-9]\d*)(?=[/?#]|$)/)?.[1] || '';
+        }
+
+        // 油猴的 window 与页面隔离。只读取账号 ID，不向页面暴露 GM 存储。
         function resolveUserId() {
-            const cfg = Util.pageConfig(document) || window.__config__;
-            const id = cfg?.user?.member_id;
-            if (cfg) return Number.isSafeInteger(+id) && +id > 0 ? String(id) : '';
-            const link = document.querySelector('#nsk-left-panel-container a[href*="/space/"]');
-            return link?.getAttribute('href')?.match(/\/space\/(\d+)/)?.[1] || '';
+            try {
+                const id = typeof unsafeWindow !== 'undefined' && accountId(unsafeWindow.__config__);
+                if (id) return id;
+            } catch { /* 部分脚本管理器禁止访问页面对象 */ }
+            const id = accountId(window.__config__) || accountId(Util.pageConfig(document));
+            if (id) return id;
+            // 只看个人菜单，帖子、评论和资料卡中的头像属于其他用户。
+            const avatar = document.querySelector([
+                '#ns-apple-root .ns-avatar-btn > img.ns-avatar',
+                '#ns-board-root .wb-user-trigger > img.wb-user-avatar',
+                '#ns-board-root .wb-tier3-user > img',
+                '#ns-tg-root .tg-drawer-avatar-btn > img.tg-drawer-avatar',
+                '#ns-tg-root .tg-tier3-user > img',
+            ].join(','));
+            return avatar?.getAttribute('src')?.match(/\/avatar\/([1-9]\d*)\.png(?:[?#]|$)/)?.[1] || nativeAccount(document);
+        }
+
+        async function fetchAccountId() {
+            const response = await fetch('/', { credentials: 'same-origin', cache: 'no-store' });
+            if (!response.ok) throw new Error(`读取账号失败（HTTP ${response.status}），请重试`);
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const cfg = Util.pageConfig(doc);
+            const id = accountId(cfg) || nativeAccount(doc);
+            if (!id) throw new Error(cfg?.user === null ? '请登录 NodeSeek 后重试' : '未找到账号信息，请打开论坛首页后重试');
+            return id;
         }
 
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         let uid, STORAGE_KEY, card, state, syncPromise, stylesReady;
+        // 首页回退只在本轮操作内有效，下一次同步重新确认账号。
+        let remoteOnly = false;
+        function verifyAccount() {
+            const current = resolveUserId();
+            if (current ? current !== uid : !remoteOnly) throw new Error('账号已变化，请刷新页面');
+        }
+
         function updateCard() {
             const stats = computeStats(state.records);
             const today = state.records[getBeijingToday()];
@@ -1514,7 +1553,7 @@
         }
 
         async function fetchCreditPage(page) {
-            if (resolveUserId() !== uid) throw new Error('账号已变化，请刷新页面');
+            verifyAccount();
             const res = await fetch(`/api/account/credit/page-${page}`, {
                 method: 'GET',
                 credentials: 'include'
@@ -2378,7 +2417,8 @@
             dialog.showModal();
         }
 
-        async function runSync({ full = false, interactive = false } = {}) {
+        async function runSync({ full = false, interactive = false, accountConfirmed = false } = {}) {
+            if (remoteOnly && !accountConfirmed && await fetchAccountId() !== uid) throw new Error('账号已变化，请刷新页面');
             const records = {};
             const firstPage = await fetchCreditPage(1);
             const totalPages = Math.max(1, Math.min(MAX_LEDGER_PAGES, Math.ceil(firstPage.total / PAGE_SIZE) || 1));
@@ -2413,7 +2453,7 @@
                 }
             }
 
-            if (resolveUserId() !== uid) throw new Error('账号已变化，请刷新页面');
+            verifyAccount();
             for (const item of Object.values(records)) mergeRecord(state.records, item);
             if (full) state.initialSyncDone = true;
             state.lastSyncAt = Date.now();
@@ -2440,13 +2480,13 @@
             const open = card.querySelector('[data-open]');
             const auto = card.querySelector('[data-auto]');
             const conflict = () => document.documentElement.hasAttribute('data-ns-signin-stats');
-            function connect() {
-                if (state) return uid === resolveUserId();
+            function connect(current = resolveUserId()) {
+                if (state) return uid === current;
                 if (conflict()) {
                     summary.textContent = '独立版已运行，请先停用独立版并刷新。';
                     return false;
                 }
-                uid = resolveUserId();
+                uid = current;
                 if (!uid) return false;
                 STORAGE_KEY = `ledger_ns_${uid}`;
                 state = loadState();
@@ -2466,15 +2506,30 @@
                     summary.textContent = '独立版已运行，请先停用独立版并刷新。';
                     return;
                 }
-                if (!connect()) {
-                    summary.textContent = '请登录 NodeSeek 后刷新页面';
+                let current = resolveUserId();
+                remoteOnly = !current;
+                if (!current) {
+                    open.disabled = true;
+                    summary.textContent = '正在确认账号…';
+                    try {
+                        current = await fetchAccountId();
+                    } catch (err) {
+                        summary.textContent = err.message;
+                        return;
+                    } finally {
+                        open.disabled = false;
+                    }
+                }
+                if (!connect(current)) {
+                    summary.textContent = '账号已变化，请刷新页面';
                     return;
                 }
+                if (state.initialSyncDone) updateCard();
                 if (!state.initialSyncDone) {
                     open.disabled = true;
                     summary.textContent = '正在读取鸡腿账簿…';
                     try {
-                        await syncLedger({ full: true, interactive: true });
+                        await syncLedger({ full: true, interactive: true, accountConfirmed: true });
                         auto.parentElement.hidden = false;
                         auto.checked = true;
                         auto.onchange();
@@ -4265,7 +4320,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.9.0' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.9.1' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

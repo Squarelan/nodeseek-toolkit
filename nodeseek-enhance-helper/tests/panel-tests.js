@@ -736,6 +736,62 @@ document.querySelector('#run').addEventListener('click', async () => {
         assert(card.querySelectorAll('a').length === 1, '按标题搜索未过滤其他帖子');
     });
 
+    await test('鸡腿统计在油猴隔离环境中读取页面账号，忽略不完整的页面配置', async () => {
+        const { page } = await fixture({ visible: 'true' });
+        const doc = page.document;
+        const partial = doc.createElement('script');
+        partial.type = 'text/plain';
+        partial.id = 'temp-script';
+        partial.textContent = btoa(JSON.stringify({ pageType: 'post' }));
+        doc.head.append(partial);
+        page.unsafeWindow = { __config__: { user: { member_id: '1234' } } };
+        const calls = [];
+        page.fetch = async url => {
+            calls.push(url);
+            return page.Response.json({ total: 1, data: [[8, 8, '签到', '2026-01-01T00:00:00Z']] });
+        };
+        doc.querySelector('[data-open]').click();
+        await until(() => doc.querySelector('dialog[open]'), '隔离环境下没有打开统计');
+        assert(calls.join() === '/api/account/credit/page-1' && page.GM_getValue('ledger_ns_1234')?.initialSyncDone, '没有使用页面账号');
+    });
+
+    await test('鸡腿统计只识别主题账户入口，不误用帖子作者头像', async () => {
+        for (const [theme, root, btn, avatar] of [
+            ['apple-ui', 'ns-apple-root', 'ns-avatar-btn', 'ns-avatar'],
+            ['modern-board', 'ns-board-root', 'wb-user-trigger', 'wb-user-avatar'],
+            ['tg', 'ns-tg-root', 'tg-drawer-avatar-btn', 'tg-drawer-avatar'],
+        ]) {
+            const { page } = await fixture({ theme, visible: 'true' });
+            const doc = page.document;
+            const host = doc.createElement('div');
+            host.id = root;
+            host.innerHTML = `<article><img src="/avatar/88.png"></article><button class="${btn}"><img class="${avatar}" src="/avatar/55.png"></button>`;
+            doc.body.append(host);
+            page.fetch = async () => page.Response.json({ total: 0, data: [] });
+            doc.querySelector('[data-open]').click();
+            await until(() => doc.querySelector('dialog[open]'), theme + ' 账户入口未识别');
+            assert(page.GM_getValue('ledger_ns_55')?.initialSyncDone && !page.GM_getValue('ledger_ns_88'), '误用他人账号');
+        }
+    });
+
+    await test('鸡腿统计无页面配置时按需从首页恢复账号，失败可重试', async () => {
+        const { page } = await fixture({ theme: 'native', visible: 'true' });
+        const doc = page.document;
+        let requests = 0;
+        page.fetch = async url => {
+            requests++;
+            if (requests === 1) return new page.Response('', { status: 503 });
+            if (url === '/') return new page.Response(`<script id="temp-script" type="text/plain">${btoa(JSON.stringify({user:{member_id:72}}))}</script>`);
+            return page.Response.json({ total: 0, data: [] });
+        };
+        const open = doc.querySelector('[data-open]');
+        open.click();
+        await until(() => !open.disabled && doc.querySelector('[data-summary]').textContent.includes('503'), '网络故障被误报为未登录');
+        open.click();
+        await until(() => doc.querySelector('dialog[open]'), '首页配置恢复失败');
+        assert(requests === 3 && page.GM_getValue('ledger_ns_72')?.initialSyncDone, '恢复后未正确保存');
+    });
+
     await test('鸡腿统计按需同步、跨页去重、预览及账号隔离', async () => {
         const { page, session } = await fixture({ visible: 'true', mode: 'dark' });
         const doc = page.document;

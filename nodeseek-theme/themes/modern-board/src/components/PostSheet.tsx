@@ -2134,36 +2134,38 @@ export function PostSheet({
 
         {/* Floating Quick-Jump Capsule (Top / Comments / Bottom) */}
         {activePost && showQuickJump && (
-          <div class="ns-sheet-quickjump" role="group" aria-label="快捷定位">
-            <button
-              type="button"
-              class="ns-quickjump-btn"
-              onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-              title="回到主帖顶部"
-              aria-label="回到顶部"
-            >
-              <IconArrowUp size={14} />
-            </button>
-            <button
-              type="button"
-              class="ns-quickjump-btn"
-              onClick={() => commentsHeadRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              title="跳至评论区"
-              aria-label="跳至评论区"
-            >
-              <span style={{ fontSize: '11px', fontWeight: 600 }}>评</span>
-            </button>
-            <button
-              type="button"
-              class="ns-quickjump-btn"
-              onClick={() =>
-                scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-              }
-              title="直达最新楼层"
-              aria-label="直达底部"
-            >
-              <IconArrowDown size={14} />
-            </button>
+          <div class="ns-quickjump-anchor">
+            <div class="ns-sheet-quickjump" role="group" aria-label="快捷定位">
+              <button
+                type="button"
+                class="ns-quickjump-btn"
+                onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                title="回到主帖顶部"
+                aria-label="回到顶部"
+              >
+                <IconArrowUp size={14} />
+              </button>
+              <button
+                type="button"
+                class="ns-quickjump-btn"
+                onClick={() => commentsHeadRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                title="跳至评论区"
+                aria-label="跳至评论区"
+              >
+                <span style={{ fontSize: '11px', fontWeight: 600 }}>评</span>
+              </button>
+              <button
+                type="button"
+                class="ns-quickjump-btn"
+                onClick={() =>
+                  scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+                }
+                title="直达最新楼层"
+                aria-label="直达底部"
+              >
+                <IconArrowDown size={14} />
+              </button>
+            </div>
           </div>
         )}
 

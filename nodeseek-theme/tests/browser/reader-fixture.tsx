@@ -498,6 +498,33 @@ async function runHelperRegressions(test: RunTest) {
 
 async function runReaderRegressions(test: RunTest) {
   await until(() => exportButton(), '阅读组件未加载');
+  if (theme !== 'tg') {
+    await test('快捷定位栏随回复框增高，始终位于阅读区内', async () => {
+      const scroll = document.querySelector<HTMLElement>('.ns-sheet-scroll')!;
+      const editor = document.querySelector<HTMLTextAreaElement>('.ns-composer-textarea')!;
+      const previous = editor.value;
+      const top = scroll.scrollTop;
+      const input = (value: string) => {
+        editor.value = value;
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      try {
+        scroll.scrollTop = 550;
+        await until(() => document.querySelector('.ns-sheet-quickjump'), '快捷定位栏未出现');
+        const dock = document.querySelector<HTMLElement>('.ns-composer-dock')!;
+        const height = dock.offsetHeight;
+        input('多行回复\n'.repeat(8));
+        await until(() => dock.offsetHeight > height, '回复框未增高');
+        finishAnimations();
+        const jump = document.querySelector<HTMLElement>('.ns-sheet-quickjump')!.getBoundingClientRect();
+        assert(jump.bottom <= dock.getBoundingClientRect().top && jump.top >= scroll.getBoundingClientRect().top,
+          '快捷定位栏遮挡回复框或顶部导航');
+      } finally {
+        input(previous);
+        scroll.scrollTop = top;
+      }
+    });
+  }
   for (const palette of ['light', 'dark']) {
     await test(`${palette} 工具按钮与回复框边界清晰，交互时尺寸稳定`, async () => {
       const root = document.getElementById(rootId)!;

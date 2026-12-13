@@ -4200,10 +4200,16 @@
 }
 
 /* PostSheet Floating Quick-Jump Capsule */
+/* Follow the elastic composer without taking space from the reader. */
+.ns-quickjump-anchor {
+  position: relative;
+  flex: 0 0 0;
+}
+
 .ns-sheet-quickjump {
   position: absolute;
   right: 18px;
-  bottom: 84px;
+  bottom: 12px;
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -4395,6 +4401,6 @@
   }
   .ns-sheet-quickjump {
     right: 10px;
-    bottom: 76px;
+    bottom: 8px;
   }
 }

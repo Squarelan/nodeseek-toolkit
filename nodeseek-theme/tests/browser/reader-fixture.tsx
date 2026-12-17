@@ -109,7 +109,7 @@ window.fetch = async (input, init) => {
     if (requests.filter(r => r === 'GET /api/vote/info/3757').length === 1) return Response.json({ success: false });
     return Response.json({ success: true, vote: {
       id: '3757', title: '离线投票测试', multiple: false, locked: false,
-      items: [{ id: 1, text: '选项甲', count: 3 }, { id: 2, text: '选项乙', count: 2 }],
+      items: [{ vote_item_id: 17019, vote_id: 3757, text: '选项甲' }, { vote_item_id: 17020, vote_id: 3757, text: '选项乙' }],
     } });
   }
   if (url.pathname === '/api/statistics/collection') {
@@ -309,9 +309,16 @@ async function runHelperRegressions(test: RunTest) {
     await openPost(101);
     const card = () => document.querySelector('.ns-vote-card');
     await until(() => card()?.querySelector('button'), '投票卡片消失');
-    if (card()?.textContent?.includes('重试')) card()!.querySelector('button')!.click();
+    if (card()?.textContent?.includes('重试')) {
+      assert(card()?.querySelector('a')?.getAttribute('href') === '/post-101-1?ns_native=1#0', '缺少正确的原站入口');
+      assert(card()?.textContent?.includes('站点未返回投票内容'), '未区分站点拒绝与网络异常');
+      card()!.querySelector('button')!.click();
+    }
     await until(() => card()?.querySelectorAll('.ns-vote-option').length === 2, '重试后未显示投票选项');
     assert(document.querySelectorAll('.ns-vote-card').length === 1 && card()?.textContent?.includes('离线投票测试'), '投票重复或标题错误');
+    assert(!card()?.textContent?.includes('共 0 票'), '未公开票数误显示为零');
+    card()!.querySelector<HTMLButtonElement>('.ns-vote-option')!.click();
+    await until(() => card()?.querySelectorAll('.ns-vote-option.is-selected').length === 1, '选择一个选项时联动选中了其它选项');
     assert(!requests.some(r => r.includes('voteforitem')), '未经用户确认提交投票');
   });
 

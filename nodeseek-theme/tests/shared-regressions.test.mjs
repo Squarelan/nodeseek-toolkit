@@ -268,3 +268,24 @@ test('vote markers: escaped Markdown, HTML links and widget IDs are merged exact
   assert.deepEqual([...parse('nsapp\\://vote?id=3757').voteIds], [3757]);
   assert.deepEqual([...parse('nsapp://vote?uid=15 nsapp://vote?id=2oops nsapp://vote?id=0 nsapp://vote?id=99999999999999999999').voteIds], []);
 });
+
+test('vote API: normalize option IDs, preserve unknown counts, reject mismatched votes', async () => {
+  const { load, context } = runtime();
+  context.location.origin = 'https://www.nodeseek.com';
+  const api = load('shared/services/api/post');
+  const items = [{ vote_item_id: '17019', vote_id: 3757, text: 'A' }, { vote_item_id: 17020, vote_id: 3757, text: 'B' }];
+  context.fetch = async (url, init) => {
+    assert.equal(url, '/api/vote/info/3757');
+    assert.equal(init.referrer, 'https://www.nodeseek.com/post-1137364-1');
+    assert.equal(init.cache, 'no-store');
+    return response({ success: true, vote: { items } });
+  };
+  const vote = await api.apiVoteInfo(3757, 1137364);
+  assert.equal(vote.id, 3757);
+  assert.deepEqual(Array.from(vote.items, item => item.id), [17019, 17020]);
+  assert.equal(vote.items[0].count, null);
+  items[0].vote_id = 123;
+  await assert.rejects(api.apiVoteInfo(3757, 1137364), /编号异常/);
+  context.fetch = async () => response({ success: false, message: '投票已删除' });
+  await assert.rejects(api.apiVoteInfo(3757, 1137364), /投票已删除/);
+});

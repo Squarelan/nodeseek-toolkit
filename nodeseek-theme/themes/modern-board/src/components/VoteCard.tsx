@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { NsUser, NsVoteInfo } from '@ns-shared/types/nodeseek';
 import { apiVoteInfo, apiVoteSubmit } from '@ns-shared/services/nodeseek-api';
+import { useNativeVote } from '@ns-shared/hooks/useNativeVote';
 import { IconCheck } from './Icons';
 
 interface VoteCardProps {
+  postId: number;
   voteId: number;
   user: NsUser | null;
   onToast: (text: string, tone?: 'default' | 'success' | 'error' | 'warning') => void;
 }
 
-export function VoteCard({ voteId, user, onToast }: VoteCardProps) {
+export function VoteCard({ postId, voteId, user, onToast }: VoteCardProps) {
   const [vote, setVote] = useState<NsVoteInfo | null>(null);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<number[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -18,17 +21,18 @@ export function VoteCard({ voteId, user, onToast }: VoteCardProps) {
 
   const load = async () => {
     const reqId = ++reqIdRef.current;
+    setError('');
     setLoading(true);
     try {
-      const info = await apiVoteInfo(voteId);
+      const info = await apiVoteInfo(voteId, postId);
       if (reqId !== reqIdRef.current) return;
       setVote(info);
-      if (info) {
-        const pre = info.items.filter((it) => it.voted).map((it) => it.id);
-        setSelected(pre);
-      }
-    } catch {
-      if (reqId === reqIdRef.current) setVote(null);
+      setSelected(info.items.filter(it => it.voted).map(it => it.id));
+    } catch (err) {
+      if (reqId !== reqIdRef.current) return;
+      setVote(null);
+      setError(err instanceof SyntaxError ? '站点未返回 JSON，请打开原帖检查验证状态' :
+        err instanceof Error ? err.message : '网络请求失败');
     } finally {
       if (reqId === reqIdRef.current) setLoading(false);
     }
@@ -41,16 +45,23 @@ export function VoteCard({ voteId, user, onToast }: VoteCardProps) {
     return () => {
       reqIdRef.current++;
     };
-  }, [voteId]);
+  }, [voteId, postId]);
 
   const activeVote = vote && vote.id === voteId ? vote : null;
 
+  const native = useNativeVote(voteId, !loading && !activeVote);
   if (loading || !activeVote) {
     if (!loading) {
       return (
         <div class="ns-vote-card" role="status">
           <div class="ns-vote-head">
-            <span>投票 #{voteId} 暂时无法加载</span>
+            <div class="ns-vote-title">{native?.title || `投票 #${voteId}`}</div>
+            {native && <ul>{native.options.map((text, i) => <li key={i}>{text}</li>)}</ul>}
+            <div class="ns-vote-sub">{native ? '原帖预览，请在原站参与投票' : error}</div>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <a class="ns-btn ns-btn-primary" href={`/post-${postId}-1?ns_native=1#0`}
+              target="_blank" rel="noopener noreferrer">查看原站投票</a>
             <button type="button" class="ns-btn ns-btn-secondary" onClick={() => void load()}>重试</button>
           </div>
         </div>
@@ -66,6 +77,7 @@ export function VoteCard({ voteId, user, onToast }: VoteCardProps) {
   }
 
   const alreadyVoted = activeVote.items.some((it) => it.voted);
+  const hasCounts = activeVote.items.every(it => it.count != null);
   const totalVotes = activeVote.items.reduce((acc, it) => acc + (it.count || 0), 0);
   const canSubmit = Boolean(user && !alreadyVoted && !activeVote.locked && selected.length > 0);
 
@@ -103,7 +115,7 @@ export function VoteCard({ voteId, user, onToast }: VoteCardProps) {
         <div>
           <div class="ns-vote-title">{activeVote.title}</div>
           <div class="ns-vote-sub ns-num">
-            {activeVote.multiple ? '多选投票' : '单选投票'} · 共 {totalVotes} 票
+            {activeVote.multiple ? '多选投票' : '单选投票'}{hasCounts && ` · 共 ${totalVotes} 票`}
             {activeVote.locked ? ' · 已结束' : alreadyVoted ? ' · 已投票' : ''}
           </div>
         </div>
@@ -111,7 +123,7 @@ export function VoteCard({ voteId, user, onToast }: VoteCardProps) {
 
       <div class="ns-vote-options">
         {activeVote.items.map((item) => {
-          const pct = totalVotes > 0 ? Math.round((item.count / totalVotes) * 100) : 0;
+          const pct = totalVotes > 0 ? Math.round(((item.count ?? 0) / totalVotes) * 100) : 0;
           const isPicked = selected.includes(item.id);
           return (
             <button
@@ -121,7 +133,7 @@ export function VoteCard({ voteId, user, onToast }: VoteCardProps) {
               onClick={() => toggleItem(item.id)}
               disabled={alreadyVoted || activeVote.locked}
             >
-              {(alreadyVoted || activeVote.locked) && (
+              {hasCounts && (alreadyVoted || activeVote.locked) && (
                 <div class="ns-vote-bar" style={{ width: `${pct}%` }} />
               )}
               <span class="ns-vote-opt-label">
@@ -130,7 +142,7 @@ export function VoteCard({ voteId, user, onToast }: VoteCardProps) {
                 </span>
                 <span>{item.text}</span>
               </span>
-              {(alreadyVoted || activeVote.locked) && (
+              {hasCounts && (alreadyVoted || activeVote.locked) && (
                 <span class="ns-vote-stat ns-num">
                   {item.count} 票 ({pct}%)
                 </span>

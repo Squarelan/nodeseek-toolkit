@@ -140,7 +140,7 @@ export interface NsPostDetail {
 export interface NsVoteItem {
   id: number;
   text: string;
-  count: number;
+  count: number | null;
   voted?: boolean;
 }
 

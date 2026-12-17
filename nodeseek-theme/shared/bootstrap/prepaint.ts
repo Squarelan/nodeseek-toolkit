@@ -312,6 +312,8 @@ export function bootstrapNodeSeekTheme(options: ThemeBootstrapOptions): void {
     revealWhenReady();
   };
 
+  // A single original-post tab for voting, without changing the saved theme setting.
+  if (/^\/post-\d+-\d+/.test(location.pathname) && new URLSearchParams(location.search).get('ns_native') === '1') return;
   installPrePaintGuard();
 
   if (document.readyState === 'loading') {

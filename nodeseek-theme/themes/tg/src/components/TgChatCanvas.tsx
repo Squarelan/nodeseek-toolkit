@@ -1723,7 +1723,7 @@ export function TgChatCanvas({
                     {activePost.voteIds && activePost.voteIds.length > 0 ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
                         {activePost.voteIds.map((vid) => (
-                          <VoteCard key={vid} voteId={vid} user={user} onToast={onToast} />
+                          <VoteCard key={vid} postId={activePost.postId} voteId={vid} user={user} onToast={onToast} />
                         ))}
                       </div>
                     ) : activePost.hasVote ? (

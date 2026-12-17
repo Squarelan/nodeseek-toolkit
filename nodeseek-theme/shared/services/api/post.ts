@@ -232,12 +232,39 @@ export async function fetchAllPostComments(
 }
 
 /* ── Vote APIs ────────────────────────────────────────────────────────────── */
-export async function apiVoteInfo(voteId: number): Promise<NsVoteInfo | null> {
-  const res = await fetchJson<{ success: boolean; vote?: NsVoteInfo; message?: string }>(
-    `/api/vote/info/${voteId}`
-  );
-  if (!res.success || !res.vote || Number(res.vote.id) !== voteId || !Array.isArray(res.vote.items)) return null;
-  return { ...res.vote, id: voteId };
+type VoteResponse = {
+  success: boolean;
+  message?: string;
+  vote?: Omit<NsVoteInfo, 'id' | 'items'> & {
+    id?: number | string;
+    items: Array<{ vote_item_id?: number | string; vote_id?: number | string; id?: number | string;
+      text: string; voted?: boolean; count?: number }>;
+  };
+};
+
+export async function apiVoteInfo(voteId: number, postId: number): Promise<NsVoteInfo> {
+  const res = await fetchJson<VoteResponse>(`/api/vote/info/${voteId}`, {
+    cache: 'no-store',
+    referrer: new URL(`/post-${postId}-1`, location.origin).href,
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+  });
+  if (!res.success) throw new Error(typeof res.message === 'string' && res.message.trim()
+    ? res.message.slice(0, 160) : '站点未返回投票内容');
+  const vote = res.vote;
+  if (!vote || (vote.id != null && Number(vote.id) !== voteId) || !Array.isArray(vote.items) || !vote.items.length) {
+    throw new Error('投票信息不完整');
+  }
+  const ids = new Set<number>();
+  const items = vote.items.map(item => {
+    const id = Number(item.vote_item_id ?? item.id);
+    if (!Number.isSafeInteger(id) || id <= 0 || ids.has(id) || typeof item.text !== 'string' ||
+        (item.vote_id != null && Number(item.vote_id) !== voteId)) {
+      throw new Error('投票选项编号异常');
+    }
+    ids.add(id);
+    return { id, text: item.text, voted: !!item.voted, count: item.count ?? null };
+  });
+  return { ...vote, id: voteId, items };
 }
 
 export async function apiVoteSubmit(ids: number[]): Promise<{ success: boolean; message?: string }> {

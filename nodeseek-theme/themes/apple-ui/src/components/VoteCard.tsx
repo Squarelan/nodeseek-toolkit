@@ -46,7 +46,16 @@ export function VoteCard({ voteId, user, onToast }: VoteCardProps) {
   const activeVote = vote && vote.id === voteId ? vote : null;
 
   if (loading || !activeVote) {
-    if (!loading && !activeVote) return null;
+    if (!loading) {
+      return (
+        <div class="ns-vote-card" role="status">
+          <div class="ns-vote-head">
+            <span>投票 #{voteId} 暂时无法加载</span>
+            <button type="button" class="ns-btn ns-btn-secondary" onClick={() => void load()}>重试</button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div class="ns-vote-card">
         <div class="ns-skel" style={{ width: '48%', height: '16px', marginBottom: '10px' }} />

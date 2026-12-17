@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { useReadMap } from '../../shared/hooks/useReadMap';
 import { DEFAULT_SETTINGS, configureStorageNamespace, loadDraft, markPostRead } from '../../shared/services/storage';
-import { seedPostCache } from '../../shared/services/api/post';
+import { parsePostDetailFromDoc, seedPostCache } from '../../shared/services/api/post';
 import { seedUserBadge } from '../../shared/services/user-badges';
 import type { NsCommentItem, NsPostDetail, NsPostListItem, NsUser, SpaceTab } from '../../shared/types/nodeseek';
 
@@ -50,7 +50,16 @@ const post = (postId: number, page = 1): NsPostDetail => ({
 });
 for (const uid of [900, 901, 902]) seedUserBadge({ uid, name: '离线用户', roles: [] });
 configureStorageNamespace(`ns_fixture_${theme}${helperMode ? '_helper' : ''}`);
-for (const id of [101, 202]) seedPostCache(post(id));
+for (const id of [101, 202]) {
+  const data = post(id);
+  if (id === 101) {
+    data.comments[0].markdown += '\n\nnsapp\\://vote?id=3757';
+    const parsed = parsePostDetailFromDoc(document, { postData: data });
+    data.voteIds = parsed?.voteIds;
+    data.hasVote = parsed?.hasVote;
+  }
+  seedPostCache(data);
+}
 
 if (helperMode) {
   const prefix = `ns_reader_fixture_helper:${theme}:`;
@@ -95,6 +104,13 @@ window.fetch = async (input, init) => {
     const encoded = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
     const floorHtml = helperMode ? config.postData.comments.map(c => `<div class="content-item" id="${c.floorIndex}" data-comment-id="${c.commentId}"><div class="info-author"><a href="/space/${c.poster.uid}">${c.poster.name}</a></div><article class="post-content">${c.html}</article></div>`).join('') : '';
     return new Response(`<script id="temp-script" type="text/plain">${encoded}</script>${floorHtml}`, { headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url.pathname === '/api/vote/info/3757') {
+    if (requests.filter(r => r === 'GET /api/vote/info/3757').length === 1) return Response.json({ success: false });
+    return Response.json({ success: true, vote: {
+      id: '3757', title: '离线投票测试', multiple: false, locked: false,
+      items: [{ id: 1, text: '选项甲', count: 3 }, { id: 2, text: '选项乙', count: 2 }],
+    } });
   }
   if (url.pathname === '/api/statistics/collection') {
     record('收藏请求已延迟；切到帖子 B 后点击「返回延迟收藏响应」。');
@@ -288,6 +304,16 @@ async function runHelperRegressions(test: RunTest) {
     editor.value = text;
     editor.dispatchEvent(new Event('input', { bubbles: true }));
   };
+
+  await test('转义的投票标记生成卡片，加载失败可重试且不会自动提交', async () => {
+    await openPost(101);
+    const card = () => document.querySelector('.ns-vote-card');
+    await until(() => card()?.querySelector('button'), '投票卡片消失');
+    if (card()?.textContent?.includes('重试')) card()!.querySelector('button')!.click();
+    await until(() => card()?.querySelectorAll('.ns-vote-option').length === 2, '重试后未显示投票选项');
+    assert(document.querySelectorAll('.ns-vote-card').length === 1 && card()?.textContent?.includes('离线投票测试'), '投票重复或标题错误');
+    assert(!requests.some(r => r.includes('voteforitem')), '未经用户确认提交投票');
+  });
 
   await test('返回列表同步其他标签页的已读记录，新增回复及热门榜不取消灰色', async () => {
     await openPost(101);

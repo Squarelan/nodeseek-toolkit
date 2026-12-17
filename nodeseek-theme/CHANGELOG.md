@@ -4,6 +4,10 @@
 
 ---
 
+## Toolkit 修复版 Apple UI 1.6.12 / Modern Board 2.0.18 / TG 1.1.13
+
+- 识别带反斜杠的投票标记、普通投票链接和 data-vote-id，合并重复编号。加载失败时保留投票编号和重试按钮。
+
 ## Toolkit 修复版 Apple UI 1.6.11 / Modern Board 2.0.17 / TG 1.1.12
 
 - 返回列表标签页时重新读取已读记录。Apple UI 热门帖和新增回复的已读帖保留灰色标题，新增回复数继续显示。Modern Board 和 TG 同步修正当前阅读行的已读样式。

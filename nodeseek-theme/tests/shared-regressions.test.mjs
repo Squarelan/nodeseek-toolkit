@@ -253,3 +253,18 @@ test('same-day attendance marking remains compatible with manual callers', () =>
   storage.markCheckedInToday(7);
   assert.equal(storage.hasCheckedInToday(7), true);
 });
+
+test('vote markers: escaped Markdown, HTML links and widget IDs are merged exactly once', () => {
+  const { load, context } = runtime();
+  const api = load('shared/services/api/post');
+  const html = '<a href="nsapp://vote?source=feed&amp;id=3757">投票</a>' +
+    '<span data-href="nsapp://vote?id=3757"></span><div data-vote-id="42"></div>';
+  assert.deepEqual([...api.extractVoteIdsFromHtml(html)], [3757, 42]);
+  const markdown = 'nsapp\\://vote?id=3757 [投票](nsapp://vote?id=42) nsapp://vote?id=3757';
+  const parse = text => api.parsePostDetailFromDoc(context.document, {
+    postData: { postId: 1, postPage: 1, postPageCount: 1, comments: [{ floorIndex: 0, markdown: text }] },
+  });
+  assert.deepEqual([...parse(markdown).voteIds], [3757, 42]);
+  assert.deepEqual([...parse('nsapp\\://vote?id=3757').voteIds], [3757]);
+  assert.deepEqual([...parse('nsapp://vote?uid=15 nsapp://vote?id=2oops nsapp://vote?id=0 nsapp://vote?id=99999999999999999999').voteIds], []);
+});

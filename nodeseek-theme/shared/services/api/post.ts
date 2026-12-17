@@ -14,22 +14,24 @@ import {
 import { renderBasicMarkdown } from './format';
 
 /* ── Parse Post Detail & Comments (+ Embedded Vote IDs) ───────────────────── */
-export function extractVoteIdsFromHtml(html: string): number[] {
-  const ids: number[] = [];
-  const seen = new Set<number>();
-  const rx = /data-href=["']nsapp:\/\/vote\?[^"']*id=(\d+)[^"']*["']/gi;
-  let m: RegExpExecArray | null;
-  while ((m = rx.exec(html)) !== null) {
-    const id = parseInt(m[1], 10);
-    if (id && !seen.has(id)) {
-      seen.add(id);
-      ids.push(id);
-    }
+// Both raw Markdown and rendered HTML can contain an escaped scheme (nsapp\://).
+function collectVoteIds(source: string, ids: Set<number>, html = false): void {
+  if (!source) return;
+  const normalized = source.replace(/\\([:/?=&])/g, '$1').replace(/&amp;/gi, '&');
+  const markers = /\bnsapp:\/\/vote\/?\?([^\s"'<>()[\]，。！？、；）]+)|\bdata-vote-id\s*=\s*["'](\d+)["']/gi;
+  for (const match of normalized.matchAll(markers)) {
+    const raw = match[1] ? new URLSearchParams(match[1]).get('id') : html ? match[2] : null;
+    if (!raw || !/^\d+$/.test(raw)) continue;
+    const id = Number(raw);
+    if (id > 0 && Number.isSafeInteger(id)) ids.add(id);
   }
-  return ids;
 }
 
-const MD_VOTE_RX = /nsapp:\/\/vote\?[^\s)"']*id=(\d+)/gi;
+export function extractVoteIdsFromHtml(html: string): number[] {
+  const ids = new Set<number>();
+  collectVoteIds(html, ids, true);
+  return [...ids];
+}
 
 export function parsePostDetailFromDoc(doc: Document, config: NsPageConfig | null): NsPostDetail | null {
   const pd = config?.postData;
@@ -37,7 +39,6 @@ export function parsePostDetailFromDoc(doc: Document, config: NsPageConfig | nul
 
   const htmlByCommentId = new Map<number, string>();
   const htmlByFloor = new Map<number, string>();
-  const voteIds: number[] = [];
   const seenVotes = new Set<number>();
 
   doc.querySelectorAll('.content-item').forEach((item) => {
@@ -52,27 +53,14 @@ export function parsePostDetailFromDoc(doc: Document, config: NsPageConfig | nul
       if (cid) htmlByCommentId.set(cid, html);
       if (floor >= 0) htmlByFloor.set(floor, html);
     }
-    for (const vid of extractVoteIdsFromHtml(html)) {
-      if (!seenVotes.has(vid)) {
-        seenVotes.add(vid);
-        voteIds.push(vid);
-      }
-    }
+    collectVoteIds(html, seenVotes, true);
   });
 
   const rawComments = pd.comments || [];
   const comments: NsCommentItem[] = new Array(rawComments.length);
   for (let i = 0; i < rawComments.length; i++) {
     const c = rawComments[i];
-    MD_VOTE_RX.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = MD_VOTE_RX.exec(c.markdown || '')) !== null) {
-      const id = parseInt(m[1], 10);
-      if (id && !seenVotes.has(id)) {
-        seenVotes.add(id);
-        voteIds.push(id);
-      }
-    }
+    collectVoteIds(c.markdown, seenVotes);
     if (c.poster?.uid && c.poster.roles && c.poster.roles.length > 0) {
       seedUserBadge({
         uid: c.poster.uid,
@@ -89,6 +77,7 @@ export function parsePostDetailFromDoc(doc: Document, config: NsPageConfig | nul
     };
   }
 
+  const voteIds = [...seenVotes];
   const hasVote = voteIds.length > 0 || Boolean(doc.querySelector('.vote-wrapper, [data-vote-id], .nsk-vote'));
 
   // Cross-check pagination from `.nsk-pager` DOM in case `pd.postPageCount` is absent or stale
@@ -247,8 +236,8 @@ export async function apiVoteInfo(voteId: number): Promise<NsVoteInfo | null> {
   const res = await fetchJson<{ success: boolean; vote?: NsVoteInfo; message?: string }>(
     `/api/vote/info/${voteId}`
   );
-  if (!res.success || !res.vote) return null;
-  return res.vote;
+  if (!res.success || !res.vote || Number(res.vote.id) !== voteId || !Array.isArray(res.vote.items)) return null;
+  return { ...res.vote, id: voteId };
 }
 
 export async function apiVoteSubmit(ids: number[]): Promise<{ success: boolean; message?: string }> {

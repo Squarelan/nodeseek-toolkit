@@ -35,9 +35,11 @@ const server = await preview({
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-fixture'; form-action 'none'");
           res.end(`<!doctype html><html><body><header>原站导航</header>
+            <button class="ns-toggle-btn">助手</button><div id="ns-signin-float-ball">鸡腿</div>
             <section id="nsk-frame"><article class="post-content"><div class="vote-panel">
               <div class="embed-vote"><h2>离线投票</h2><span class="vote-item-text" hidden></span>
                 <label><input type="radio" id="vote-item-3757-17019"><span class="vote-item-text">测试选项</span></label>
+                <div class="vote-stat"><span style="color:#666">31</span><span>33%</span></div>
                 <button type="button" id="submit">提交投票</button>
               </div>
             </div></article></section>

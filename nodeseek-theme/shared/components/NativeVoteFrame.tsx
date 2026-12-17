@@ -17,11 +17,13 @@ export function NativeVoteFrame({ postId, voteIds }: { postId: number; voteIds: 
     let observer: MutationObserver | undefined;
     let resize: ResizeObserver | undefined;
     let colors: MutationObserver | undefined;
+    let widgets: MutationObserver | undefined;
     let ready = false;
     const disconnect = () => {
       observer?.disconnect();
       resize?.disconnect();
       colors?.disconnect();
+      widgets?.disconnect();
     };
 
     // A slow image or third-party script can delay window.load long after the poll
@@ -62,6 +64,8 @@ export function NativeVoteFrame({ postId, voteIds }: { postId: number; voteIds: 
           html,body { margin:0!important; padding:0!important; overflow:hidden!important; background:transparent!important }
           body > :is(header,footer,#nsk-frame,#fast-nav-button-group,.hover-user-card,.image-box) { display:none!important }
           body { min-width:0!important; padding:0!important }
+          .ns-toggle-btn,.ns-sidebar,#ns-signin-float-ball,.ns-ss-toast,[data-poll-hide] { display:none!important }
+          [data-toolkit-poll] .vote-stat [data-poll-count] { color:var(--poll-text, CanvasText)!important; opacity:1!important }
           [data-toolkit-poll] .vote-panel { max-width:100%; box-sizing:border-box }
           body > [data-toolkit-poll] { color:var(--poll-text); background:var(--poll-bg) }
           [data-toolkit-poll] { display:flow-root!important; margin:0!important; overflow-wrap:anywhere }
@@ -83,6 +87,30 @@ export function NativeVoteFrame({ postId, voteIds }: { postId: number; voteIds: 
         host.setAttribute('data-toolkit-poll', '');
         doc.body.prepend(host);
         host.append(...panels);
+        // Keep confirmation portals and the native controls. Only suppress compact,
+        // floating edge widgets outside the poll, including late userscript mounts.
+        const tidy = () => {
+          for (const el of Array.from(doc.body.children)) {
+            if (el === host || el.hasAttribute('data-poll-hide') ||
+                el.matches('dialog,[role="dialog"],[role="alertdialog"],[aria-modal="true"]') ||
+                el.querySelector('dialog,[role="dialog"],[aria-modal="true"]')) continue;
+            if (doc.defaultView?.getComputedStyle(el).position !== 'fixed') continue;
+            const rect = el.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0 && rect.width <= 96 && rect.height <= 96 &&
+                (rect.left <= 32 || rect.right >= doc.documentElement.clientWidth - 32)) {
+              el.setAttribute('data-poll-hide', '');
+            }
+          }
+          for (const el of host.querySelectorAll('.vote-stat span, .vote-stat div')) {
+            if (!el.childElementCount && !el.closest('.vote-item-text, label')) {
+              el.toggleAttribute('data-poll-count', /^[0-9,]+$/.test(el.textContent?.trim() || ''));
+            }
+          }
+        };
+        widgets = new MutationObserver(tidy);
+        widgets.observe(doc.body, { childList: true });
+        widgets.observe(host, { childList: true, characterData: true, subtree: true });
+        tidy();
         // Fixed dialogs are outside normal flow, so reserve room even for short polls.
         const fit = () => {
           frame.style.height = Math.max(280, Math.ceil(host.getBoundingClientRect().height + 4)) + 'px';
@@ -122,7 +150,7 @@ export function NativeVoteFrame({ postId, voteIds }: { postId: number; voteIds: 
           }}>重试</button>
         )}
       </div>}
-      <iframe key={attempt} ref={ref} title={`原站投票 #${voteIds[0]}`} class="ns-native-vote"
+      <iframe key={attempt} name={`ns-toolkit-poll-${voteIds[0]}`} ref={ref} title={`原站投票 #${voteIds[0]}`} class="ns-native-vote"
         style={{ display: 'block', width: '100%', border: 0, visibility: notice ? 'hidden' : 'visible',
           maxHeight: notice ? '1px' : 'none' }} />
     </div>

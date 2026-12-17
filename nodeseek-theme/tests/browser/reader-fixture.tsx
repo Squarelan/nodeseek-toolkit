@@ -309,6 +309,15 @@ async function runHelperRegressions(test: RunTest) {
     await until(() => frame.style.visibility === 'visible', '未显示原生投票');
     const doc = frame.contentDocument!;
     assert(!doc.querySelector('header')?.offsetHeight, '显示了原站导航');
+    assert(!doc.querySelector('.ns-toggle-btn')?.getBoundingClientRect().width &&
+      !doc.getElementById('ns-signin-float-ball')?.offsetWidth, '投票内重复显示悬浮入口');
+    assert(document.querySelector('.ns-toggle-btn')?.getBoundingClientRect().width, '主页面助手被误隐藏');
+    const floating = doc.createElement('button');
+    floating.style.cssText = 'position:fixed;right:8px;top:40%;width:36px;height:36px';
+    doc.body.append(floating);
+    await until(() => !floating.offsetWidth, '延迟挂载的边缘浮标未隐藏');
+    const count = element('.vote-stat span', doc);
+    assert(doc.defaultView!.getComputedStyle(count).color !== 'rgb(102, 102, 102)', '票数仍为低对比度灰色');
     frame.dispatchEvent(new Event('load'));
     await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
     assert(frame.isConnected && frame.style.visibility === 'visible', '重复 load 导致投票消失');

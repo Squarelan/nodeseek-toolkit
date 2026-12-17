@@ -850,6 +850,20 @@ document.querySelector('#run').addEventListener('click', async () => {
         }
     });
 
+    await test('投票子页清除查询参数后不会重复初始化助手', async () => {
+        const child = document.createElement('iframe');
+        child.name = 'ns-toolkit-poll-3757';
+        child.src = '/categories/helper-fixture?session=' + crypto.randomUUID();
+        try {
+            const loaded = new Promise(resolve => child.onload = resolve);
+            document.body.append(child);
+            await loaded;
+            await sleep(850);
+            assert(child.contentWindow.GM_getValue && !child.contentDocument.querySelector('.ns-toggle-btn, .ns-sidebar'),
+                '投票子页面启动了第二套助手');
+        } finally { child.remove(); }
+    });
+
     await test('鸡腿统计在油猴隔离环境中读取页面账号，忽略不完整的页面配置', async () => {
         const { page } = await fixture({ visible: 'true' });
         const doc = page.document;

@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的全屏左右分屏工作台油猴主题（Linear / Studio 桌面应用架构）**
 
-[![Version](https://img.shields.io/badge/Version-v2.0.21-2F5BEA?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v2.0.22-2F5BEA?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-189852?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Studio_Paper_%7C_Linear_Graphite-111318?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-646B7D?style=flat-square)](../../LICENSE)
@@ -79,7 +79,7 @@
   - **右侧主工作区**：未选帖时展示社区驾驶舱（签到、Lv7+ 进度、配额、热榜、历史）；选帖后无缝切换为内嵌阅读器与底部快速回复栏；移动端自动切换为主从视图。
 - **全功能 SPA 对等**：
   - `@run-at document-start` 零 FOUC 预渲染护盾，完整覆盖 `/setting`、`/invite`、`/lucky` Tier 3 原生页。
-  - **帖内多标签与 ANSI 终端渲染**、一键导出 `.md`（`S`）、原帖投票入口与灯箱缩放。
+  - **帖内多标签与 ANSI 终端渲染**、一键导出 `.md`（`S`）、原站投票组件和原帖入口与灯箱缩放。
   - **每日自动签到**：在偏好设置或命令面板（`⌘K`）一键开启，按北京时间（UTC+8）自动执行「随机签到」或「固定 +5 鸡腿」，支持跨标签页防重复与跨零点自动补签，实时同步驾驶舱与用户菜单签到状态。
   - **命令面板（`⌘K` / `/`）**、聚合收件箱（回复 / @我 / 私信）、个人空间、资产账簿、星辰转账与统一社区广场。
   - **最近搜索**：仅显式提交站内帖子搜索时保存最近 20 个关键词，重复搜索去重置顶；命令面板空输入时可点击历史词，或按 `↑` / `↓` 选择后按 `Enter` 回填搜索框，再按 `Enter` 提交；输入关键词时 `Enter` 直接提交站内搜索，不打开即时匹配首篇帖子，支持单条删除与清空。关键词使用本主题独立 GM 命名空间，保留原有阅读历史，不跨脚本同步，也无法恢复过去从未保存的词；完整保存边界见[更新日志](../../CHANGELOG.md)。

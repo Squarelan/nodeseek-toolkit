@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的极简 Apple 风格全站重构油猴主题**
 
-[![Version](https://img.shields.io/badge/Version-v1.6.15-0071E3?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.6.16-0071E3?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-1d8a3a?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Ceramic_Light_%7C_Obsidian_Dark-1d1d1f?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-6e6e73?style=flat-square)](../../LICENSE)
@@ -70,7 +70,7 @@
 | **榜单与发现** | 单一时间线浏览 | 多时间窗口热榜（`6h / 24h / 3天 / 7天 / 全部`）+ 专属「抽奖」大类 |
 | **搜索能力** | 仅支持精确关键词整页跳转搜索 | 全局 Spotlight（`⌘K`）：拼音首字母、多词模糊搜索、版块筛选与历史直达 |
 | **通知同步** | 需跳页查看，未读角标同步滞后 | 聚合收件箱（回复 / @我 / 私信），智能定位未读频道并实时回写服务端 |
-| **专业内容渲染** | 部分终端报告 / 多标签暗黑适配不足 | 原生渲染 NodeQuality `:::: tabs`、ANSI 彩色终端、原帖投票入口与一键导出 `.md` |
+| **专业内容渲染** | 部分终端报告 / 多标签暗黑适配不足 | 原生渲染 NodeQuality `:::: tabs`、ANSI 彩色终端、原站投票组件和原帖入口与一键导出 `.md` |
 | **等级与净化** | 官方封顶 Lv6，无本地多维过滤 | 全员实时等级续算（支持 **Lv7+**）与社区头衔、广告屏蔽、藏已出/已读与正则过滤 |
 
 ---

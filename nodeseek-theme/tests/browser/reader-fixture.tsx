@@ -299,13 +299,27 @@ async function runHelperRegressions(test: RunTest) {
     editor.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-  await test('投票帖仅提供原站新标签入口，不嵌入或请求投票', async () => {
+  await test('原站投票确认层可见，可取消，保留新标签入口', async () => {
     await openPost(101);
     const root = element(`#${rootId}`);
     const link = element<HTMLAnchorElement>('.ns-vote-card a', root);
     assert(link.getAttribute('href') === '/post-101-1?ns_native=1#0' && link.target === '_blank', '投票链接未指向原帖');
     assert(root.querySelectorAll('.ns-vote-card').length === 1, '同帖出现重复投票入口');
-    assert(!root.querySelector('.ns-vote-card :is(iframe, button, input), .ns-prose .vote-panel'), '仍显示嵌入式投票');
+    const frame = element<HTMLIFrameElement>('.ns-native-vote', root);
+    await until(() => frame.style.visibility === 'visible', '未显示原生投票');
+    const doc = frame.contentDocument!;
+    assert(!doc.querySelector('header')?.offsetHeight, '显示了原站导航');
+    // Only exercise the local fixture. Never submit or confirm a live vote.
+    assert(doc.location.hostname === '127.0.0.1', '投票测试只允许本地页面');
+    element<HTMLInputElement>('#vote-item-3757-17019', doc).click();
+    element('#submit', doc).click();
+    const cancel = element('#cancel', doc);
+    const box = cancel.getBoundingClientRect();
+    assert(box.width > 0 && box.height > 0 && box.bottom <= frame.clientHeight &&
+      doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === cancel, '确认弹窗隐藏或不可点击');
+    cancel.click();
+    assert(!doc.querySelector('[role="dialog"]') && !doc.body.dataset.submitted, '取消未生效');
+    assert(element<HTMLInputElement>('#vote-item-3757-17019', doc).checked, '取消后选项丢失');
     assert(!requests.some(r => r.includes('/api/vote/')), '主题不应读写投票接口');
     await openPost(202);
     assert(!root.querySelector('.ns-vote-card'), '普通帖子出现投票入口');

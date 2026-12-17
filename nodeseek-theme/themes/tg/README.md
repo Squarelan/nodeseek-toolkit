@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek](https://www.nodeseek.com/) 的 Telegram Desktop / Web A 原生三栏客户端油猴主题**
 
-[![Version](https://img.shields.io/badge/Version-v1.1.16-3390EC?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.1.17-3390EC?style=flat-square)](../../CHANGELOG.md)
 [![Zero FOUC](https://img.shields.io/badge/Paint-Zero--FOUC-4FAE4E?style=flat-square)](#核心特性)
 [![Dual Theme](https://img.shields.io/badge/Theme-Day_Classic_%7C_Night_Deep-17212B?style=flat-square)](#效果预览)
 [![License](https://img.shields.io/badge/License-MIT-6C7883?style=flat-square)](../../LICENSE)
@@ -57,7 +57,7 @@
 - **原汁原味 Telegram Desktop / Web A 三栏交互**：
   - **左侧文件夹导轨（`72px`）**：全部、热门、抽奖、精华、**原生消息文件夹（带实时未读角标）**、全量版块文件夹、社区广场，以及左上角 **Telegram 侧滑抽屉主菜单**（头像资料卡、每日签到、个人空间、资产账簿、星辰转账、关注粉丝）。
   - **中间圆形头像聊天列表（`300px–540px` 拖拽调宽，双击复位）**：顶部胶囊搜索栏支持当前列表即时过滤与回车全站搜索；列表行展示圆形头像（无头像自动生成 Telegram 渐变首字母徽章）、Peer 彩色用户名、已读双勾 `✓✓`、新增回复蓝色角标 `+N`、90ms 悬停预加载。
-  - **右侧 Telegram 壁纸聊天画布**：支持 **经典图案壁纸 / 柔和渐变 / 纯净单色** 一键切换；主帖以宽幅 Channel Post 卡片呈现，支持完整富文本、多标签报告、ANSI 终端测评、原帖投票入口与反应胶囊；楼层回复采用带气泡尾的 Telegram 消息气泡（7 色 Peer 用户名配色，本人回复默认靠右显示绿色/蓝色气泡与双勾，可在设置中切换）。
+  - **右侧 Telegram 壁纸聊天画布**：支持 **经典图案壁纸 / 柔和渐变 / 纯净单色** 一键切换；主帖以宽幅 Channel Post 卡片呈现，支持完整富文本、多标签报告、ANSI 终端测评、原站投票组件和原帖入口与反应胶囊；楼层回复采用带气泡尾的 Telegram 消息气泡（7 色 Peer 用户名配色，本人回复默认靠右显示绿色/蓝色气泡与双勾，可在设置中切换）。
 - **原生无缝私信与通知文件夹**：
   - 点击左侧「消息」文件夹即可在中间列直接切换 `私信 / 回复 / @我`，右侧画布原生进行一对一私信聊天（支持粘贴/上传 NodeImage 图片、`Ctrl+Enter` 发送）或直达被回复楼层，无需额外弹窗打断。
 - **贴近 Telegram 原生的细节还原**：

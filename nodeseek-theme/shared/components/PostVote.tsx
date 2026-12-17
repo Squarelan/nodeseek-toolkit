@@ -1,7 +1,11 @@
-export function OriginalVoteLink({ postId, className }: { postId: number; className: string }) {
+import { NativeVoteFrame } from './NativeVoteFrame';
+
+export function PostVote({ postId, voteIds, className }: { postId: number; voteIds?: number[]; className: string }) {
   return (
     <div class="ns-vote-card" style={{ marginTop: '14px' }}>
+      {voteIds?.length ? <NativeVoteFrame key={postId} postId={postId} voteIds={voteIds} /> : null}
       <a
+        style={{ marginTop: '8px' }}
         class={className}
         href={`/post-${postId}-1?ns_native=1#0`}
         target="_blank"

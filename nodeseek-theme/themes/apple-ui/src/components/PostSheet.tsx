@@ -32,7 +32,7 @@ import {
 } from '../services/nodeseek-api';
 import { ReplyComposer, type ReplyTarget } from './ReplyComposer';
 import { ReportDock } from './ReportDock';
-import { OriginalVoteLink } from '@ns-shared/components/OriginalVoteLink';
+import { PostVote } from '@ns-shared/components/PostVote';
 import { UserInlineBadges } from './UserInlineBadges';
 import { requestUserBadges } from '../services/user-badges';
 import { enhanceRichProse } from '../utils/rich-render';
@@ -1855,7 +1855,7 @@ export function PostSheet({
                   />
 
                   {(activePost.hasVote || !!activePost.voteIds?.length) && (
-                    <OriginalVoteLink postId={activePost.postId} className="ns-btn ns-btn-primary ns-btn-sm" />
+                    <PostVote postId={activePost.postId} voteIds={activePost.voteIds} className="ns-btn ns-btn-primary ns-btn-sm" />
                   )}
 
                   {settings.showSignatures && opComment.signature && (

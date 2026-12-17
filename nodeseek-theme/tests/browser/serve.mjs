@@ -8,7 +8,7 @@ import preact from '@preact/preset-vite';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const outDir = await mkdtemp(join(tmpdir(), 'nodeseek-theme-regressions-'));
 const headers = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; frame-src 'none'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; frame-src 'self'",
 };
 
 // Test a fixed production build: development hot reload must not reset a run.
@@ -31,6 +31,29 @@ const server = await preview({
     name: 'fixture-profile-avatars',
     configurePreviewServer({ middlewares }) {
       middlewares.use((req, res, next) => {
+        if (req.url === '/post-101-1?ns_native=1&ns_poll=3757') {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-fixture'; form-action 'none'");
+          res.end(`<!doctype html><html><body><header>原站导航</header>
+            <section id="nsk-frame"><article class="post-content"><div class="vote-panel">
+              <div class="embed-vote"><h2>离线投票</h2>
+                <label><input type="radio" id="vote-item-3757-17019"><span class="vote-item-text">测试选项</span></label>
+                <button type="button" id="submit">提交投票</button>
+              </div>
+            </div></article></section>
+            <script nonce="fixture">
+              document.querySelector('#submit').onclick = () => {
+                const overlay = document.createElement('div');
+                overlay.setAttribute('role', 'dialog');
+                overlay.style.cssText = 'position:fixed;inset:0;background:#222;color:white;display:grid;place-content:center;z-index:10';
+                overlay.innerHTML = '<p>确认提交投票？</p><button id="agree">同意</button><button id="cancel">不同意</button>';
+                overlay.querySelector('#agree').onclick = () => document.body.dataset.submitted = 'yes';
+                overlay.querySelector('#cancel').onclick = () => overlay.remove();
+                document.body.append(overlay);
+              };
+            </script></body></html>`);
+          return;
+        }
         if (req.url === '/post-101-1?ns_native=1') {
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           res.end('<!doctype html><title>原帖测试</title><article id="0">原站投票入口</article>');

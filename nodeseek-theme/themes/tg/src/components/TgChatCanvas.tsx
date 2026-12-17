@@ -31,7 +31,7 @@ import {
   seedPostCache,
 } from '@ns-shared/services/nodeseek-api';
 import { ReplyComposer, type ReplyTarget } from './ReplyComposer';
-import { OriginalVoteLink } from '@ns-shared/components/OriginalVoteLink';
+import { PostVote } from '@ns-shared/components/PostVote';
 import { TgMessageBubble } from './TgMessageBubble';
 import { UserInlineBadges } from './UserInlineBadges';
 import { requestUserBadges } from '@ns-shared/services/user-badges';
@@ -1720,7 +1720,7 @@ export function TgChatCanvas({
                     />
 
                     {(activePost.hasVote || !!activePost.voteIds?.length) && (
-                      <OriginalVoteLink postId={activePost.postId} className="tg-btn is-primary" />
+                      <PostVote postId={activePost.postId} voteIds={activePost.voteIds} className="tg-btn is-primary" />
                     )}
 
                     {settings.showSignatures && opComment.signature && (

@@ -309,6 +309,9 @@ async function runHelperRegressions(test: RunTest) {
     await until(() => frame.style.visibility === 'visible', '未显示原生投票');
     const doc = frame.contentDocument!;
     assert(!doc.querySelector('header')?.offsetHeight, '显示了原站导航');
+    frame.dispatchEvent(new Event('load'));
+    await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
+    assert(frame.isConnected && frame.style.visibility === 'visible', '重复 load 导致投票消失');
     // Only exercise the local fixture. Never submit or confirm a live vote.
     assert(doc.location.hostname === '127.0.0.1', '投票测试只允许本地页面');
     element<HTMLInputElement>('#vote-item-3757-17019', doc).click();

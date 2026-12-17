@@ -3,44 +3,60 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 // Keep the site's own interactive poll in its original document. Never copy its
 // form, initiate a vote, or display an unrelated page when the frame redirects.
 export function NativeVoteFrame({ postId, voteIds }: { postId: number; voteIds: number[] }) {
-  const voteId = voteIds[0];
+  const loading = '正在加载原站投票…';
+  const voteKey = voteIds.join(',');
   const ref = useRef<HTMLIFrameElement>(null);
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [notice, setNotice] = useState(loading);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const frame = ref.current;
     if (!frame) return;
+    const ids = voteKey.split(',');
+    let current: Document | null = null;
     let observer: MutationObserver | undefined;
     let resize: ResizeObserver | undefined;
-    const stop = () => {
+    let colors: MutationObserver | undefined;
+    let ready = false;
+    const disconnect = () => {
       observer?.disconnect();
       resize?.disconnect();
-      clearTimeout(timer);
+      colors?.disconnect();
     };
-    const fail = () => {
-      stop();
-      setPhase('failed');
-    };
-    const timer = window.setTimeout(fail, 12000);
-    const loaded = () => {
+
+    // A slow image or third-party script can delay window.load long after the poll
+    // is usable. Watch the same-origin document as soon as its body exists.
+    const inspect = () => {
       const doc = frame.contentDocument;
-      if (!doc) return fail();
-      if (doc.URL === 'about:blank') return;
-      if (doc.location.pathname !== `/post-${postId}-1` || resize) return fail();
+      if (!doc?.body || doc.URL === 'about:blank') return;
+      if (current === doc) return;
+      disconnect();
+      current = doc;
+      ready = false;
+      setNotice(loading);
+      const path = /^\/post-(\d+)-1(?:\.html)?\/?$/.exec(doc.location.pathname);
+      if (path?.[1] !== String(postId)) {
+        setNotice('原帖发生跳转，请打开原帖查看。');
+        return;
+      }
       const show = () => {
+        if (ready || doc !== frame.contentDocument) return;
         const panels = Array.from(doc.querySelectorAll<HTMLElement>('article.post-content .vote-panel'))
-          .filter(panel => voteIds.some(id =>
-            panel.querySelector(`input[id^="vote-item-${id}-"]`) ||
-            new RegExp(`nsapp://vote[?]id=${id}(?![0-9])`).test(panel.textContent || '')));
-        if (!panels.length || panels.some(panel => {
-          const options = panel.querySelectorAll('.embed-vote .vote-item-text');
-          return !panel.querySelector('.embed-vote h2')?.textContent?.trim() ||
-            !options.length || Array.from(options).some(el => !el.textContent?.trim());
-        })) return;
+          .filter(panel => {
+            const text = panel.textContent || '';
+            const matches = ids.some(id => panel.querySelector(`input[id^="vote-item-${id}-"]`) ||
+              new RegExp(`nsapp://vote[?]id=${id}(?![0-9])`).test(text));
+            // Voted and closed polls may show only result rows without radio inputs.
+            const widget = panel.querySelector('.embed-vote');
+            return matches && !!widget && Array.from(widget.querySelectorAll('.vote-item-text, .vote-stat, label'))
+              .some(row => row.textContent?.trim());
+          });
+        if (!panels.length) return;
+        ready = true;
         observer?.disconnect();
-        clearTimeout(timer);
-        // NodeSeek mounts confirmation overlays beside the page shell. Leave those
-        // siblings intact, including portals created after the submit button is clicked.
+        clearInterval(poll);
+        // Preserve the site's controls and confirmation dialogs, even when the
+        // options or results are populated asynchronously after mounting.
         const style = doc.createElement('style');
         style.textContent = `
           html,body { margin:0!important; padding:0!important; overflow:hidden!important; background:transparent!important }
@@ -61,8 +77,8 @@ export function NativeVoteFrame({ postId, voteIds }: { postId: number; voteIds: 
           doc.documentElement.style.colorScheme = dark ? 'dark' : 'light';
         };
         syncColors();
-        observer = new MutationObserver(syncColors);
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ns-theme'] });
+        colors = new MutationObserver(syncColors);
+        colors.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ns-theme'] });
         const host = doc.createElement('div');
         host.setAttribute('data-toolkit-poll', '');
         doc.body.prepend(host);
@@ -74,27 +90,41 @@ export function NativeVoteFrame({ postId, voteIds }: { postId: number; voteIds: 
         resize = new ResizeObserver(fit);
         resize.observe(host);
         fit();
-        setPhase('ready');
+        setNotice('');
       };
       observer = new MutationObserver(show);
-      observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+      observer.observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['id', 'class'] });
       show();
     };
-    frame.addEventListener('load', loaded);
-    frame.src = `/post-${postId}-1?ns_native=1&ns_poll=${voteId}`;
+    const poll = window.setInterval(inspect, 200);
+    const timer = window.setTimeout(() => {
+      clearInterval(poll);
+      if (!ready) setNotice('原站投票加载较慢，可重试或打开原帖。');
+      // Keep the observer and load listener alive so late content can recover.
+    }, 12000);
+    frame.addEventListener('load', inspect);
+    frame.src = `/post-${postId}-1?ns_native=1&ns_poll=${ids[0]}`;
     return () => {
-      stop();
-      frame.removeEventListener('load', loaded);
+      window.clearInterval(poll);
+      window.clearTimeout(timer);
+      disconnect();
+      frame.removeEventListener('load', inspect);
     };
-  }, [postId, voteIds]);
+  }, [postId, voteKey, attempt]);
 
-  if (phase === 'failed') return <div role="status">原站投票未能嵌入，请打开原帖查看。</div>;
   return (
     <div>
-      {phase === 'loading' && <div role="status">正在加载原站投票 #{voteId}…</div>}
-      <iframe ref={ref} title={`原站投票 #${voteId}`} class="ns-native-vote"
-        style={{ display: 'block', width: '100%', border: 0, visibility: phase === 'ready' ? 'visible' : 'hidden',
-          maxHeight: phase === 'ready' ? 'none' : '1px' }} />
+      {notice && <div role="status">{notice}
+        {notice !== loading && (
+          <button type="button" class="ns-btn ns-btn-secondary" onClick={() => {
+            setNotice(loading);
+            setAttempt(n => n + 1);
+          }}>重试</button>
+        )}
+      </div>}
+      <iframe key={attempt} ref={ref} title={`原站投票 #${voteIds[0]}`} class="ns-native-vote"
+        style={{ display: 'block', width: '100%', border: 0, visibility: notice ? 'hidden' : 'visible',
+          maxHeight: notice ? '1px' : 'none' }} />
     </div>
   );
 }

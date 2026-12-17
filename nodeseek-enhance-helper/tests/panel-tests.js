@@ -789,6 +789,25 @@ document.querySelector('#run').addEventListener('click', async () => {
         assert(card.querySelectorAll('a').length === 1, '按标题搜索未过滤其他帖子');
     });
 
+    await test('鸡腿摘要仅显示五秒，悬停和移出不延长时限', async () => {
+        const { page } = await fixture({ visible: 'true' });
+        page.__config__ = { user: { member_id: 308 } };
+        page.fetch = async () => page.Response.json({ total: 0, data: [] });
+        const doc = page.document;
+        doc.querySelector('[data-open]').click();
+        await until(() => doc.querySelector('dialog[open]'), '未打开统计设置');
+        const start = performance.now();
+        doc.querySelector('[data-action="preview-toast"]').click();
+        const toast = doc.querySelector('.ns-ss-toast');
+        mouse(toast, 'mouseenter');
+        await sleep(4500);
+        assert(toast.isConnected, '摘要过早消失');
+        mouse(toast, 'mouseleave');
+        await until(() => !toast.isConnected, '摘要仍未关闭');
+        const elapsed = performance.now() - start;
+        assert(elapsed >= 4900 && elapsed < 6000, `摘要实际显示 ${elapsed} 毫秒`);
+    });
+
     await test('统计提示和设置可单独拖动、记忆位置、双击复位，实时跟随深浅色', async () => {
         const { page } = await fixture({ theme: 'modern-board', mode: 'dark', visible: 'true' });
         page.__config__ = { user: { member_id: 309 } };

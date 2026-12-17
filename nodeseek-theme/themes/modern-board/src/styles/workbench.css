@@ -1049,7 +1049,7 @@
   font-weight: 500;
 }
 
-#ns-board-root .wb-thread-row.is-open .wb-row-title {
+#ns-board-root .wb-thread-row.is-open:not(.is-read) .wb-row-title {
   color: var(--wb-ink);
   font-weight: 600;
 }

@@ -40,18 +40,16 @@ import { seedFromCurrentUser } from '@ns-shared/services/user-badges';
 import { applyNativeAdBlock } from '@ns-shared/services/filters';
 import {
   clearReadingHistory,
-  loadReadMap,
   loadReadingHistory,
   loadSettings,
-  markPostRead,
   recordReadingHistory,
   recordSearchHistory,
   saveSettings,
-  type ReadRecord,
 } from '@ns-shared/services/storage';
 import { getCategoryHref } from '@ns-shared/utils/categories';
 import { computeLevelInfo } from '@ns-shared/utils/level';
 import { makeFeedKey, parseCurrentRoute, resolveTheme } from '@ns-shared/router/routes';
+import { useReadMap } from '@ns-shared/hooks/useReadMap';
 import { useUnreadCounts } from '@ns-shared/hooks/useUnreadCounts';
 import { useAutoCheckin } from '@ns-shared/hooks/useAutoCheckin';
 import { AppRail, Tier3WorkbenchBar } from './components/AppRail';
@@ -111,7 +109,7 @@ export function App() {
     pollSeconds: settings.pollUnreadSeconds,
     initialCounts: cfg.user?.unViewedCount,
   });
-  const [readMap, setReadMap] = useState<Record<string, ReadRecord>>(() => loadReadMap());
+  const { readMap, markRead } = useReadMap();
   const [readingHistory, setReadingHistory] = useState<ReadingHistoryItem[]>(() => loadReadingHistory());
   const [officialBlockedNames, setOfficialBlockedNames] = useState<Set<string>>(() => new Set());
 
@@ -1195,8 +1193,8 @@ export function App() {
   const handleMarkRead = useCallback((postId: number, commentsCount: number) => {
     const feedMatch = feedItemsRef.current.find((it) => it.postId === postId);
     const bestCount = Math.max(commentsCount, feedMatch?.commentsCount || 0);
-    setReadMap(markPostRead(postId, bestCount));
-  }, []);
+    markRead(postId, bestCount);
+  }, [markRead]);
 
   const handleBlockUserLocal = useCallback(
     (username: string) => {

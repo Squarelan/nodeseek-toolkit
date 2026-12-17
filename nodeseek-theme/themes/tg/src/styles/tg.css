@@ -1125,6 +1125,7 @@
   color: var(--tg-sidebar-active-ink);
 }
 
+#ns-tg-root .tg-chat-row.is-active.is-read .tg-chat-title,
 #ns-tg-root .tg-chat-row.is-active .tg-notif-verb {
   color: var(--tg-sidebar-active-sub);
 }

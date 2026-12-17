@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
-import { DEFAULT_SETTINGS, configureStorageNamespace, loadDraft } from '../../shared/services/storage';
+import { useReadMap } from '../../shared/hooks/useReadMap';
+import { DEFAULT_SETTINGS, configureStorageNamespace, loadDraft, markPostRead } from '../../shared/services/storage';
 import { seedPostCache } from '../../shared/services/api/post';
 import { seedUserBadge } from '../../shared/services/user-badges';
 import type { NsCommentItem, NsPostDetail, NsPostListItem, NsUser, SpaceTab } from '../../shared/types/nodeseek';
@@ -69,6 +70,7 @@ if (helperMode) {
     },
     GM_notification() {},
   });
+  setValue('ns_visited_posts', { 101: Date.now(), 202: Date.now() });
   setValue('ns_last_checkin', new Date().toISOString().slice(0, 10));
   if (!getValue('ns_settings')) setValue('ns_settings', { sidebarVisible: false });
   document.documentElement.classList.add(rootId.replace(/-root$/, '-active'));
@@ -143,7 +145,11 @@ const List: any = !helperMode ? null : theme === 'apple-ui' ? (await import('../
   : (await import('../../themes/tg/src/components/TgChatListPane')).TgChatListPane;
 document.documentElement.setAttribute('data-ns-theme', mode);
 
+let toggleHot: (hot: boolean) => void;
 function Fixture() {
+  const { readMap, markRead } = useReadMap();
+  const [hot, setHot] = useState(false);
+  toggleHot = setHot;
   const [selected, setSelected] = useState({ id: 101, floor: undefined as number | undefined, seq: 1 });
   const [settings, setSettings] = useState<typeof DEFAULT_SETTINGS>({ ...DEFAULT_SETTINGS, theme: mode, postSheetExpanded: true, extendedLevelEnabled: false, autoSplitReportTabs: false });
   const [focused, setFocused] = useState(false);
@@ -169,16 +175,16 @@ function Fixture() {
     onPrevPost={noop} onNextPost={noop} onClose={noop} onOpenPost={open} onSelectCategory={noop}
     onOpenSpace={helperMode ? (uid: number, tab?: SpaceTab) => setSpace({ uid, tab }) : noop}
     onOpenCommunity={noop} onOpenAssets={noop} onOpenInbox={noop} onOpenTransfer={noop} onEditDiscussion={noop}
-    onOpenLightbox={noop} onMarkRead={noop} onRecordHistory={noop} onUpdateUser={noop} onBlockUser={noop}
+    onOpenLightbox={noop} onMarkRead={markRead} onRecordHistory={noop} onUpdateUser={noop} onBlockUser={noop}
     onToggleExpanded={(expanded: boolean) => setSettings(old => ({ ...old, postSheetExpanded: expanded }))}
     onUpdateSettings={(patch: object) => setSettings(old => ({ ...old, ...patch }))}
     onToggleFocus={() => setFocused(value => !value)} onOpenSettings={noop} onSaveNodeImageKey={noop}
     onToast={(message: string) => record(message)}
   />;
   const activeStage = theme === 'tg' ? 'has-active-canvas' : theme === 'modern-board' ? 'has-active-post' : undefined;
-  const list = helperMode && List ? <List activeCategory="all" categories={[]} items={listItems} hotItems={[]} hotSort="composite" hotTimeRange="24h"
+  const list = helperMode && List ? <List activeCategory={hot ? 'hot' : 'all'} categories={[]} items={listItems} hotItems={hot ? listItems.map(item => ({ ...item, heatScore: 1 })) : []} hotSort="composite" hotTimeRange="24h"
     hotCategoryFilter="all" hotSampledCount={0} hotFetchedAt={null} rotateTopics={[]} loading={false} loadingMore={false}
-    hasMore={false} error={null} sort="replyTime" selectedIndex={-1} activePostId={null} readMap={{}}
+    hasMore={false} error={null} sort="replyTime" selectedIndex={-1} activePostId={selected.id} readMap={readMap}
     settings={settings} officialBlockedNames={new Set<string>()} width={420} user={user} inboxMode={false} inboxTab="message"
     activeDmPeerUid={null} inboxRefreshSeq={0} unreadCounts={{ message: 0, atMe: 0, reply: 0, all: 0 }}
     onOpenPost={(id: number) => open(id)} onOpenSpace={noop} onOpenSettings={noop} onUpdateSettings={noop}
@@ -282,6 +288,35 @@ async function runHelperRegressions(test: RunTest) {
     editor.value = text;
     editor.dispatchEvent(new Event('input', { bubbles: true }));
   };
+
+  await test('返回列表同步其他标签页的已读记录，新增回复及热门榜不取消灰色', async () => {
+    await openPost(101);
+    const root = element(`#${rootId}`);
+    const title = () => root.querySelector<HTMLElement>(theme === 'apple-ui' ? '[data-post-id="202"] .ns-post-title' :
+      'a:is(.wb-row-title,.tg-chat-title)[href="/post-202-1"]');
+    const isRead = () => title()?.closest('.is-read');
+    markPostRead(202, 298);
+    window.dispatchEvent(new Event('focus'));
+    await until(isRead, '返回标签页后帖子 B 未标为已读');
+    const checkGray = () => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--ns-text-read)';
+      root.append(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      assert(getComputedStyle(title()!).color === expected, '标题颜色被助手或其他样式覆盖');
+    };
+    await until(() => document.querySelector('.ns-toggle-btn'), '助手未启动');
+    checkGray();
+    if (theme === 'apple-ui') {
+      try {
+        toggleHot(true);
+        await until(() => title()?.closest('.is-hot-row.is-read'), '热门帖子未标灰');
+        assert(isRead()?.querySelector('.ns-reply-pill')?.textContent === '+2', '新增回复数丢失');
+        checkGray();
+      } finally { toggleHot(false); }
+    }
+  });
 
   await test('真实主题阅读器按同帖引用归组，并显示作者资料指标', async () => {
     await openPost(101);
@@ -391,7 +426,9 @@ async function runHelperRegressions(test: RunTest) {
       await until(() => author.nextElementSibling?.matches('.ns-helper-profile-stats'), '作者指标未加载');
       const badge = author.nextElementSibling as HTMLElement;
       const computed = getComputedStyle(badge);
-      assert(computed.display === 'inline-flex' && computed.flexWrap === 'wrap', '资料指标没有可换行的紧凑布局');
+      // Flex items compute inline-flex to flex when their parent is a flex container.
+      const flexItem = computed.display === 'flex' && getComputedStyle(badge.parentElement!).display.endsWith('flex');
+      assert((computed.display === 'inline-flex' || flexItem) && computed.flexWrap === 'wrap', '资料指标没有可换行的紧凑布局');
       assert(badge.scrollWidth <= badge.clientWidth + 1, '资料指标撑开作者栏');
       assert(badge.title.includes('发帖数与评论数之和，由助手计算'), '资料指标丢失计算说明');
     });

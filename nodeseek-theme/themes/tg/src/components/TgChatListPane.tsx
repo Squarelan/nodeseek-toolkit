@@ -1070,7 +1070,7 @@ export function TgChatListPane({
                     <article
                       key={item.postId}
                       data-stream-idx={idx}
-                      class={`tg-chat-row${isOpen ? ' is-active' : ''}${isSelected && !isOpen ? ' is-kbd' : ''}${isRead && !isOpen ? ' is-read' : ''}`}
+                      class={`tg-chat-row${isOpen ? ' is-active' : ''}${isSelected && !isOpen ? ' is-kbd' : ''}${isRead ? ' is-read' : ''}`}
                       onMouseEnter={() => schedulePrefetch(item.postId)}
                       onMouseLeave={cancelPrefetch}
                       onClick={(e) => {

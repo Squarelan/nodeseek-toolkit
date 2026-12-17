@@ -35,9 +35,13 @@ export function extractVoteIdsFromHtml(html: string): number[] {
 
 // Replace only standalone vote markers. Keep descriptive links and code examples.
 function removeVoteMarkers(html: string): string {
-  if (!/nsapp/i.test(html) || typeof document.createElement !== 'function') return html;
+  if (!/nsapp|vote-panel/i.test(html) || typeof document.createElement !== 'function') return html;
   const template = document.createElement('template');
   template.innerHTML = html;
+  // Do not copy a hydrated native form without its original event handlers.
+  for (const panel of template.content.querySelectorAll('.vote-panel')) {
+    if (panel.querySelector('.embed-vote') && !panel.closest('pre,code')) panel.remove();
+  }
   const marker = /^nsapp\\?:\/\/vote\/?\?id=[1-9]\d*$/i;
   for (const link of template.content.querySelectorAll('a')) {
     if (!link.closest('pre,code') && marker.test(link.textContent?.trim() || '')) link.remove();
@@ -89,12 +93,12 @@ export function parsePostDetailFromDoc(doc: Document, config: NsPageConfig | nul
       htmlByFloor.get(c.floorIndex) ?? renderBasicMarkdown(c.markdown || '');
     comments[i] = {
       ...c,
-      html: c.floorIndex === 0 && seenVotes.size ? removeVoteMarkers(html) : html,
+      html: c.floorIndex === 0 ? removeVoteMarkers(html) : html,
     };
   }
 
   const voteIds = [...seenVotes];
-  const hasVote = voteIds.length > 0 || Boolean(doc.querySelector('.vote-wrapper, [data-vote-id], .nsk-vote'));
+  const hasVote = voteIds.length > 0 || Boolean(doc.querySelector('.vote-wrapper, [data-vote-id], .nsk-vote, .vote-panel .embed-vote'));
 
   // Cross-check pagination from `.nsk-pager` DOM in case `pd.postPageCount` is absent or stale
   let pagerCurrentPage = 0;

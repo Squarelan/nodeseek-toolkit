@@ -106,15 +106,6 @@ window.fetch = async (input, init) => {
     const floorHtml = helperMode ? config.postData.comments.map(c => `<div class="content-item" id="${c.floorIndex}" data-comment-id="${c.commentId}"><div class="info-author"><a href="/space/${c.poster.uid}">${c.poster.name}</a></div><article class="post-content">${c.html}</article></div>`).join('') : '';
     return new Response(`<script id="temp-script" type="text/plain">${encoded}</script>${floorHtml}`, { headers: { 'Content-Type': 'text/html' } });
   }
-  if (url.pathname === '/api/vote/info/3757') {
-    const attempt = requests.filter(r => r === 'GET /api/vote/info/3757').length;
-    if (attempt === 1) return Response.json({ success: false }, { status: 403 });
-    if (attempt === 2) return Response.json({ success: false });
-    return Response.json({ success: true, vote: {
-      id: '3757', title: '离线投票测试', multiple: false, locked: false,
-      items: [{ vote_item_id: 17019, vote_id: 3757, text: '选项甲' }, { vote_item_id: 17020, vote_id: 3757, text: '选项乙' }],
-    } });
-  }
   if (url.pathname === '/api/statistics/collection') {
     record('收藏请求已延迟；切到帖子 B 后点击「返回延迟收藏响应」。');
     return new Promise(resolve => pendingCollections.push(() => resolve(Response.json({ success: true, postCollectionCount: 1 }))));
@@ -308,31 +299,17 @@ async function runHelperRegressions(test: RunTest) {
     editor.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-  await test('转义的投票标记生成卡片，加载失败可重试且不会自动提交', async () => {
+  await test('投票帖仅提供原站新标签入口，不嵌入或请求投票', async () => {
     await openPost(101);
-    const card = () => document.querySelector('.ns-vote-card');
-    await until(() => card()?.querySelector('button'), '投票卡片消失');
-    if (card()?.textContent?.includes('重试')) {
-      assert(card()?.querySelector('a')?.getAttribute('href') === '/post-101-1?ns_native=1#0', '缺少正确的原站入口');
-      const frame = () => card()?.querySelector<HTMLIFrameElement>('iframe.ns-native-vote');
-      if (frame()) {
-        await until(() => frame()?.style.visibility === 'visible', '403 后没有显示站点原生组件');
-        const doc = frame()!.contentDocument!;
-        assert(doc.querySelectorAll('[data-toolkit-poll] .vote-item-text').length === 3, '原站选项未正确嵌入');
-        assert(!doc.querySelector('header')?.offsetHeight, '原站导航遮挡投票');
-        assert(!doc.querySelector('input:checked'), '不应自动选择原站选项');
-        card()!.querySelector('button')!.click();
-        await until(() => card()?.textContent?.includes('站点未返回投票内容'), '重试后没有更新状态');
-      }
-      assert(card()?.textContent?.includes('站点未返回投票内容'), '未区分站点拒绝与网络异常');
-      card()!.querySelector('button')!.click();
-    }
-    await until(() => card()?.querySelectorAll('.ns-vote-option').length === 2, '重试后未显示投票选项');
-    assert(document.querySelectorAll('.ns-vote-card').length === 1 && card()?.textContent?.includes('离线投票测试'), '投票重复或标题错误');
-    assert(!card()?.textContent?.includes('共 0 票'), '未公开票数误显示为零');
-    card()!.querySelector<HTMLButtonElement>('.ns-vote-option')!.click();
-    await until(() => card()?.querySelectorAll('.ns-vote-option.is-selected').length === 1, '选择一个选项时联动选中了其它选项');
-    assert(!requests.some(r => r.includes('voteforitem')), '未经用户确认提交投票');
+    const root = element(`#${rootId}`);
+    const link = element<HTMLAnchorElement>('.ns-vote-card a', root);
+    assert(link.getAttribute('href') === '/post-101-1?ns_native=1#0' && link.target === '_blank', '投票链接未指向原帖');
+    assert(root.querySelectorAll('.ns-vote-card').length === 1, '同帖出现重复投票入口');
+    assert(!root.querySelector('.ns-vote-card :is(iframe, button, input), .ns-prose .vote-panel'), '仍显示嵌入式投票');
+    assert(!requests.some(r => r.includes('/api/vote/')), '主题不应读写投票接口');
+    await openPost(202);
+    assert(!root.querySelector('.ns-vote-card'), '普通帖子出现投票入口');
+    await openPost(101);
   });
 
   await test('返回列表同步其他标签页的已读记录，新增回复及热门榜不取消灰色', async () => {

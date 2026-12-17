@@ -1831,17 +1831,6 @@
   line-height: 1.72;
 }
 
-#ns-tg-root .tg-vote-fallback {
-  margin-top: 14px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--tg-input-bg);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-}
-
 #ns-tg-root .tg-op-footer {
   margin-top: 14px;
   padding-top: 10px;

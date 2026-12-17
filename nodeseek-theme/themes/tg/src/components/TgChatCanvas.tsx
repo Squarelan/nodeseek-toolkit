@@ -31,7 +31,7 @@ import {
   seedPostCache,
 } from '@ns-shared/services/nodeseek-api';
 import { ReplyComposer, type ReplyTarget } from './ReplyComposer';
-import { VoteCard } from './VoteCard';
+import { OriginalVoteLink } from '@ns-shared/components/OriginalVoteLink';
 import { TgMessageBubble } from './TgMessageBubble';
 import { UserInlineBadges } from './UserInlineBadges';
 import { requestUserBadges } from '@ns-shared/services/user-badges';
@@ -1719,26 +1719,9 @@ export function TgChatCanvas({
                       dangerouslySetInnerHTML={{ __html: opComment.html }}
                     />
 
-                    {/* Inline Vote Cards */}
-                    {activePost.voteIds && activePost.voteIds.length > 0 ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
-                        {activePost.voteIds.map((vid) => (
-                          <VoteCard key={vid} postId={activePost.postId} voteId={vid} user={user} onToast={onToast} />
-                        ))}
-                      </div>
-                    ) : activePost.hasVote ? (
-                      <div class="tg-vote-fallback">
-                        <span>本帖包含社区投票组件</span>
-                        <a
-                          href={`/post-${activePost.postId}-1`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="tg-btn"
-                        >
-                          前往原页参与投票
-                        </a>
-                      </div>
-                    ) : null}
+                    {(activePost.hasVote || !!activePost.voteIds?.length) && (
+                      <OriginalVoteLink postId={activePost.postId} className="tg-btn is-primary" />
+                    )}
 
                     {settings.showSignatures && opComment.signature && (
                       <div

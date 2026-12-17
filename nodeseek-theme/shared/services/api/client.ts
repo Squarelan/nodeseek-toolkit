@@ -446,7 +446,7 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
       },
     });
     if (res.status === 403) {
-      throw new Error('请求被拒绝或需要重新验证，请刷新页面重试');
+      throw Object.assign(new Error('请求被拒绝或需要重新验证，请刷新页面重试'), { status: res.status });
     }
     if (!res.ok) {
       throw new Error(`请求失败 (HTTP ${res.status})`);

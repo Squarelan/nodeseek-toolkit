@@ -55,6 +55,7 @@ for (const id of [101, 202]) {
   if (id === 101) {
     data.comments[0].markdown += '\n\nnsapp\\://vote?id=3757';
     const parsed = parsePostDetailFromDoc(document, { postData: data });
+    if (parsed?.comments[0].html.includes('nsapp')) throw new Error('投票标记仍显示在主楼');
     data.voteIds = parsed?.voteIds;
     data.hasVote = parsed?.hasVote;
   }
@@ -106,7 +107,9 @@ window.fetch = async (input, init) => {
     return new Response(`<script id="temp-script" type="text/plain">${encoded}</script>${floorHtml}`, { headers: { 'Content-Type': 'text/html' } });
   }
   if (url.pathname === '/api/vote/info/3757') {
-    if (requests.filter(r => r === 'GET /api/vote/info/3757').length === 1) return Response.json({ success: false });
+    const attempt = requests.filter(r => r === 'GET /api/vote/info/3757').length;
+    if (attempt === 1) return Response.json({ success: false }, { status: 403 });
+    if (attempt === 2) return Response.json({ success: false });
     return Response.json({ success: true, vote: {
       id: '3757', title: '离线投票测试', multiple: false, locked: false,
       items: [{ vote_item_id: 17019, vote_id: 3757, text: '选项甲' }, { vote_item_id: 17020, vote_id: 3757, text: '选项乙' }],
@@ -311,6 +314,16 @@ async function runHelperRegressions(test: RunTest) {
     await until(() => card()?.querySelector('button'), '投票卡片消失');
     if (card()?.textContent?.includes('重试')) {
       assert(card()?.querySelector('a')?.getAttribute('href') === '/post-101-1?ns_native=1#0', '缺少正确的原站入口');
+      const frame = () => card()?.querySelector<HTMLIFrameElement>('iframe.ns-native-vote');
+      if (frame()) {
+        await until(() => frame()?.style.visibility === 'visible', '403 后没有显示站点原生组件');
+        const doc = frame()!.contentDocument!;
+        assert(doc.querySelectorAll('[data-toolkit-poll] .vote-item-text').length === 3, '原站选项未正确嵌入');
+        assert(!doc.querySelector('header')?.offsetHeight, '原站导航遮挡投票');
+        assert(!doc.querySelector('input:checked'), '不应自动选择原站选项');
+        card()!.querySelector('button')!.click();
+        await until(() => card()?.textContent?.includes('站点未返回投票内容'), '重试后没有更新状态');
+      }
       assert(card()?.textContent?.includes('站点未返回投票内容'), '未区分站点拒绝与网络异常');
       card()!.querySelector('button')!.click();
     }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { NsUser, NsVoteInfo } from '@ns-shared/types/nodeseek';
 import { apiVoteInfo, apiVoteSubmit } from '@ns-shared/services/nodeseek-api';
+import { NativeVoteFrame } from '@ns-shared/components/NativeVoteFrame';
 import { useNativeVote } from '@ns-shared/hooks/useNativeVote';
 import { IconCheck } from './Icons';
 
@@ -13,6 +14,7 @@ interface VoteCardProps {
 
 export function VoteCard({ postId, voteId, user, onToast }: VoteCardProps) {
   const [vote, setVote] = useState<NsVoteInfo | null>(null);
+  const [useOriginal, setUseOriginal] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<number[]>([]);
@@ -21,6 +23,7 @@ export function VoteCard({ postId, voteId, user, onToast }: VoteCardProps) {
 
   const load = async () => {
     const reqId = ++reqIdRef.current;
+    setUseOriginal(false);
     setError('');
     setLoading(true);
     try {
@@ -31,6 +34,7 @@ export function VoteCard({ postId, voteId, user, onToast }: VoteCardProps) {
     } catch (err) {
       if (reqId !== reqIdRef.current) return;
       setVote(null);
+      setUseOriginal(err instanceof Error && 'status' in err && err.status === 403);
       setError(err instanceof SyntaxError ? '站点未返回 JSON，请打开原帖检查验证状态' :
         err instanceof Error ? err.message : '网络请求失败');
     } finally {
@@ -49,18 +53,19 @@ export function VoteCard({ postId, voteId, user, onToast }: VoteCardProps) {
 
   const activeVote = vote && vote.id === voteId ? vote : null;
 
-  const native = useNativeVote(voteId, !loading && !activeVote);
+  const native = useNativeVote(voteId, !loading && !activeVote && !useOriginal);
   if (loading || !activeVote) {
     if (!loading) {
       return (
         <div class="ns-vote-card" role="status">
+          {useOriginal ? <NativeVoteFrame key={postId} postId={postId} voteId={voteId} /> :
           <div class="ns-vote-head">
             <div class="ns-vote-title">{native?.title || `投票 #${voteId}`}</div>
             {native && <ul>{native.options.map((text, i) => <li key={i}>{text}</li>)}</ul>}
             <div class="ns-vote-sub">{native ? '原帖预览，请在原站参与投票' : error}</div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <a class="ns-btn ns-btn-primary" href={`/post-${postId}-1?ns_native=1#0`}
+          </div>}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
+            <a class="ns-btn ns-btn-secondary" href={`/post-${postId}-1?ns_native=1#0`}
               target="_blank" rel="noopener noreferrer">查看原站投票</a>
             <button type="button" class="ns-btn ns-btn-secondary" onClick={() => void load()}>重试</button>
           </div>

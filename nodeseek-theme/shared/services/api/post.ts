@@ -33,6 +33,23 @@ export function extractVoteIdsFromHtml(html: string): number[] {
   return [...ids];
 }
 
+// Replace only standalone vote markers. Keep descriptive links and code examples.
+function removeVoteMarkers(html: string): string {
+  if (!/nsapp/i.test(html) || typeof document.createElement !== 'function') return html;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const marker = /^nsapp\\?:\/\/vote\/?\?id=[1-9]\d*$/i;
+  for (const link of template.content.querySelectorAll('a')) {
+    if (!link.closest('pre,code') && marker.test(link.textContent?.trim() || '')) link.remove();
+  }
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (!node.parentElement?.closest('pre,code,a') && marker.test(node.data.trim())) node.data = '';
+  }
+  return template.innerHTML;
+}
+
 export function parsePostDetailFromDoc(doc: Document, config: NsPageConfig | null): NsPostDetail | null {
   const pd = config?.postData;
   if (!pd) return null;
@@ -68,12 +85,11 @@ export function parsePostDetailFromDoc(doc: Document, config: NsPageConfig | nul
         roles: c.poster.roles,
       });
     }
+    const html = htmlByCommentId.get(c.commentId) ??
+      htmlByFloor.get(c.floorIndex) ?? renderBasicMarkdown(c.markdown || '');
     comments[i] = {
       ...c,
-      html:
-        htmlByCommentId.get(c.commentId) ??
-        htmlByFloor.get(c.floorIndex) ??
-        renderBasicMarkdown(c.markdown || ''),
+      html: c.floorIndex === 0 && seenVotes.size ? removeVoteMarkers(html) : html,
     };
   }
 

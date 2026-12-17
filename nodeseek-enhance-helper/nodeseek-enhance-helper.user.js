@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.9.4
+// @version      2.9.5
 // @description  NodeSeek论坛增强：自动签到 + 鸡腿统计 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -46,6 +46,9 @@
  */
 (function() {
     'use strict';
+
+    // 原站投票子页面只负责渲染投票，避免重复签到、监控和记录历史。
+    if (window.top !== window.self && new URLSearchParams(location.search).has('ns_poll')) return;
 
     // ==================== 模块：Config ====================
     const Config = {
@@ -888,7 +891,7 @@
             if (markTimeout) return;
             markTimeout = setTimeout(() => {
                 const visited = getVisitedPosts();
-                document.querySelectorAll('a[href*="/post-"]:not(.ns-visited-post, .wb-row-title, .tg-chat-title)').forEach(link => {
+                document.querySelectorAll('a[href*="/post-"]:not(.ns-visited-post, .wb-row-title, .tg-chat-title, .ns-vote-card a)').forEach(link => {
                     const postId = Util.extractPostId(link.getAttribute('href'));
                     if (postId && visited[postId]) link.classList.add('ns-visited-post');
                 });
@@ -4413,7 +4416,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.9.4' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.9.5' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

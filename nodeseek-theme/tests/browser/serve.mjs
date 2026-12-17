@@ -8,7 +8,7 @@ import preact from '@preact/preset-vite';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const outDir = await mkdtemp(join(tmpdir(), 'nodeseek-theme-regressions-'));
 const headers = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; frame-src 'none'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; frame-src 'self'",
 };
 
 // Test a fixed production build: development hot reload must not reset a run.
@@ -31,6 +31,16 @@ const server = await preview({
     name: 'fixture-profile-avatars',
     configurePreviewServer({ middlewares }) {
       middlewares.use((req, res, next) => {
+        if (req.url === '/post-101-1?ns_native=1&ns_poll=3757') {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.end(`<!doctype html><html><body><header>原站导航</header><article class="post-content">
+            <div class="vote-panel"><div class="embed-vote"><h2>原生投票</h2>
+            <input type="radio" name="vote-item" id="vote-item-3757-17019"><label class="vote-item-text">甲</label>
+            <input type="radio" name="vote-item" id="vote-item-3757-17020"><label class="vote-item-text">乙</label>
+            <input type="radio" name="vote-item" id="vote-item-3757-17021"><label class="vote-item-text">丙</label>
+            </div></div></article></body></html>`);
+          return;
+        }
         if (req.method !== 'GET' || !/^\/avatar\/90[12]\.png$/.test(req.url || '')) return next();
         res.setHeader('Content-Type', 'image/svg+xml');
         res.end('<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"><rect width="72" height="72" fill="#aad4ee"/></svg>');

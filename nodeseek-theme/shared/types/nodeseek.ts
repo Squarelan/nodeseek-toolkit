@@ -103,6 +103,7 @@ export interface NsCommentItem {
     editedDateFormated?: string;
     createdDateRel: string;
     editedDateRel?: string;
+    editedBy?: string;
   };
   markdown: string;
   html: string;
@@ -358,6 +359,10 @@ export type SpaceTab = 'discussions' | 'comments' | 'collections';
 export type AssetTab = 'progress' | 'credit' | 'stardust' | 'fans' | 'board';
 
 export interface NsUserBadgeInfo {
+  createdAt?: string;
+  joinDays?: number;
+  joinDateStr?: string | null;
+  hydrated?: boolean;
   uid: number;
   name?: string;
   rank: number;
@@ -421,6 +426,7 @@ export interface ThemeBaseSettings {
   nodeImageAutoFetchKey: boolean;
   nodeImageFormat: 'markdown' | 'direct';
   pollUnreadSeconds: number;
+  enabledThemeStickerGroups: string[];
 }
 
 /** Backwards-compatible alias used by apple-ui and shared services */
@@ -431,6 +437,46 @@ export interface StickerGroup {
   cn_text: string;
   is_video?: boolean;
   files: string[];
+}
+
+export interface ThemeOfficialStickerGroup {
+  /** Unique pack id, e.g. 'lulu18' */
+  id: string;
+  /** Display name shown in picker tabs and theme settings */
+  name: string;
+  /** Short description shown in settings */
+  description: string;
+  /** Relative asset folder inside repository, e.g. 'assets/stickers/lulu18' */
+  basePath: string;
+  /** Cover image filename used as pack thumbnail */
+  coverFile: string;
+  /** Ordered sticker filenames */
+  files: string[];
+  /** Optional per-file fast CDN / NodeImage URLs; falls back to repo GitHub raw + jsDelivr */
+  hostedUrls?: Record<string, string>;
+  /** Primary raw base URL (defaults to repo GitHub raw main) */
+  rawBase?: string;
+  /** Fallback CDN base URL (defaults to jsDelivr main) */
+  cdnBase?: string;
+}
+
+export interface CustomStickerItem {
+  id: string;
+  name: string;
+  url: string;
+  addedAt: number;
+  /** Optional custom group/category label (defaults to '默认') */
+  group?: string;
+  /** Optional SHA-256 hex digest of original image bytes for deduplication */
+  sha256?: string;
+  /** Original image MIME type (e.g. 'image/gif', 'image/png', 'image/webp') */
+  mimeType?: string;
+  /** Original image file size in bytes */
+  size?: number;
+  /** True when the original lossless image binary is cached in extension local backup vault */
+  hasLocalBackup?: boolean;
+  /** True when stored as a local Data URL (legacy/debug only) */
+  localOnly?: boolean;
 }
 
 export interface ToastMessage {

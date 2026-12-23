@@ -1,38 +1,32 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { MarkdownToolbar } from '@ns-shared/components/MarkdownToolbar';
+import { StickerPicker } from '@ns-shared/components/StickerPicker';
 import type { AppleUiSettings } from '@ns-shared/types/nodeseek';
-import {
-  STICKER_GROUPS,
-  renderBasicMarkdown,
-  stickerMarkdown,
-  stickerPreviewUrl,
-} from '@ns-shared/services/nodeseek-api';
+import { renderBasicMarkdown } from '@ns-shared/services/nodeseek-api';
 import { extractImagesFromDataTransfer, uploadToNodeImage } from '@ns-shared/services/nodeimage';
 import { clearDraft, loadDraft, saveDraft } from '@ns-shared/services/storage';
 import { IconClose, IconEye, IconImage, IconSend, IconSmile } from './Icons';
+import { applyComposerTarget, type ComposerTarget, type EditCommentSession } from '@ns-shared/utils/reply-composer';
 
-export interface ReplyTarget {
+export interface ReplyTarget extends ComposerTarget {
   postId: number;
-  mode: 'reply' | 'quote' | 'edit';
-  floorIndex: number;
-  commentId: number;
-  authorName: string;
-  snippet?: string;
-  initialMarkdown?: string;
 }
 
 interface ReplyComposerProps {
+  commentsPerPage?: number;
   postId: number;
   locked?: boolean;
   isLoggedIn: boolean;
   replyTarget: ReplyTarget | null;
   settings: AppleUiSettings;
   onClearTarget: () => void;
-  onSubmitComment: (content: string, editCommentId?: number) => Promise<boolean>;
+  onSubmitComment: (content: string, editCommentId?: number, editFloor?: number) => Promise<boolean>;
   onSaveNodeImageKey: (key: string) => void;
   onToast: (text: string, tone?: 'default' | 'success' | 'error' | 'warning') => void;
 }
 
 export function ReplyComposer({
+  commentsPerPage = 10,
   postId,
   locked,
   isLoggedIn,
@@ -47,7 +41,6 @@ export function ReplyComposer({
   const [content, setContent] = useState(() => loadDraft(draftKey));
   const [expanded, setExpanded] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
-  const [stickerGroupIdx, setStickerGroupIdx] = useState(0);
   const [showPreview, setShowPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -56,10 +49,10 @@ export function ReplyComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const focusTimerRef = useRef<number | null>(null);
   const normalDraftRef = useRef(content);
-  const editingRef = useRef(false);
+  const [editSession, setEditSession] = useState<EditCommentSession | null>(null);
   const contentRef = useRef(content);
   contentRef.current = content;
-  if (!editingRef.current && replyTarget?.mode !== 'edit') normalDraftRef.current = content;
+  if (!editSession && replyTarget?.mode !== 'edit') normalDraftRef.current = content;
   const contextRef = useRef({ postId, replyTarget, generation: 0 });
   const submittingRef = useRef(false);
   const uploadingRef = useRef(false);
@@ -80,28 +73,23 @@ export function ReplyComposer({
   useEffect(() => {
     setSubmitting(false);
     setUploading(false);
-    if (editingRef.current && replyTarget?.mode !== 'edit') {
-      editingRef.current = false;
-      setContent(normalDraftRef.current);
-    }
-    if (!replyTarget) return;
-    setExpanded(true);
-    if (replyTarget.mode === 'edit') {
-      if (!editingRef.current) {
-        normalDraftRef.current = content;
-        saveDraft(draftKey, content);
+    if (!replyTarget) {
+      if (editSession) {
+        setEditSession(null);
+        setContent(normalDraftRef.current);
       }
-      editingRef.current = true;
-      setContent(replyTarget.initialMarkdown || '');
-    } else if (replyTarget.mode === 'quote') {
-      const prefix = `> @${replyTarget.authorName} [#${replyTarget.floorIndex}](https://www.nodeseek.com/post-${postId}-${replyTarget.floorIndex === 0 ? 1 : Math.floor((replyTarget.floorIndex - 1) / 10) + 1}#${replyTarget.floorIndex})\n> ${(replyTarget.snippet || '').replace(/\n/g, '\n> ')}\n\n`;
-      setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${prefix}` : prefix));
-    } else {
-      const mention = `@${replyTarget.authorName} #${replyTarget.floorIndex} `;
-      setContent((prev) => {
-        if (prev.startsWith(mention)) return prev;
-        return prev.trim() ? `${mention}\n${prev}` : mention;
-      });
+      return;
+    }
+    setExpanded(true);
+    if (replyTarget.mode === 'edit' && !editSession) {
+      normalDraftRef.current = content;
+      saveDraft(draftKey, content);
+    }
+    const applied = applyComposerTarget({ content, editSession }, replyTarget, postId, commentsPerPage);
+    setEditSession(applied.editSession);
+    setContent(applied.content);
+    if (applied.insertedIntoEditLabel && applied.editSession) {
+      onToast(`正在编辑 #${applied.editSession.floorIndex} 楼 · ${applied.insertedIntoEditLabel}`);
     }
     const t = window.setTimeout(() => {
       const ta = textareaRef.current;
@@ -115,10 +103,10 @@ export function ReplyComposer({
 
   // Persist draft (not during edit mode)
   useEffect(() => {
-    if (replyTarget?.mode === 'edit') return;
+    if (editSession || replyTarget?.mode === 'edit') return;
     const t = setTimeout(() => saveDraft(draftKey, normalDraftRef.current), 350);
     return () => clearTimeout(t);
-  }, [content, draftKey, replyTarget?.mode]);
+  }, [content, draftKey, replyTarget?.mode, editSession]);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -193,6 +181,8 @@ export function ReplyComposer({
   };
 
   const handleSend = async () => {
+    // An edit selection may render before its effect has populated the editor.
+    if (replyTarget?.mode === 'edit' && editSession?.commentId !== replyTarget.commentId) return;
     const trimmed = content.trim();
     if (!trimmed || submittingRef.current || uploadingRef.current || locked || !isLoggedIn) return;
     const generation = contextRef.current.generation;
@@ -201,12 +191,13 @@ export function ReplyComposer({
     try {
       const ok = await onSubmitComment(
         trimmed,
-        replyTarget?.mode === 'edit' ? replyTarget.commentId : undefined
+        editSession?.commentId,
+        editSession?.floorIndex
       );
       if (generation !== contextRef.current.generation) return;
       if (ok) {
         if (contentRef.current !== content) return;
-        if (replyTarget?.mode === 'edit') {
+        if (editSession) {
           setContent(normalDraftRef.current);
         } else {
           normalDraftRef.current = '';
@@ -255,8 +246,6 @@ export function ReplyComposer({
     );
   }
 
-  const activeStickerGroup = STICKER_GROUPS[stickerGroupIdx] || STICKER_GROUPS[0];
-
   return (
     <div
       class="ns-composer-dock"
@@ -266,8 +255,8 @@ export function ReplyComposer({
       {replyTarget && (
         <div class="ns-composer-reply-bar">
           <span>
-            {replyTarget.mode === 'edit'
-              ? `正在编辑 #${replyTarget.floorIndex} 楼`
+            {editSession
+              ? `正在编辑 #${editSession.floorIndex} 楼`
               : replyTarget.mode === 'quote'
                 ? `引用回复 @${replyTarget.authorName} (#${replyTarget.floorIndex})`
                 : `回复 @${replyTarget.authorName} (#${replyTarget.floorIndex})`}
@@ -277,7 +266,7 @@ export function ReplyComposer({
             class="ns-icon-btn"
             style={{ width: '22px', height: '22px', color: 'inherit' }}
             onClick={() => {
-              if (replyTarget.mode === 'edit') setContent(normalDraftRef.current);
+              if (editSession) setContent(normalDraftRef.current);
               onClearTarget();
             }}
             aria-label="取消回复对象"
@@ -353,7 +342,7 @@ export function ReplyComposer({
                   color: showStickers ? 'var(--ns-accent)' : undefined,
                   background: showStickers ? 'var(--ns-accent-soft)' : undefined,
                 }}
-                title="官方表情包"
+                title="选择表情"
                 onClick={() => setShowStickers((v) => !v)}
               >
                 <IconSmile size={16} />
@@ -374,6 +363,8 @@ export function ReplyComposer({
                 <IconEye size={16} />
               </button>
 
+              <MarkdownToolbar onInsert={insertAtCursor} disabled={submitting || uploading} />
+
               {uploading && (
                 <span style={{ fontSize: '12px', color: 'var(--ns-accent)', marginLeft: '4px' }}>
                   正在上传至 NodeImage…
@@ -390,7 +381,7 @@ export function ReplyComposer({
                 onClick={() => void handleSend()}
               >
                 <IconSend size={13} />
-                <span>{submitting ? '发送中…' : replyTarget?.mode === 'edit' ? '保存修改' : '发送'}</span>
+                <span>{submitting ? '发送中…' : editSession ? '保存修改' : '发送'}</span>
               </button>
             </div>
           </div>
@@ -399,57 +390,15 @@ export function ReplyComposer({
       </div>
 
       {showStickers && (
-        <div class="ns-sticker-panel" role="dialog" aria-label="官方表情包">
-          <div class="ns-sticker-head">
-            <span class="ns-sticker-title">官方表情包</span>
-            <button
-              type="button"
-              class="ns-sticker-close"
-              onClick={() => setShowStickers(false)}
-              aria-label="关闭表情面板"
-            >
-              <IconClose size={13} />
-            </button>
-          </div>
-          <div class="ns-sticker-body">
-            <div class="ns-sticker-tabs" role="tablist" aria-label="表情分类">
-              {STICKER_GROUPS.map((g, idx) => (
-                <button
-                  key={g.group}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === stickerGroupIdx}
-                  class={`ns-sticker-tab${idx === stickerGroupIdx ? ' is-active' : ''}`}
-                  title={g.cn_text}
-                  onClick={() => setStickerGroupIdx(idx)}
-                >
-                  {g.cn_text.slice(0, 2)}
-                </button>
-              ))}
-            </div>
-            <div class="ns-sticker-grid">
-              {activeStickerGroup.files.map((file) => {
-                const url = stickerPreviewUrl(activeStickerGroup.group, file, activeStickerGroup.is_video);
-                const md = stickerMarkdown(activeStickerGroup.group, file);
-                return (
-                  <button
-                    key={file}
-                    type="button"
-                    class="ns-sticker-cell"
-                    title={md}
-                    onClick={() => insertAtCursor(` ${md} `)}
-                  >
-                    {activeStickerGroup.is_video ? (
-                      <video src={url} muted loop playsInline width={44} height={44} />
-                    ) : (
-                      <img src={url} alt={md} loading="lazy" decoding="async" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <StickerPicker
+          settings={settings}
+          variant="popover"
+          popoverAlign="right"
+          onSelect={(md) => insertAtCursor(md)}
+          onSaveNodeImageKey={onSaveNodeImageKey}
+          onToast={onToast}
+          onClose={() => setShowStickers(false)}
+        />
       )}
     </div>
   );

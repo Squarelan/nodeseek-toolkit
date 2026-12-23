@@ -8,6 +8,7 @@ import {
   fetchJson,
   generateCsrfToken,
   getActiveRequestCount,
+  isGlobalRateLimited,
   invalidateCache,
   parseIntSafe,
 } from './client';
@@ -161,7 +162,7 @@ const prefetchInFlight = new Set<number>();
 export function prefetchPostPage(postId: number): void {
   if (!postId || prefetchInFlight.has(postId)) return;
   if (peekCachedPostPage(postId, 1)) return;
-  if (getActiveRequestCount() >= 2) return;
+  if (isGlobalRateLimited() || getActiveRequestCount() >= 2) return;
   prefetchInFlight.add(postId);
   void fetchPostPage(postId, 1, false)
     .catch(() => {})

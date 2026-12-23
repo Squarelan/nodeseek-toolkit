@@ -1,3 +1,4 @@
+import { hasEditedTime, formatEditedText, formatEditedTooltip } from '@ns-shared/services/api/format';
 import { createPortal } from 'preact/compat';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type {
@@ -984,7 +985,7 @@ export function TgChatCanvas({
       onToast(e instanceof Error ? e.message : '置顶失败', 'error');
     }
   }, [user, onToast, post, onUpdateUser]);
-  const handleSubmitComment = async (content: string, editCommentId?: number): Promise<boolean> => {
+  const handleSubmitComment = async (content: string, editCommentId?: number, editFloor?: number): Promise<boolean> => {
     let expectedReq = reqIdRef.current;
     const isCurrent = () => expectedReq === reqIdRef.current && currentPostIdRef.current === postId;
     try {
@@ -993,7 +994,8 @@ export function TgChatCanvas({
         if (!isCurrent()) return false;
         if (res.success) {
           onToast('评论修改成功', 'success');
-          await loadPost(postId, maxLoadedPage, true);
+          const page = editFloor ? Math.ceil(editFloor / Math.max(1, activePost?.commentsPerPage || 10)) : maxLoadedPage;
+          await loadPost(postId, page, true);
           return true;
         }
         onToast(res.message || '修改失败', 'error');
@@ -1692,6 +1694,7 @@ export function TgChatCanvas({
                             <span class="tg-op-tag">楼主</span>
                             <UserInlineBadges
                               uid={opComment.poster.uid}
+                              userName={opComment.poster.name}
                               fallbackRoles={opComment.poster.roles}
                               extendedLevelEnabled={settings.extendedLevelEnabled}
                             />
@@ -1700,8 +1703,8 @@ export function TgChatCanvas({
                             <span title={opComment.time.createdDateFormated}>
                               {formatRelativeTime(opComment.time.createdDate, opComment.time.createdDateRel)}
                             </span>
-                            {opComment.time.editedDate && (
-                              <span title={`编辑于 ${opComment.time.editedDateFormated}`}>· 已编辑</span>
+                            {hasEditedTime(opComment.time) && (
+                              <span title={formatEditedTooltip(opComment.time)}>· {formatEditedText(opComment.time)}</span>
                             )}
                           </div>
                         </div>
@@ -1963,6 +1966,7 @@ export function TgChatCanvas({
       {/* Docked Telegram Bottom Reply Composer */}
       <div class="tg-composer-wrap">
         <ReplyComposer
+          commentsPerPage={activePost?.commentsPerPage}
           key={postId}
           postId={postId}
           locked={Boolean(activePost?.locked)}

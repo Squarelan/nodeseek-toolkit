@@ -1290,8 +1290,8 @@
 }
 
 #ns-tg-root .tg-unread-pill.is-muted {
-  background: var(--tg-badge-muted);
-  color: #ffffff;
+  background: #e2e6ea;
+  color: #475569;
 }
 
 #ns-tg-root[data-theme="dark"] .tg-unread-pill.is-muted {
@@ -2712,5 +2712,34 @@
 
   #ns-tg-root .tg-bubble {
     max-width: calc(100% - 40px);
+  }
+}
+
+/* ── Phone: keep the chat header inside the viewport ───────────────────────── */
+@media (max-width: 640px) {
+  #ns-tg-root .tg-chat-header {
+    padding: 0 6px;
+    gap: 4px;
+    overflow: hidden;
+  }
+  #ns-tg-root .tg-chat-hdr-left {
+    flex: 1 1 0;
+    gap: 2px;
+  }
+  #ns-tg-root .tg-hdr-peer {
+    gap: 8px;
+    padding: 4px 2px;
+  }
+  /* Secondary actions are available elsewhere / meaningless on phones */
+  #ns-tg-root .tg-chat-hdr-right [aria-label="上一篇"],
+  #ns-tg-root .tg-chat-hdr-right [aria-label="下一篇"],
+  #ns-tg-root .tg-chat-hdr-right [aria-label="切换壁纸"],
+  #ns-tg-root .tg-chat-hdr-right [aria-label="切换专注全屏"],
+  #ns-tg-root .tg-chat-hdr-right [aria-label="在新标签打开"] {
+    display: none;
+  }
+  #ns-tg-root .tg-chat-hdr-right {
+    gap: 0;
+    flex-shrink: 0;
   }
 }

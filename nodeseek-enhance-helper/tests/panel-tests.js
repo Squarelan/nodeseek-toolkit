@@ -920,6 +920,54 @@ document.querySelector('#run').addEventListener('click', async () => {
         assert(requests === 3 && page.GM_getValue('ledger_ns_72')?.initialSyncDone, '恢复后未正确保存');
     });
 
+    await test('鸡腿统计历史手动标记、个人分布和按需众包相互隔离', async () => {
+        const { page } = await fixture({ visible: 'true', theme: 'modern-board' });
+        const doc = page.document;
+        page.__config__ = { user: { member_id: 567 } };
+        const calls = [];
+        page.GM_xmlhttpRequest = options => {
+            calls.push(options);
+            options.onload({ status: 200, responseText: JSON.stringify({ ok: true, totalRandomDays: 50, overallMean: 5.125, contributorsCount: 8 }) });
+        };
+        page.fetch = async () => page.Response.json({ total: 2, data: [
+            [5, 123, '签到', '2026-02-05T10:00:00Z'], [9, 118, '签到', '2026-02-04T10:00:00Z'],
+        ] });
+        const click = selector => doc.querySelector(selector).click();
+        click('[data-open]');
+        await until(() => doc.querySelector('dialog[open]'), '缺少统计弹窗');
+        click('[data-tab="history"]');
+        const field = doc.querySelector('[data-fixed-day]');
+        field.value = 'fixed';
+        field.dispatchEvent(new page.Event('change', { bubbles: true }));
+        click('[data-action="resync"]');
+        await until(() => !doc.querySelector('[data-action="resync"]').disabled, '同步未完成');
+        assert(doc.querySelector('[data-fixed-day]').value === 'fixed', '同步覆盖了手动标记');
+        click('[data-tab="insights"]');
+        assert(doc.querySelector('.ns-ss-insights').textContent.includes('日均 9.00'), '固定日期影响随机均值');
+        assert(doc.querySelectorAll('.ns-ss-distribution progress').length === 11, '缺少收益分布');
+        click('[data-tab="crowd"]');
+        assert(doc.querySelector('[data-crowd="GET"]').disabled && calls.length === 0, '未授权时产生众包请求');
+        click('[data-crowd-enable]');
+        assert(calls.length === 0, '打开开关即上传了记录');
+        click('[data-crowd="GET"]');
+        await until(() => doc.querySelector('[data-crowd-status]').textContent.includes('5.125'), '读取众包统计失败');
+        assert(calls.length === 1 && !calls[0].data && calls[0].anonymous && !calls[0].headers['X-Install-Secret'], '读取时发送了个人信息');
+        page.confirm = () => false;
+        click('[data-crowd="POST"]');
+        assert(calls.length === 1, '取消上传仍发送请求');
+        page.confirm = () => true;
+        click('[data-crowd="POST"]');
+        await until(() => calls.length === 2, '确认后未请求模拟服务');
+        const payload = JSON.parse(calls[1].data);
+        assert(calls[1].method === 'POST' && payload.accountKey.length === 64 && payload.records[0].manualFixed, '上传缺少固定标记');
+        assert(Object.keys(payload.records[0]).sort().join() === 'day,gain,manualFixed' && !('uid' in payload), '上传多余字段');
+        assert(!page.GM_getValue('ledger_ns_567').crowdSecret, '安装凭据不应写入账簿备份');
+        click('[data-crowd="DELETE"]');
+        await until(() => !doc.querySelector('[data-crowd-enable]').checked, '删除后应停止共享');
+        assert(calls[2].method === 'DELETE' && calls[2].headers['X-Install-Secret'] === calls[1].headers['X-Install-Secret'], '删除未使用原安装凭据');
+        assert(page.GM_getValue('ledger_ns_567').records['2026-02-05'].manualFixed, '删除云端数据影响本地');
+    });
+
     await test('鸡腿统计按需同步、跨页去重、预览及账号隔离', async () => {
         const { page, session } = await fixture({ visible: 'true', mode: 'dark' });
         const doc = page.document;

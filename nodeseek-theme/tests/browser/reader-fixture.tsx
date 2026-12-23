@@ -106,6 +106,10 @@ window.fetch = async (input, init) => {
     const floorHtml = helperMode ? config.postData.comments.map(c => `<div class="content-item" id="${c.floorIndex}" data-comment-id="${c.commentId}"><div class="info-author"><a href="/space/${c.poster.uid}">${c.poster.name}</a></div><article class="post-content">${c.html}</article></div>`).join('') : '';
     return new Response(`<script id="temp-script" type="text/plain">${encoded}</script>${floorHtml}`, { headers: { 'Content-Type': 'text/html' } });
   }
+  if (helperMode && url.pathname === '/api/admin/ruling/page-1') {
+    if (url.searchParams.get('search') !== '离线回复者') throw new Error('管理记录用户名不符');
+    return Response.json({ success: true, data: [], total: 0 });
+  }
   if (url.pathname === '/api/statistics/collection') {
     record('收藏请求已延迟；切到帖子 B 后点击「返回延迟收藏响应」。');
     return new Promise(resolve => pendingCollections.push(() => resolve(Response.json({ success: true, postCollectionCount: 1 }))));
@@ -203,7 +207,7 @@ function Fixture() {
     onOpenAssets={noop} onSelectCategory={noop} onToggleMobileMenu={noop} onOpenDrawer={noop} onChangeInboxTab={noop}
     onSelectDmPeer={noop} onRefreshUnread={noop} onDecrementUnread={noop} onClearChannelUnread={noop}
     onSearchPosts={noop} onOpenNewPost={noop} onToast={record} /> : null;
-  return <div id={rootId} class={helperMode ? activeStage : undefined} data-theme={mode} data-reader-post={space ? undefined : selected.id}>
+  return <div id={rootId} data-ns-theme-root="" class={helperMode ? activeStage : undefined} data-theme={mode} data-reader-post={space ? undefined : selected.id}>
     {theme === 'apple-ui' ? reader : <main class={theme === 'tg' ? 'tg-stage-pane' : 'wb-stage-pane'} style={{ marginLeft: helperMode || focused ? 0 : '420px', minHeight: '100vh' }}>{reader}</main>}
     {list}
     {SpaceSheet && <SpaceSheet uid={space?.uid ?? null} initialTab={space?.tab} me={user} extendedLevelEnabled={settings.extendedLevelEnabled}
@@ -336,6 +340,39 @@ async function runHelperRegressions(test: RunTest) {
     await openPost(202);
     assert(!root.querySelector('.ns-vote-card'), '普通帖子出现投票入口');
     await openPost(101);
+  });
+
+  await test('管理记录按需加载、关闭后重开复用缓存', async () => {
+    await openPost(101);
+    const calls = () => requests.filter(r => r.includes('/api/admin/ruling/')).length;
+    const before = calls();
+    const trigger = element('[data-floor="1"] .ns-ruling-trigger-btn');
+    for (let i = 0; i < 2; i++) {
+      trigger.click();
+      await until(() => document.querySelector('.ns-rm-clean'), '管理记录空态未显示');
+      element('.ns-rm-close').click();
+      assert(!document.querySelector('.ns-rm-bg'), '管理记录关闭失败');
+    }
+    assert(calls() - before <= 1 && calls() > 0, '管理记录重复请求');
+  });
+
+  await test('Markdown 工具和表情保留已有文字，选中后关闭面板', async () => {
+    await openPost(101);
+    const editor = element<HTMLTextAreaElement>('.ns-composer-textarea');
+    const previous = editor.value;
+    try {
+      editor.focus();
+      writeDraft(editor, '测试草稿');
+      await until(() => document.querySelector('.ns-md-tool'), '聚焦后缺少 Markdown 工具栏');
+      editor.setSelectionRange(4, 4);
+      element('.ns-md-tool[title="插入加粗"]').click();
+      await until(() => editor.value.includes('测试草稿**加粗文字**'), '加粗未插入');
+      element('[title="选择表情"]').click();
+      await until(() => document.querySelector('.ns-spk-cell'), '表情面板未加载');
+      element('.ns-spk-cell').click();
+      await until(() => !document.querySelector('.ns-spk-cell') && editor.value.length > 12, '插入后未关闭表情面板');
+      assert(editor.value.includes('测试草稿**加粗文字**'), '插入表情覆盖了草稿');
+    } finally { writeDraft(editor, previous); }
   });
 
   await test('返回列表同步其他标签页的已读记录，新增回复及热门榜不取消灰色', async () => {

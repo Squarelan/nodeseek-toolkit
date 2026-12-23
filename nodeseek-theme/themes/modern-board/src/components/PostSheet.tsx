@@ -1,3 +1,4 @@
+import { hasEditedTime, formatEditedText, formatEditedTooltip } from '@ns-shared/services/api/format';
 import { createPortal } from 'preact/compat';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type {
@@ -1060,7 +1061,7 @@ export function PostSheet({
     }
   };
 
-  const handleSubmitComment = async (content: string, editCommentId?: number): Promise<boolean> => {
+  const handleSubmitComment = async (content: string, editCommentId?: number, editFloor?: number): Promise<boolean> => {
     if (!postId) return false;
     let expectedReq = reqIdRef.current;
     const isCurrent = () => expectedReq === reqIdRef.current && currentPostIdRef.current === postId;
@@ -1070,7 +1071,8 @@ export function PostSheet({
         if (!isCurrent()) return false;
         if (res.success) {
           onToast('评论修改成功', 'success');
-          await loadPost(postId, maxLoadedPage, true);
+          const page = editFloor ? Math.ceil(editFloor / Math.max(1, activePost?.commentsPerPage || 10)) : maxLoadedPage;
+          await loadPost(postId, page, true);
           return true;
         }
         onToast(res.message || '修改失败', 'error');
@@ -1714,6 +1716,7 @@ export function PostSheet({
                           <span class="ns-role-tag">楼主</span>
                           <UserInlineBadges
                             uid={opComment.poster.uid}
+                            userName={opComment.poster.name}
                             fallbackRoles={opComment.poster.roles}
                             extendedLevelEnabled={settings.extendedLevelEnabled}
                           />
@@ -1722,8 +1725,8 @@ export function PostSheet({
                           <span title={opComment.time.createdDateFormated}>
                             {formatRelativeTime(opComment.time.createdDate, opComment.time.createdDateRel)}
                           </span>
-                          {opComment.time.editedDate && (
-                            <span title={`编辑于 ${opComment.time.editedDateFormated}`}>已编辑</span>
+                          {hasEditedTime(opComment.time) && (
+                            <span title={formatEditedTooltip(opComment.time)}>{formatEditedText(opComment.time)}</span>
                           )}
                           <span>{activePost.categoryWord}</span>
                           <span>{activePost.views} 浏览</span>
@@ -1950,6 +1953,7 @@ export function PostSheet({
                           {c.poster.isOp && <span class="ns-role-tag">楼主</span>}
                           <UserInlineBadges
                             uid={c.poster.uid}
+                            userName={c.poster.name}
                             fallbackRoles={c.poster.roles}
                             extendedLevelEnabled={settings.extendedLevelEnabled}
                             compact
@@ -1961,6 +1965,7 @@ export function PostSheet({
                             title={formatExactTime(c.time.createdDate)}
                           >
                             {formatRelativeTime(c.time.createdDate, c.time.createdDateRel)}
+                            {hasEditedTime(c.time) && <span title={formatEditedTooltip(c.time)}> · {formatEditedText(c.time)}</span>}
                           </span>
                         </div>
 
@@ -2144,6 +2149,7 @@ export function PostSheet({
         {/* Docked Elastic Bottom Composer */}
         {postId && (
           <ReplyComposer
+            commentsPerPage={activePost?.commentsPerPage}
             key={postId}
             postId={postId}
             locked={Boolean(activePost?.locked)}

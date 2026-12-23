@@ -8,9 +8,42 @@ const moduleStart = source.indexOf('    const SigninStats = (() => {');
 const start = source.indexOf('const COPY_STYLES =', moduleStart);
 const end = source.indexOf('// ===== End pure helpers =====', start);
 assert.ok(moduleStart >= 0 && start > moduleStart && end > start, '找不到签到统计模块的纯函数');
-const { parseCreditRow, computeStats, formatCopy } = vm.runInNewContext(
-    source.slice(start, end) + '\n;({ parseCreditRow, computeStats, formatCopy })'
+const { parseCreditRow, computeStats, formatCopy, computeFunStats, detectFixedFiveDays } = vm.runInNewContext(
+    source.slice(start, end) + '\n;({ parseCreditRow, computeStats, formatCopy, computeFunStats, detectFixedFiveDays })'
 );
+
+test('连续 8 次领取 5 才自动排除，手工标记优先，累计不变', () => {
+    const records = ledger(5, 5, 5, 5, 5, 5, 5, 5, 10, 5, 5).list;
+    assert.equal(detectFixedFiveDays(records).size, 8);
+    assert.equal(detectFixedFiveDays(ledger(5, 5, 5, 5, 5, 5, 5).list).size, 0);
+    records.at(-1).manualFixed = false;
+    records[0].manualFixed = true;
+    const fixed = detectFixedFiveDays(records);
+    assert.equal(fixed.has(records.at(-1).day), false);
+    assert.equal(fixed.has(records[0].day), true);
+    const fun = computeFunStats(records);
+    assert.equal(fun.randomDays, 3);
+    assert.equal(fun.randomMean, 20 / 3);
+    assert.equal(fun.histogram[5], 2);
+    assert.equal(computeStats(records).actualTotal, 60);
+});
+
+test('爆率分布及近期收益只计算随机记录，连签按自然日统计', () => {
+    const rows = ledger(2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 3, 4, 6, 7, 8, 5).list;
+    rows[0].manualFixed = true;
+    const stats = computeFunStats(rows);
+    assert.equal(stats.histogram['11+'], 2);
+    assert.equal(stats.histogram['5'], 0);
+    assert.equal(stats.last7, (11 + 12 + 3 + 4 + 6 + 7 + 8) / 7);
+    assert.equal(stats.recent.length, 14);
+    assert.equal(stats.recent.at(-1).day, rows[0].day);
+    assert.equal(stats.longest, 16);
+    assert.equal(stats.longestWins, 7);
+    rows.splice(4, 1);
+    assert.equal(computeFunStats(rows).longest, 11);
+    assert.equal(computeFunStats([]).last7, null);
+    assert.equal(computeFunStats(ledger(...Array(8).fill(5)).list).randomMean, null);
+});
 
 test('账簿兼容数组与对象，按北京时间跨年切日，奖励和余额分开计算', () => {
     const before = parseCreditRow(['7', 120, ' 每日签到 ', '2026-12-31T15:59:59Z']);

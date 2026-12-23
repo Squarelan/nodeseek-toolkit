@@ -1,6 +1,6 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.9.6-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.10.0-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 鸡腿统计 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**。适配读取主题已有标记，主题另行维护本仓库的局部缺陷修复。
@@ -32,7 +32,13 @@
 - 首次同步成功后自动更新，可在卡片中关闭。打开「统计与设置」查看历史明细、切换四种文案或自定义模板，也可开启每日提示、悬浮球和原站顶栏按钮。
 - 账簿按账号保存在本地，独立于面板配置备份。可从统计设置导入、导出 JSON，或重新全量同步。原版用户请先导出 JSON，停用独立版并刷新，再从这里导入。不要同时运行两个版本。
 
-本模块基于 [ftmihu / NodeSeek 签到鸡腿统计助手](https://greasyfork.org/zh-CN/scripts/610711) v1.2.0（MIT）改编，仅随助手在 NodeSeek 运行，不扩展到 DeepFlood。
+#### 鸡腿统计与众包
+
+打开「个人统计」查看收益分布、近期趋势和签到习惯。连续 8 次领取 5 鸡腿会被推测为固定领取，可能误判。可在「历史明细」逐日修正。标记用于区分随机收益，不改变账簿实得总额。
+
+「众包」默认关闭。脚本新增 `GM_xmlhttpRequest` 权限，仅允许连接 `nodeseek-signin-stats.ftmihu.workers.dev`。开启开关后仍需手动选择读取、上传或删除。读取大盘不会上传账簿，上传和删除需再次确认。上传包含站点、账号编号哈希、签到日期、收益和手动固定标记。服务方可关联同一账号，也会接收网络地址和更新凭据。关闭开关不会删除云端数据，删除前请保留本机脚本存储，凭据不随 JSON 备份导出。
+
+本模块基于 [ftmihu / NodeSeek 签到鸡腿统计助手](https://greasyfork.org/zh-CN/scripts/610711) v1.4.1（MIT）改编，仅随助手在 NodeSeek 运行，不扩展到 DeepFlood。
 
 ---
 
@@ -45,7 +51,7 @@
 | 🍎 [Apple UI 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | v1.6.5 | Apple 质感：陶瓷白 / 深曜石、毛玻璃顶栏、悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
 | 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.0.11 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.1.7 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
-| 🧩 增强助手（本脚本） | v2.9.6 | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩 增强助手（本脚本） | v2.10.0 | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个主题三选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -116,6 +122,10 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.10.0
+
+- 合并鸡腿统计 1.4.1 的个人统计、收益分布、近期趋势和固定领取识别。众包默认关闭，需手动启用和操作。
 
 ### v2.9.6
 

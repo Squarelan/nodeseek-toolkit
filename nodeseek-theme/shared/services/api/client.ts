@@ -10,8 +10,41 @@ export function generateCsrfToken(len = 16): string {
   return out;
 }
 
-const MAX_CONCURRENCY = 4;
+const MAX_CONCURRENCY = 2;
 let activeRequests = 0;
+
+/* ── Global Rate-Limit Shield (shared by fetchDoc / fetchJson / user-badges) ─ */
+let globalRateLimitUntil = 0;
+
+export function notifyGlobalRateLimit(cooldownMs = 15_000): void {
+  const safeMs = Math.max(3_000, Math.min(120_000, cooldownMs));
+  const until = Date.now() + safeMs;
+  if (until > globalRateLimitUntil) {
+    globalRateLimitUntil = until;
+  }
+}
+
+export function getGlobalRateLimitRemainingMs(): number {
+  return Math.max(0, globalRateLimitUntil - Date.now());
+}
+
+export function isGlobalRateLimited(): boolean {
+  return Date.now() < globalRateLimitUntil;
+}
+
+function parseRetryAfterMs(headerVal: string | null): number | null {
+  if (!headerVal) return null;
+  const secs = Number(headerVal.trim());
+  if (Number.isFinite(secs) && secs > 0) {
+    return Math.min(90_000, Math.round(secs * 1000));
+  }
+  const ts = Date.parse(headerVal);
+  if (Number.isFinite(ts)) {
+    const delta = ts - Date.now();
+    if (delta > 0) return Math.min(90_000, delta);
+  }
+  return null;
+}
 
 interface QueuedTask {
   run: () => void;
@@ -292,6 +325,9 @@ function b64DecodeUnicode(str: string): string {
   );
 }
 
+let earlyCapturedConfig: NsPageConfig | null = null;
+let earlyCaptureInstalled = false;
+
 export function extractConfigFromDoc(doc: Document): NsPageConfig | null {
   const el = doc.getElementById('temp-script');
   if (!el || !el.textContent) return null;
@@ -303,9 +339,47 @@ export function extractConfigFromDoc(doc: Document): NsPageConfig | null {
 }
 
 /**
+ * Captures `#temp-script` at `document-start` BEFORE NodeSeek's own inline
+ * script parses and removes it from DOM. Essential for mobile/tablet userscript
+ * managers (Safari Userscripts / Stay / Via / etc.) where `unsafeWindow` is
+ * unavailable or sandbox-isolated.
+ */
+export function installEarlyConfigCapture(): void {
+  if (earlyCaptureInstalled || typeof document === 'undefined') return;
+  earlyCaptureInstalled = true;
+
+  const tryCapture = (): boolean => {
+    const parsed = extractConfigFromDoc(document);
+    if (parsed) {
+      earlyCapturedConfig = parsed;
+      return true;
+    }
+    return false;
+  };
+
+  if (tryCapture()) return;
+
+  try {
+    const mo = new MutationObserver(() => {
+      if (tryCapture()) mo.disconnect();
+    });
+    mo.observe(document, { childList: true, subtree: true });
+    const stop = () => {
+      tryCapture();
+      mo.disconnect();
+    };
+    document.addEventListener('DOMContentLoaded', stop, { once: true });
+    window.addEventListener('load', stop, { once: true });
+  } catch {
+    // ignore
+  }
+}
+
+/**
  * Sandbox-safe runtime page config reader.
  * In Tampermonkey / Violentmonkey / ScriptCat with @grant, `window.__config__` is isolated
- * from the page global; reading `unsafeWindow.__config__` + `#temp-script` avoids losing login state.
+ * from the page global; reading `unsafeWindow.__config__` + `#temp-script` (including early
+ * document-start capture) avoids losing login state on both desktop and mobile managers.
  */
 export function getRuntimePageConfig(): NsPageConfig {
   let fromUnsafe: NsPageConfig | undefined;
@@ -327,8 +401,11 @@ export function getRuntimePageConfig(): NsPageConfig {
   }
 
   const fromTemp = extractConfigFromDoc(document) || undefined;
-  if (!fromTemp && !fromWindow && !fromUnsafe) return {};
+  if (fromTemp) earlyCapturedConfig = fromTemp;
+  const fromEarly = earlyCapturedConfig || undefined;
+  if (!fromEarly && !fromTemp && !fromWindow && !fromUnsafe) return {};
   return {
+    ...(fromEarly || {}),
     ...(fromTemp || {}),
     ...(fromWindow || {}),
     ...(fromUnsafe || {}),
@@ -379,13 +456,20 @@ export async function fetchDoc(
   signal?: AbortSignal
 ): Promise<{ doc: Document; config: NsPageConfig | null; finalUrl: string }> {
   return withConcurrency(async () => {
+    const acceptHeader = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
     let res = await fetch(url, {
       credentials: 'same-origin',
-      headers: { Accept: 'text/html,application/xhtml+xml' },
+      headers: { Accept: acceptHeader },
       signal,
     });
     // Graceful automatic retry on transient HTTP 429 rate-limit (e.g. /search cooldown)
     if (res.status === 429 && !signal?.aborted) {
+      const retryMs = parseRetryAfterMs(res.headers?.get('Retry-After') ?? null) ?? 2_200;
+      notifyGlobalRateLimit(Math.max(15_000, retryMs));
+      // Do not retry early when a server requests a longer cooldown.
+      if (retryMs > 4_000) {
+        throw Object.assign(new Error(`请求过于频繁，请在 ${Math.ceil(retryMs / 1000)} 秒后重试`), { status: 429 });
+      }
       await new Promise<void>((resolve, reject) => {
         const onAbort = () => {
           window.clearTimeout(timer);
@@ -394,39 +478,47 @@ export async function fetchDoc(
         const timer = window.setTimeout(() => {
           signal?.removeEventListener('abort', onAbort);
           resolve();
-        }, 1400);
+        }, retryMs);
         signal?.addEventListener('abort', onAbort, { once: true });
       });
       res = await fetch(url, {
         credentials: 'same-origin',
-        headers: { Accept: 'text/html,application/xhtml+xml' },
+        headers: { Accept: acceptHeader },
         signal,
       });
     }
     if (res.status === 429) {
-      throw new Error('请求过于频繁，请稍候 2 秒后点击重试');
+      notifyGlobalRateLimit(30_000);
+      throw Object.assign(new Error('请求过于频繁，请稍候片刻后点击重试'), { status: res.status });
     }
     if (res.status === 403 || res.status === 503) {
-      throw new Error('CF_CHALLENGE');
+      notifyGlobalRateLimit(30_000);
+      throw Object.assign(new Error('CF_CHALLENGE'), { status: res.status });
     }
     if (!res.ok) {
       if (res.status === 404) {
         const errHtml = await res.text().catch(() => '');
         if (errHtml.includes('设为私有') || errHtml.includes('没有阅读权限')) {
-          throw new Error('本帖已被作者设为私有，您没有阅读权限');
+          throw Object.assign(new Error('本帖已被作者设为私有，您没有阅读权限'), { status: res.status });
         }
         if (errHtml.includes('等级') || errHtml.includes('权限')) {
-          throw new Error('阅读权限不足，需要更高等级才能查看');
+          throw Object.assign(new Error('阅读权限不足，需要更高等级才能查看'), { status: res.status });
         }
       }
-      throw new Error(`HTTP ${res.status}`);
+      throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
     }
     const html = await res.text();
     if (signal?.aborted) {
       throw new DOMException('Aborted', 'AbortError');
     }
-    if (html.includes('cf-challenge') && !html.includes('nsk-head')) {
-      throw new Error('CF_CHALLENGE');
+    if (
+      html.includes('cf-challenge') &&
+      !html.includes('nsk-head') &&
+      !html.includes('nsk-frame') &&
+      !html.includes('temp-script')
+    ) {
+      notifyGlobalRateLimit(30_000);
+      throw Object.assign(new Error('CF_CHALLENGE'), { status: res.status });
     }
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const config = extractConfigFromDoc(doc);
@@ -445,11 +537,16 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
         ...(init?.headers || {}),
       },
     });
+    if (res.status === 429 || res.status === 503) {
+      notifyGlobalRateLimit(parseRetryAfterMs(res.headers?.get('Retry-After') ?? null) ?? 20_000);
+      throw Object.assign(new Error(`请求过于频繁 (HTTP ${res.status})，请稍后重试`), { status: res.status });
+    }
     if (res.status === 403) {
+      notifyGlobalRateLimit(25_000);
       throw Object.assign(new Error('请求被拒绝或需要重新验证，请刷新页面重试'), { status: res.status });
     }
     if (!res.ok) {
-      throw new Error(`请求失败 (HTTP ${res.status})`);
+      throw Object.assign(new Error(`请求失败 (HTTP ${res.status})`), { status: res.status });
     }
     const data = (await res.json()) as T;
     return data;

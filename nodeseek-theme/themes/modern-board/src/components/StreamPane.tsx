@@ -19,8 +19,6 @@ import {
   prefetchPostPage,
   sortHotItems,
 } from '@ns-shared/services/nodeseek-api';
-import { requestUserBadges } from '@ns-shared/services/user-badges';
-import { UserInlineBadges } from './UserInlineBadges';
 import {
   IconExternal,
   IconFlame,
@@ -194,15 +192,6 @@ export function StreamPane({
   useEffect(() => {
     onVisibleItemsChange?.(visible);
   }, [visible, onVisibleItemsChange]);
-
-  useEffect(() => {
-    if (visible.length === 0) return;
-    const uids = visible
-      .slice(0, 32)
-      .map((it) => it.authorUid)
-      .filter((u) => u > 0);
-    if (uids.length > 0) requestUserBadges(uids, 'high');
-  }, [visible]);
 
   useEffect(() => {
     if (scrollTopSeq <= 0) return;
@@ -611,11 +600,6 @@ export function StreamPane({
                       />
                       <span data-author-uid={item.authorUid || undefined}>{item.authorName}</span>
                     </button>
-                    <UserInlineBadges
-                      uid={item.authorUid}
-                      extendedLevelEnabled={settings.extendedLevelEnabled}
-                      compact
-                    />
                     <span class="wb-row-views ns-num">{formatCompact(item.views)} 阅</span>
                   </div>
                 </article>

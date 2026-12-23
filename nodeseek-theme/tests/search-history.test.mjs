@@ -42,6 +42,7 @@ function memoryStorage() {
   return { values, getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
 }
 function storageFixture(extra = {}) {
+  extra = { DEFAULT_ENABLED_THEME_STICKER_GROUPS: [], normalizeEnabledThemeStickerGroups: () => [], ...extra };
   const file = source('shared/services/storage.ts');
   const localStorage = memoryStorage();
   const body = file.statements.filter((node) => !ts.isImportDeclaration(node)).map((node) => node.getText(file)).join('\n');

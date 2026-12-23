@@ -8,6 +8,11 @@ import { h, Fragment } from 'preact';
 
 const themes = ['apple-ui', 'modern-board', 'tg'];
 const project = new URL('../', import.meta.url);
+const composerUtils = {};
+new Function('exports', ts.transpileModule(
+  readFileSync(new URL('shared/utils/reply-composer.ts', project), 'utf8'),
+  { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }
+).outputText)(composerUtils);
 function deferred() {
   let resolve, reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
@@ -86,6 +91,7 @@ function fixture(theme, kind = 'reply') {
     window: { setTimeout: rt.setTimeout.bind(rt), clearTimeout: rt.clearTimeout.bind(rt) },
     requestAnimationFrame: () => 0,
     loadDraft: key => drafts.get(key) || '', saveDraft: (key, value) => drafts.set(key, value), clearDraft: key => drafts.delete(key),
+    ...composerUtils, MarkdownToolbar: () => null, StickerPicker: () => null, bindStickerImageFallbacks: () => {},
     STICKER_GROUPS: [{ group: 'test', files: [], cn_text: '测试' }],
     renderBasicMarkdown: value => value, formatRelativeTime: value => value,
     apiReplyToMeList: async () => [], apiAtMeList: async () => [], apiMessageList: async () => [],
@@ -152,12 +158,27 @@ for (const theme of themes) {
     assert.equal(f.value, 'edited text'); assert.equal(f.drafts.get('post:101'), 'saved normal draft');
     f.rt.unmount();
   });
-  test(`${theme}: selecting a reply from edit mode uses the ordinary draft`, () => {
-    const f = fixture(theme); f.input('unsaved ordinary draft'); f.edit();
-    f.render({ replyTarget: { mode: 'reply', postId: 101, commentId: 1002, floorIndex: 2, authorName: 'reader' } });
+  for (const mode of ['reply', 'quote']) test(`${theme}: ${mode} preserves the edit session and ordinary draft`, async () => {
+    const f = fixture(theme);
+    f.input('unsaved ordinary draft');
+    f.edit(7);
+    f.input('edited text');
+    f.render({ commentsPerPage: 20, replyTarget: {
+      mode, postId: 101, commentId: 1002, floorIndex: 19, authorName: 'reader', snippet: 'source',
+    } });
     f.rt.tick();
-    assert.equal(f.value, '@reader #2 \nunsaved ordinary draft');
-    assert.equal(f.drafts.get('post:101'), '@reader #2 \nunsaved ordinary draft'); f.rt.unmount();
+    const expected = mode === 'quote'
+      ? '> @reader [#19](https://www.nodeseek.com/post-101-1#19)\n> source\n\nedited text'
+      : '@reader #19 \nedited text';
+    assert.equal(f.value, expected);
+    assert.equal(f.drafts.get('post:101'), 'unsaved ordinary draft');
+    const pending = f.send();
+    assert.deepEqual(f.requests, [[expected, 7, 1]]);
+    f.sent.resolve(true);
+    await pending;
+    f.render();
+    assert.equal(f.value, 'unsaved ordinary draft');
+    f.rt.unmount();
   });
   test(`${theme}: ordinary success clears only the submitted draft`, async () => {
     const f = fixture(theme);

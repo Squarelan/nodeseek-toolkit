@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.9.6
+// @version      2.10.0
 // @description  NodeSeek论坛增强：自动签到 + 鸡腿统计 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
@@ -13,6 +13,8 @@
 // @grant        GM_getValue
 // @grant        GM_notification
 // @grant        GM_addStyle
+// @grant        GM_xmlhttpRequest
+// @connect      nodeseek-signin-stats.ftmihu.workers.dev
 // @grant        unsafeWindow
 // @run-at       document-end
 // @license      MIT
@@ -1212,7 +1214,7 @@
     })();
 
     /*
-     * NodeSeek 签到鸡腿统计助手 1.2.0 · Copyright (c) ftmihu · MIT
+     * NodeSeek 签到鸡腿统计助手 1.4.1 · Copyright (c) ftmihu · MIT
      * https://greasyfork.org/zh-CN/scripts/610711
      * Toolkit adaptation: sidebar entry, per-account opt-in, theme and sync integration.
      * Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -1235,6 +1237,7 @@
      */
     const SigninStats = (() => {
         const site = { code: 'ns', name: 'NodeSeek' };
+        const CROWD_HOST = 'nodeseek-signin-stats.ftmihu.workers.dev';
         const MAX_LEDGER_PAGES = 100;
         const PAGE_SIZE = 20;
         const PAGE_DELAY_MS = 250;
@@ -1351,6 +1354,55 @@
                 reason: cleanReason,
                 time: bj.time,
                 ts: bj.ts
+            };
+        }
+
+        // 连续 8 次都是 5 才推断为固定领取；用户可在历史明细里覆盖推断。
+        function detectFixedFiveDays(records) {
+            const list = Object.values(records).sort((a, b) => a.day.localeCompare(b.day));
+            const fixed = new Set();
+            for (let i = 0; i < list.length;) {
+                if (list[i].gain !== 5) { i++; continue; }
+                let end = i + 1;
+                while (end < list.length && list[end].gain === 5) end++;
+                for (let k = i; k < end; k++) {
+                    const row = list[k];
+                    if (row.manualFixed ?? (end - i >= 8)) fixed.add(row.day);
+                }
+                i = end;
+            }
+            return fixed;
+        }
+
+        function computeFunStats(records, fixed = detectFixedFiveDays(records)) {
+            const list = Object.values(records).sort((a, b) => a.day.localeCompare(b.day));
+            const random = list.filter(r => !fixed.has(r.day));
+            const mean = rows => rows.length ? rows.reduce((sum, r) => sum + r.gain, 0) / rows.length : null;
+            const histogram = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i === 10 ? '11+' : i + 1, 0]));
+            const weekdays = Array.from({ length: 7 }, () => []);
+            const hours = Array(24).fill(0);
+            let streak = 0, longest = 0, lastDay = 0, wins = 0, longestWins = 0;
+            for (const row of list) {
+                const day = Date.parse(row.day);
+                streak = day - lastDay === 86400000 ? streak + 1 : 1;
+                lastDay = day;
+                longest = Math.max(longest, streak);
+                const hour = /\s([01]\d|2[0-3]):/.exec(row.time);
+                if (hour) hours[Number(hour[1])]++;
+                if (fixed.has(row.day)) continue;
+                histogram[row.gain > 10 ? '11+' : row.gain]++;
+                weekdays[new Date(day).getUTCDay()].push(row);
+                wins = row.gain > 5 ? wins + 1 : 0;
+                longestWins = Math.max(longestWins, wins);
+            }
+            const gap = Date.parse(getBeijingToday()) - lastDay;
+            const best = weekdays.map((rows, index) => ({ index, average: mean(rows), count: rows.length }))
+                .filter(w => w.count >= 2).sort((a, b) => b.average - a.average)[0];
+            return {
+                randomDays: random.length, fixedDays: fixed.size, randomMean: mean(random),
+                last7: mean(random.slice(-7)), recent: list.slice(-14), histogram,
+                longest, streak: gap === 0 || gap === 86400000 ? streak : 0, longestWins,
+                best, peakHour: hours.some(Boolean) ? hours.indexOf(Math.max(...hours)) : null
             };
         }
 
@@ -1613,7 +1665,11 @@
         function mergeRecord(records, item) {
             const existing = records[item.day];
             if (!existing || item.ts >= existing.ts) {
-                const changed = !existing || existing.gain !== item.gain || existing.ts !== item.ts;
+                if (item.gain === 5 && item.manualFixed == null && typeof existing?.manualFixed === 'boolean') {
+                    item.manualFixed = existing.manualFixed;
+                }
+                const changed = !existing || existing.gain !== item.gain || existing.ts !== item.ts ||
+                    existing.manualFixed !== item.manualFixed;
                 records[item.day] = item;
                 return { added: !existing, changed };
             }
@@ -1730,6 +1786,16 @@
     .ns-ss-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--ns-text-2)}
     .ns-ss-btn-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
     .ns-ss-table-wrap{border:1px solid var(--ns-border);border-radius:12px;overflow:auto;max-height:360px}
+    .ns-ss-tabs{flex-wrap:wrap;gap:2px 8px}
+    .ns-ss-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px}
+    .ns-ss-insights .ns-ss-preview{min-width:0}
+    .ns-ss-preview small{display:block;line-height:1.6;color:var(--ns-text-2);overflow-wrap:anywhere}
+    .ns-ss-recent{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+    .ns-ss-recent span{padding:3px 7px;background:var(--ns-surface);border-radius:6px;font-variant-numeric:tabular-nums}
+    .ns-ss-recent [data-fixed]{text-decoration:line-through;color:var(--ns-text-2)}
+    .ns-ss-distribution{display:grid;grid-template-columns:3em 1fr auto;gap:3px 8px;align-items:center;font-variant-numeric:tabular-nums}
+    .ns-ss-distribution progress{width:100%;height:12px;accent-color:var(--ns-accent);min-width:0}
+    .ns-ss-table select{font:inherit;color:var(--ns-text);background:var(--ns-elevated);border:1px solid var(--ns-border);border-radius:6px;padding:3px}
     .ns-ss-table{width:100%;border-collapse:collapse;font-size:12.5px;text-align:left}
     .ns-ss-table th,.ns-ss-table td{padding:8px 10px;border-bottom:1px solid var(--ns-border);white-space:nowrap}
     .ns-ss-table thead th{position:sticky;top:0;background:var(--ns-elevated);font-weight:600;z-index:1}
@@ -2076,7 +2142,7 @@
         function exportBackupJson() {
             const payload = {
                 app: 'NodeSeek SignIn Stats',
-                version: '1.2.0',
+                version: '1.4.1',
                 site: site.code,
                 uid,
                 exportedAt: new Date().toISOString(),
@@ -2113,7 +2179,8 @@
                             if (!item || typeof item !== 'object') continue;
                             const gain = Number(item.gain);
                             const day = typeof item.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.day) ? item.day : dayKey;
-                            if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(gain) || gain <= 0) continue;
+                            if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isSafeInteger(gain) || gain <= 0 ||
+                                !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) continue;
                             const norm = {
                                 day,
                                 gain,
@@ -2122,6 +2189,7 @@
                                 time: typeof item.time === 'string' ? item.time : `${day} 00:00:00`,
                                 ts: Number.isFinite(Number(item.ts)) ? Number(item.ts) : Date.parse(`${day}T00:00:00+08:00`)
                             };
+                            if (gain === 5 && typeof item.manualFixed === 'boolean') norm.manualFixed = item.manualFixed;
                             const res = mergeRecord(state.records, norm);
                             if (res.added) added++;
                             else if (res.changed) updated++;
@@ -2173,8 +2241,161 @@
             });
         }
 
+        function insightsHtml(fixed) {
+            const stats = computeFunStats(state.records, fixed);
+            const avg = value => value == null ? '—' : value.toFixed(2);
+            const trend = stats.recent.map(r => {
+                const cls = r.gain > 5 ? 'ns-ss-pos' : r.gain < 5 ? 'ns-ss-neg' : '';
+                return `<span title="${escapeHtml(r.day)}" class="${cls}" ${fixed.has(r.day) ? 'data-fixed' : ''}>+${r.gain}</span>`;
+            }).join('');
+            const rows = Object.entries(stats.histogram).map(([gain, count]) => {
+                const percent = (100 * count / stats.randomDays).toFixed(1);
+                return `<span>${gain} 🍗</span><progress aria-label="${gain} 鸡腿" value="${count}" max="${stats.randomDays}"></progress>
+                    <span>${count} 次 · ${percent}%</span>`;
+            });
+            const best = stats.best;
+            return `<div class="ns-ss-insights">
+                <div class="ns-ss-preview"><b>随机签到 ${stats.randomDays} 次 · 日均 ${avg(stats.randomMean)} 🍗</b>
+                    <small>最近 ${Math.min(stats.randomDays, 7)} 次随机均值 ${avg(stats.last7)} · 排除固定 ${stats.fixedDays} 次</small></div>
+                <div class="ns-ss-preview"><b>当前连签 ${stats.streak} 天 · 最长 ${stats.longest} 天</b>
+                    <small>随机领取连续超过 5 鸡腿的最长记录为 ${stats.longestWins} 次</small></div>
+                <div class="ns-ss-preview"><b>最近 ${stats.recent.length} 次签到</b>
+                    <div class="ns-ss-recent">${trend || '暂无记录'}</div><small>划线为固定领取。悬停查看日期。</small></div>
+                <div class="ns-ss-preview"><b>签到习惯</b>
+                    <small>最常签到时间（北京时间） ${stats.peakHour == null ? '—' : stats.peakHour + ' 点'}</small>
+                    <small>${best ? `周${'日一二三四五六'[best.index]}的随机均值最高，${best.count} 次平均 ${avg(best.average)} 🍗` : '各星期至少 2 次随机记录才参与比较'}</small></div>
+            </div>
+            <div class="ns-ss-preview"><div class="ns-ss-sec-hd">单次随机收益分布</div>
+                ${stats.randomDays ? `<div class="ns-ss-distribution">${rows.join('')}</div>` : '暂无可统计的随机记录'}
+                <small>连续 8 次及以上领取 5 鸡腿会推定为固定领取。可在历史明细中修正。实际总收益包含所有签到，不受标记影响。</small>
+            </div>`;
+        }
+
+        // 众包授权和安装凭据与账簿分开，导入和导出均不会携带它们。
+        const crowdEnabled = () => GM_getValue(STORAGE_KEY + '_crowd_enabled', false) === true;
+        let crowdBusy = false;
+        let crowdStatus = '';
+        function crowdHtml() {
+            const enabled = crowdEnabled();
+            return `<div class="ns-ss-preview">
+                <label><input type="checkbox" data-crowd-enable ${enabled ? 'checked' : ''}> 允许手动访问众包服务</label>
+                <small>默认关闭。服务由 ftmihu 提供（${CROWD_HOST}）。开启后仍需点击按钮才会联网，读取大盘不会上传账簿。</small>
+                <small>上传包含站点、账号编号的哈希值、签到日期、收益和手动固定标记。哈希可关联同一账号，并非完全匿名。服务端还会接收网络地址和用于更新、删除的安装凭据。</small>
+                <small>关闭不会删除云端数据。如需删除，请在清除本机脚本存储前操作。安装凭据不会随 JSON 备份导出。</small>
+            </div>
+            <div class="ns-ss-btn-row">
+                <button class="ns-ss-btn primary" type="button" data-crowd="GET">读取众包大盘</button>
+                <button class="ns-ss-btn" type="button" data-crowd="POST">上传本账号记录</button>
+                <button class="ns-ss-btn" type="button" data-crowd="DELETE">删除云端记录</button>
+            </div>
+            <div role="status" class="ns-ss-preview" data-crowd-status></div>`;
+        }
+
+        async function crowdRequest(method) {
+            if (!['GET', 'POST', 'DELETE'].includes(method)) throw new Error('众包操作无效');
+            if (!crowdEnabled()) throw new Error('众包已关闭');
+            if (typeof GM_xmlhttpRequest !== 'function') throw new Error('当前脚本管理器未提供跨域请求权限');
+            verifyAccount();
+            if (remoteOnly && await fetchAccountId() !== uid) throw new Error('当前账号已变化');
+            const headers = {};
+            const hex = bytes => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+            let payload;
+            if (method !== 'GET') {
+                const key = STORAGE_KEY + '_crowd_secret';
+                let secret = GM_getValue(key, '');
+                if (!secret && method === 'DELETE') throw new Error('本机没有此账号的众包安装凭据');
+                const bytes = new TextEncoder().encode(`ns-signin-crowd-v1:${site.code}:${uid}`);
+                const accountKey = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
+                payload = { accountKey };
+                if (method === 'POST') {
+                    const records = Object.values(state.records)
+                        .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.day) && Number.isSafeInteger(r.gain) && r.gain > 0)
+                        .map(r => ({ day: r.day, gain: r.gain, manualFixed: r.manualFixed === true }));
+                    if (!records.length) throw new Error('没有可上传的签到记录');
+                    Object.assign(payload, { site: site.code, records });
+                    if (!secret) {
+                        secret = hex(crypto.getRandomValues(new Uint8Array(32)));
+                        GM_setValue(key, secret);
+                    }
+                }
+                headers['Content-Type'] = 'application/json';
+                headers['X-Install-Secret'] = secret;
+            }
+            if (!crowdEnabled()) throw new Error('众包已关闭');
+            verifyAccount();
+            const path = method === 'GET' ? '/api/v1/stats?site=ns' : '/api/v1/sync';
+            return new Promise((resolve, reject) => {
+                GM_xmlhttpRequest({
+                    method, url: 'https://' + CROWD_HOST + path, headers, anonymous: true, redirect: 'error',
+                    data: payload && JSON.stringify(payload), timeout: 15000,
+                    onload(res) {
+                        let data;
+                        try { data = JSON.parse(res.responseText); } catch { /* 非 JSON 不作为成功处理 */ }
+                        if (res.status >= 200 && res.status < 300 && data && data.ok !== false) resolve(data);
+                        else reject(new Error(data?.error || `众包服务返回 HTTP ${res.status}`));
+                    },
+                    onerror: () => reject(new Error('无法连接到众包服务')),
+                    ontimeout: () => reject(new Error('众包请求超时')),
+                    onabort: () => reject(new Error('众包请求已取消'))
+                });
+            });
+        }
+
+        function refreshCrowd() {
+            // 请求期间用户可能已切换页签，始终更新当前面板。
+            const dialog = document.querySelector('dialog.ns-ss-dialog');
+            const toggle = dialog?.querySelector('[data-crowd-enable]');
+            if (!toggle) return;
+            toggle.checked = crowdEnabled();
+            toggle.disabled = crowdBusy;
+            dialog.querySelectorAll('[data-crowd]').forEach(button => { button.disabled = crowdBusy || !toggle.checked; });
+            dialog.querySelector('[data-crowd-status]').textContent = crowdStatus || (toggle.checked ? '请选择操作' : '未开启，仅读取本地统计');
+        }
+
+        function installCrowd(dialog) {
+            const toggle = dialog.querySelector('[data-crowd-enable]');
+            refreshCrowd();
+            toggle.onchange = () => {
+                GM_setValue(STORAGE_KEY + '_crowd_enabled', toggle.checked);
+                crowdStatus = toggle.checked ? '请选择操作' : '众包已关闭';
+                refreshCrowd();
+            };
+            dialog.querySelectorAll('[data-crowd]').forEach(button => {
+                const method = button.dataset.crowd;
+                button.onclick = async () => {
+                    if (crowdBusy || !crowdEnabled()) return;
+                    if (method === 'POST' && !confirm(`确认向 ${CROWD_HOST} 上传本账号 ${Object.keys(state.records).length} 条签到记录、账号哈希及固定标记？`)) return;
+                    if (method === 'DELETE' && !confirm('确认删除本账号的云端众包记录？此操作不可撤销。本地账簿将保留。')) return;
+                    crowdBusy = true;
+                    crowdStatus = '请求中…';
+                    refreshCrowd();
+                    try {
+                        const res = await crowdRequest(method);
+                        if (method === 'DELETE') {
+                            GM_setValue(STORAGE_KEY + '_crowd_enabled', false);
+                            crowdStatus = '云端记录已删除，众包已关闭';
+                        } else if (method === 'POST') {
+                            crowdStatus = '上传成功';
+                        } else {
+                            const stats = res.stats || res;
+                            const days = Number(stats.totalRandomDays);
+                            const mean = Number(stats.overallMean);
+                            if (!Number.isFinite(days) || (days > 0 && !Number.isFinite(mean))) throw new Error('众包数据不完整');
+                            crowdStatus = days ? `${Number(stats.contributorsCount) || 0} 人参与 · ${days} 次随机签到 · 平均 ${mean.toFixed(3)} 🍗` : '暂无众包样本';
+                        }
+                    } catch (err) {
+                        crowdStatus = err.message;
+                    } finally {
+                        crowdBusy = false;
+                        refreshCrowd();
+                    }
+                };
+            });
+        }
+
         function renderModal(dialog, activeTab, previewMode = 'real') {
             const realStats = computeStats(state.records);
+            const fixed = detectFixedFiveDays(state.records);
             const { stats, todayRec } = getPreviewData(previewMode);
             const copy = formatCopy(state.copyStyle, stats, todayRec, state.customTemplates, site.name);
             const diffCls = stats.diff > 0 ? 'is-win' : stats.diff < 0 ? 'is-lose' : '';
@@ -2210,7 +2431,7 @@
                 </div>
             ` : '';
 
-            const rowsHtml = realStats.list.length
+            const rowsHtml = activeTab !== 'history' ? '' : realStats.list.length
                 ? realStats.list.map(r => {
                     const d = r.gain - 5;
                     const dText = d > 0 ? `+${d}` : String(d);
@@ -2218,12 +2439,17 @@
                     return `<tr>
                         <td>${escapeHtml(r.day)}</td>
                         <td><b>+${r.gain}</b> 🍗</td>
+                        <td>${r.gain === 5 ? `<select data-fixed-day="${escapeHtml(r.day)}" aria-label="${escapeHtml(r.day)} 领取方式">
+                            <option value="auto">自动${r.manualFixed == null ? fixed.has(r.day) ? '（推定固定）' : '（随机）' : ''}</option>
+                            <option value="fixed" ${r.manualFixed === true ? 'selected' : ''}>固定</option>
+                            <option value="random" ${r.manualFixed === false ? 'selected' : ''}>随机</option>
+                        </select>` : '随机'}</td>
                         <td class="${dCls}">${dText}</td>
                         <td>${escapeHtml(r.reason)}</td>
                         <td>${escapeHtml(r.time)}</td>
                     </tr>`;
                 }).join('')
-                : `<tr><td colspan="5" style="text-align:center;padding:20px;opacity:.7">暂无签到记录，请在设置页点击「重新全量同步账簿」</td></tr>`;
+                : `<tr><td colspan="6" style="text-align:center;padding:20px;opacity:.7">暂无签到记录，请在设置页点击「重新全量同步账簿」</td></tr>`;
 
             const simLabels = [
                 { key: 'real', label: '真实数据' },
@@ -2316,7 +2542,7 @@
                 <div class="ns-ss-table-wrap">
                     <table class="ns-ss-table">
                         <thead>
-                            <tr><th>日期 (北京时间)</th><th>实得鸡腿</th><th>比固定5多/少</th><th>账簿理由</th><th>入账时间</th></tr>
+                            <tr><th>日期 (北京时间)</th><th>实得鸡腿</th><th>领取方式</th><th>比固定5多/少</th><th>账簿理由</th><th>入账时间</th></tr>
                         </thead>
                         <tbody>${rowsHtml}</tbody>
                     </table>
@@ -2330,10 +2556,13 @@
                 </div>
                 <div class="ns-ss-tabs">
                     <button type="button" class="ns-ss-tab ${activeTab === 'settings' ? 'is-active' : ''}" data-tab="settings">⚙️ 设置与总览</button>
+                    <button type="button" class="ns-ss-tab ${activeTab === 'insights' ? 'is-active' : ''}" data-tab="insights">个人统计</button>
                     <button type="button" class="ns-ss-tab ${activeTab === 'history' ? 'is-active' : ''}" data-tab="history">📋 历史明细 (${realStats.days})</button>
+                    <button type="button" class="ns-ss-tab ${activeTab === 'crowd' ? 'is-active' : ''}" data-tab="crowd">众包</button>
                 </div>
                 <div class="ns-ss-dlg-body">
-                    ${activeTab === 'history' ? historyBodyHtml : settingsBodyHtml}
+                    ${activeTab === 'history' ? historyBodyHtml : activeTab === 'insights' ? insightsHtml(fixed) :
+                        activeTab === 'crowd' ? crowdHtml() : settingsBodyHtml}
                 </div>
                 <input type="file" accept=".json,application/json" style="display:none" data-role="import-file">
             `;
@@ -2343,6 +2572,20 @@
             let lastFocusedInput = dialog.querySelector('textarea[data-tpl-field="conclusionWin"]');
 
             dialog.querySelector('[data-action="close"]').onclick = () => dialog.close();
+            if (activeTab === 'crowd') installCrowd(dialog);
+            const table = dialog.querySelector('.ns-ss-table');
+            if (table) table.onchange = event => {
+                const select = event.target;
+                const row = state.records[select.dataset.fixedDay];
+                if (!row || row.gain !== 5) return;
+                if (select.value === 'auto') delete row.manualFixed;
+                else row.manualFixed = select.value === 'fixed';
+                saveState(state);
+                const wrap = table.parentElement;
+                const { scrollTop, scrollLeft } = wrap;
+                renderModal(dialog, 'history', currentPreviewMode);
+                dialog.querySelector('.ns-ss-table-wrap').scrollTo(scrollLeft, scrollTop);
+            };
             dialog.querySelectorAll('[data-tab]').forEach(tabBtn => {
                 tabBtn.onclick = () => renderModal(dialog, tabBtn.dataset.tab, currentPreviewMode);
             });
@@ -4420,7 +4663,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.9.6' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.10.0' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

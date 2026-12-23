@@ -26,7 +26,7 @@ function runtime() {
     fetch: async () => { throw new Error('Unexpected fetch'); },
   });
   context.window = {
-    setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {},
+    setTimeout: (fn, ms) => { if (ms === 180) { fn(); return 0; } timers.push(fn); return timers.length; }, clearTimeout() {},
     setInterval: fn => { intervals.push(fn); return intervals.length; }, clearInterval() {},
   };
   const modules = new Map();

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { StickerPicker } from '@ns-shared/components/StickerPicker';
+import { bindStickerImageFallbacks } from '@ns-shared/utils/rich-render';
 import type {
   AppleUiSettings,
   NsDirectMessage,
@@ -18,6 +20,7 @@ import {
   IconDoubleCheck,
   IconImage,
   IconPaperPlane,
+  IconSmile,
   IconRefresh,
   IconUser,
   IconWallpaper,
@@ -62,6 +65,7 @@ export function TgDmCanvas({
   const [messages, setMessages] = useState<NsDirectMessage[]>([]);
   const [loadedUid, setLoadedUid] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showStickers, setShowStickers] = useState(false);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const input = drafts[peerUid] || '';
   const setInput = (update: string | ((previous: string) => string)) => {
@@ -89,6 +93,7 @@ export function TgDmCanvas({
   useEffect(() => {
     setSending(false);
     setUploading(false);
+    setShowStickers(false);
   }, [contextKey]);
   useEffect(() => () => {
     contextRef.current.generation++;
@@ -142,6 +147,10 @@ export function TgDmCanvas({
     if (!user) return;
     void loadThread(peerUid);
   }, [peerUid, user?.member_id]);
+
+  useEffect(() => {
+    bindStickerImageFallbacks(scrollRef.current, '.tg-dm-bubble img');
+  }, [loadedUid, messages]);
 
   const handleSend = async () => {
     const text = input.trim();
@@ -317,7 +326,18 @@ export function TgDmCanvas({
 
       {/* Telegram Bottom DM Input Bar */}
       {user && (
-        <div class="tg-dm-composer">
+        <div class="tg-dm-composer" style={{ position: 'relative' }}>
+          {showStickers && (
+            <StickerPicker
+              settings={settings}
+              variant="popover"
+              popoverAlign="left"
+              onSelect={(md) => setInput((prev) => `${prev}${md}`)}
+              onSaveNodeImageKey={onSaveNodeImageKey}
+              onToast={onToast}
+              onClose={() => setShowStickers(false)}
+            />
+          )}
           <div class="tg-dm-composer-inner">
             <button
               type="button"
@@ -328,6 +348,17 @@ export function TgDmCanvas({
               onClick={() => fileRef.current?.click()}
             >
               <IconImage size={18} />
+            </button>
+            <button
+              type="button"
+              class="tg-hdr-btn"
+              style={{ color: showStickers ? 'var(--tg-accent, var(--ns-accent))' : undefined }}
+              title="表情包（官方 / 主题 / 自定义）"
+              aria-label="表情包"
+              disabled={uploading || sending}
+              onClick={() => setShowStickers((v) => !v)}
+            >
+              <IconSmile size={18} />
             </button>
             <input
               ref={fileRef}

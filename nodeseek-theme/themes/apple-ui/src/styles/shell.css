@@ -2761,29 +2761,57 @@
 /* ── Inbox iMessage-style Direct Messages ─────────────────────────────────── */
 .ns-dm-layout {
   display: flex;
-  height: 100%;
+  flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .ns-dm-list {
   width: 240px;
   flex-shrink: 0;
+  min-height: 0;
   border-right: 0.5px solid var(--ns-border-hairline);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 8px;
 }
 
 .ns-dm-thread {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.ns-dm-thread-head {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  border-bottom: 0.5px solid var(--ns-border-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ns-dm-mobile-back {
+  display: none;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
 }
 
 .ns-dm-messages {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -4302,5 +4330,85 @@
   .ns-sheet-quickjump {
     right: 10px;
     bottom: 8px;
+  }
+}
+
+/* ── Touch / small-screen polish (phone & tablet) ───────────────────────────── */
+.ns-sheet-header-left,
+.ns-sheet-header-right {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  /* "Widen reading" is meaningless once the sheet already fills the screen */
+  .ns-sheet-header-right [aria-label="切换加宽模式"] {
+    display: none;
+  }
+  .ns-sheet-panel.is-expanded {
+    width: calc(100vw - 16px);
+    right: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Header would overflow the sheet: keep only essential controls */
+  .ns-sheet-header {
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .ns-sheet-header-left [aria-label="上一篇"],
+  .ns-sheet-header-left [aria-label="下一篇"],
+  .ns-sheet-header-right [aria-label="在新标签打开"] {
+    display: none;
+  }
+  .ns-sheet-header-right {
+    flex: 1;
+    justify-content: flex-end;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ns-sheet-header-right::-webkit-scrollbar {
+    display: none;
+  }
+  .ns-sheet-header-right > * {
+    flex-shrink: 0;
+  }
+  .ns-sheet-header-title {
+    display: none;
+  }
+  .ns-sheet-scroll {
+    padding: 14px 14px 36px;
+  }
+  /* Mobile iMessage-style full-height master-detail DM switching for smooth touch scroll */
+  .ns-dm-mobile-back {
+    display: inline-flex;
+  }
+  .ns-dm-layout .ns-dm-list {
+    flex: 1;
+    max-height: none;
+    border-bottom: none;
+  }
+  .ns-dm-layout:not(.is-mobile-thread) .ns-dm-thread {
+    display: none;
+  }
+  .ns-dm-layout.is-mobile-thread .ns-dm-list {
+    display: none;
+  }
+  .ns-dm-layout.is-mobile-thread .ns-dm-thread {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .ns-dm-messages {
+    padding: 12px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  /* ≥40px touch targets for header/icon buttons */
+  .ns-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
   }
 }

@@ -30,8 +30,6 @@ import {
   prefetchPostPage,
   sortHotItems,
 } from '@ns-shared/services/nodeseek-api';
-import { requestUserBadges } from '@ns-shared/services/user-badges';
-import { UserInlineBadges } from './UserInlineBadges';
 import { TgAvatar } from './TgAvatar';
 import {
   IconCheck,
@@ -389,15 +387,6 @@ export function TgChatListPane({
   useEffect(() => {
     if (!inboxMode) onVisibleItemsChange?.(visible);
   }, [visible, inboxMode, onVisibleItemsChange]);
-
-  useEffect(() => {
-    if (inboxMode || visible.length === 0) return;
-    const uids = visible
-      .slice(0, 32)
-      .map((it) => it.authorUid)
-      .filter((u) => u > 0);
-    if (uids.length > 0) requestUserBadges(uids, 'high');
-  }, [visible, inboxMode]);
 
   useEffect(() => {
     if (scrollTopSeq <= 0) return;
@@ -1144,11 +1133,6 @@ export function TgChatListPane({
                             >
                               {item.authorName}
                             </span>
-                            <UserInlineBadges
-                              uid={item.authorUid}
-                              extendedLevelEnabled={settings.extendedLevelEnabled}
-                              compact
-                            />
                             {item.categoryName && activeCategory !== item.categoryKey && (
                               <button
                                 type="button"

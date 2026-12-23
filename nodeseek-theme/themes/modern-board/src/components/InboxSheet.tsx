@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { StickerPicker } from '@ns-shared/components/StickerPicker';
+import { bindStickerImageFallbacks } from '@ns-shared/utils/rich-render';
 import type {
   AppleUiSettings,
   NsDirectMessage,
@@ -21,7 +23,7 @@ import {
   renderBasicMarkdown,
 } from '@ns-shared/services/nodeseek-api';
 import { extractImagesFromDataTransfer, uploadToNodeImage } from '@ns-shared/services/nodeimage';
-import { IconCheck, IconClose, IconImage, IconRefresh, IconSend } from './Icons';
+import { IconCheck, IconChevronLeft, IconClose, IconImage, IconRefresh, IconSend, IconSmile } from './Icons';
 
 interface InboxSheetProps {
   open: boolean;
@@ -65,6 +67,8 @@ export function InboxSheet({
   const [conversations, setConversations] = useState<NsMessageSummary[]>([]);
   const [activePeerUid, setActivePeerUid] = useState<number | null>(initialPeerUid);
   const [activePeerName, setActivePeerName] = useState<string>('');
+  const [mobileShowThread, setMobileShowThread] = useState(Boolean(initialPeerUid));
+  const [showDmStickers, setShowDmStickers] = useState(false);
   const [threadMsgs, setThreadMsgs] = useState<NsDirectMessage[]>([]);
   const [loadedThreadUid, setLoadedThreadUid] = useState<number | null>(null);
   const [loadingThread, setLoadingThread] = useState(false);
@@ -98,6 +102,7 @@ export function InboxSheet({
   useEffect(() => {
     setSending(false);
     setUploading(false);
+    setShowDmStickers(false);
     setActivePeerName('');
   }, [contextKey]);
   useEffect(() => () => {
@@ -108,6 +113,7 @@ export function InboxSheet({
 
   const previewSnippet = (raw: string) =>
     raw
+      .replace(/!\[sticker:[^\]]*\]\([^)]+\)/gi, '[表情]')
       .replace(/!\[[^\]]*\]\([^)]+\)/g, '[图片]')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/\s+/g, ' ')
@@ -132,8 +138,10 @@ export function InboxSheet({
     if (initialPeerUid) {
       setTab('message');
       setActivePeerUid(initialPeerUid);
+      setMobileShowThread(true);
       return;
     }
+    setMobileShowThread(false);
     setTab(initialTab);
   }, [open, initialTab, initialPeerUid]);
 
@@ -153,7 +161,8 @@ export function InboxSheet({
         const list = await apiMessageList();
         if (reqId !== tabReqIdRef.current) return;
         setConversations(list);
-        if (!activePeerUid && list.length > 0 && user) {
+        // Opening the mobile list must not mark the first conversation read.
+        if (!activePeerUid && list.length > 0 && user && !window.matchMedia?.('(max-width: 640px)').matches) {
           const first = list[0];
           const peerUid = first.sender_id === user.member_id ? first.receiver_id : first.sender_id;
           const peerName = first.sender_id === user.member_id ? first.receiver_name : first.sender_name;
@@ -229,6 +238,11 @@ export function InboxSheet({
     if (!open || tab !== 'message' || !activePeerUid) return;
     void loadThread(activePeerUid);
   }, [open, tab, activePeerUid]);
+
+  useEffect(() => {
+    if (!open || tab !== 'message') return;
+    bindStickerImageFallbacks(dmScrollRef.current, '.ns-imsg-bubble img');
+  }, [open, tab, loadedThreadUid, threadMsgs]);
 
   const markSingleNotificationRead = async (
     channel: 'reply-to-me' | 'at-me',
@@ -506,7 +520,7 @@ export function InboxSheet({
             )}
 
             {tab === 'message' && (
-              <div class="ns-dm-layout" style={{ flex: 1, minHeight: 0 }}>
+              <div class={`ns-dm-layout${mobileShowThread && activePeerUid ? ' is-mobile-thread' : ''}`} style={{ flex: 1, minHeight: 0 }}>
                 {/* Conversation List */}
                 <div class="ns-dm-list">
                   {loading && conversations.length === 0 ? (
@@ -529,6 +543,7 @@ export function InboxSheet({
                           onClick={() => {
                             setActivePeerUid(peerUid);
                             setActivePeerName(peerName);
+                            setMobileShowThread(true);
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0, flex: 1 }}>
@@ -584,27 +599,40 @@ export function InboxSheet({
                 <div class="ns-dm-thread">
                   {activePeerUid ? (
                     <>
-                      <div
-                        style={{
-                          padding: '10px 16px',
-                          borderBottom: '0.5px solid var(--ns-border-hairline)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                        }}
-                      >
-                        <div
-                          class="ns-author-line"
-                          onClick={() => onOpenSpace(activePeerUid)}
-                        >
-                          <img
-                            class="ns-avatar"
-                            src={`/avatar/${activePeerUid}.png`}
-                            alt={activePeerName}
-                            width={28}
-                            height={28}
-                          />
-                          <strong style={{ fontSize: '14px' }}>{activePeerName || `UID ${activePeerUid}`}</strong>
+                      <div class="ns-dm-thread-head">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                          <button
+                            type="button"
+                            class="ns-icon-btn ns-dm-mobile-back"
+                            onClick={() => setMobileShowThread(false)}
+                            aria-label="返回会话列表"
+                            title="返回会话列表"
+                          >
+                            <IconChevronLeft size={16} />
+                          </button>
+                          <div
+                            class="ns-author-line"
+                            style={{ minWidth: 0 }}
+                            onClick={() => onOpenSpace(activePeerUid)}
+                          >
+                            <img
+                              class="ns-avatar"
+                              src={`/avatar/${activePeerUid}.png`}
+                              alt={activePeerName}
+                              width={28}
+                              height={28}
+                            />
+                            <strong
+                              style={{
+                                fontSize: '14px',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {activePeerName || `UID ${activePeerUid}`}
+                            </strong>
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -657,7 +685,18 @@ export function InboxSheet({
                       </div>
 
                       {/* DM Composer */}
-                      <div class="ns-composer-dock" style={{ padding: '10px 14px' }}>
+                      <div class="ns-composer-dock" style={{ padding: '10px 14px', position: 'relative' }}>
+                        {showDmStickers && (
+                          <StickerPicker
+                            settings={settings}
+                            variant="popover"
+                            popoverAlign="left"
+                            onSelect={(md) => setDmInput((prev) => `${prev}${md}`)}
+                            onSaveNodeImageKey={onSaveNodeImageKey}
+                            onToast={onToast}
+                            onClose={() => setShowDmStickers(false)}
+                          />
+                        )}
                         <div
                           class="ns-composer-box"
                           style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', padding: '6px 10px' }}
@@ -672,6 +711,22 @@ export function InboxSheet({
                             onClick={() => dmFileRef.current?.click()}
                           >
                             <IconImage size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            class="ns-icon-btn"
+                            style={{
+                              width: '30px',
+                              height: '30px',
+                              color: showDmStickers ? 'var(--ns-accent)' : undefined,
+                              background: showDmStickers ? 'var(--ns-accent-soft)' : undefined,
+                            }}
+                            title="表情包（官方 / 主题 / 自定义）"
+                            aria-label="表情包"
+                            disabled={uploading || sending}
+                            onClick={() => setShowDmStickers((v) => !v)}
+                          >
+                            <IconSmile size={16} />
                           </button>
                           <input
                             ref={dmFileRef}

@@ -6,7 +6,7 @@
    ========================================================================== */
 
 import type { ThemeBaseSettings } from '../types/nodeseek';
-import { getRuntimePageConfig } from '../services/nodeseek-api';
+import { getRuntimePageConfig, installEarlyConfigCapture } from '../services/nodeseek-api';
 
 declare function GM_registerMenuCommand(caption: string, onClick: () => void): void;
 
@@ -314,6 +314,7 @@ export function bootstrapNodeSeekTheme(options: ThemeBootstrapOptions): void {
 
   // A single original-post tab for voting, without changing the saved theme setting.
   if (/^\/post-\d+-\d+/.test(location.pathname) && new URLSearchParams(location.search).get('ns_native') === '1') return;
+  installEarlyConfigCapture();
   installPrePaintGuard();
 
   if (document.readyState === 'loading') {

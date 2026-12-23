@@ -1210,7 +1210,7 @@ export function App() {
     return (
       <div
         id="ns-board-root"
-        data-theme={resolvedTheme}
+        data-ns-theme-root="" data-theme={resolvedTheme}
         style={{
           position: 'fixed',
           inset: 'auto 18px 18px auto',
@@ -1261,7 +1261,7 @@ export function App() {
     <div
       ref={rootElRef}
       id="ns-board-root"
-      data-theme={resolvedTheme}
+      data-ns-theme-root="" data-theme={resolvedTheme}
       class={[
         initial.tier3 ? 'is-tier3-bar' : '',
         settings.lowMemoryMode ? 'is-low-memory' : '',

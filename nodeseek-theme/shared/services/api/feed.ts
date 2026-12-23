@@ -15,6 +15,7 @@ import {
   fetchDoc,
   getCacheEntries,
   isAbortError,
+  isGlobalRateLimited,
   parseIntSafe,
 } from './client';
 
@@ -376,24 +377,38 @@ export async function fetchHotList(options?: {
       const targetCat = mode === 'award' ? 'award' : category === 'all' ? 'all' : category;
       const plan = getHotRangeSamplePlan(timeRange, targetCat, mode);
 
-      const jobs: Array<Promise<FeedPageResult>> = [];
+      const jobs: Array<() => Promise<FeedPageResult>> = [];
       for (const p of plan.replyPages) {
         jobs.push(
-          fetchFeedPage(targetCat, p, 'replyTime', { force: options?.force, signal: options?.signal })
+          () => fetchFeedPage(targetCat, p, 'replyTime', { force: options?.force, signal: options?.signal })
         );
       }
       for (const p of plan.postPages) {
         jobs.push(
-          fetchFeedPage(targetCat, p, 'postTime', { force: options?.force, signal: options?.signal })
+          () => fetchFeedPage(targetCat, p, 'postTime', { force: options?.force, signal: options?.signal })
         );
       }
       if (timeRange === 'all' && mode !== 'award' && targetCat === 'all') {
         jobs.push(
-          fetchFeedPage('award', 1, 'replyTime', { force: options?.force, signal: options?.signal })
+          () => fetchFeedPage('award', 1, 'replyTime', { force: options?.force, signal: options?.signal })
         );
       }
 
-      const results = await collectFeedSources(jobs);
+      const results: Array<FeedPageResult | null> = [];
+      let firstFailure: unknown;
+      for (let i = 0; i < jobs.length; i += 2) {
+        if (i && isGlobalRateLimited()) break;
+        if (i) await new Promise(resolve => window.setTimeout(resolve, 180));
+        if (options?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (i && isGlobalRateLimited()) break;
+        try {
+          results.push(...await collectFeedSources(jobs.slice(i, i + 2).map(run => run())));
+        } catch (error) {
+          if (isAbortError(error)) throw error;
+          firstFailure ??= error;
+        }
+      }
+      if (!results.length) throw firstFailure;
       if (options?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
       const byId = new Map<number, NsPostListItem>();
@@ -423,7 +438,7 @@ export async function fetchHotList(options?: {
         items: hotItems,
         fetchedAt: Date.now(),
         sampledCount: hotItems.length,
-        pages: jobs.length,
+        pages: results.filter(Boolean).length,
         timeRange,
         categories,
       };

@@ -2,7 +2,7 @@
 
 ![Userscript](https://img.shields.io/badge/类型-油猴脚本-black) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
-> **NodeSeek 论坛主题生态 + 增强助手**。主题与助手互相独立、可分开安装；搭配使用时助手自动适配主题（深浅色跟随、标红适配）。主题保留上游设计，仅维护本仓库的局部缺陷修复。
+> **NodeSeek 论坛主题生态 + 增强助手**。主题与助手互相独立、可分开安装；搭配使用时助手自动适配主题（深浅色跟随、标红适配）。主题选择性同步上游功能，并保留本仓库的兼容性修复。
 
 ---
 
@@ -14,11 +14,11 @@
 
 | 脚本 | 版本 | 说明 | 安装 |
 | :--- | :-: | :--- | :-: |
-| 🍎&nbsp;[Apple&nbsp;UI](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | `v1.6.18` | 陶瓷白 / 深曜石 · 毛玻璃顶栏 · 悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
-| 📋&nbsp;[Modern&nbsp;Board](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | `v2.0.24` | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
-| 💬&nbsp;[TG](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | `v1.1.19` | Telegram 式三栏客户端 · 气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| 🍎&nbsp;[Apple&nbsp;UI](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | `v1.7.5` | 陶瓷白 / 深曜石 · 毛玻璃顶栏 · 悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
+| 📋&nbsp;[Modern&nbsp;Board](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | `v2.1.5` | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
+| 💬&nbsp;[TG](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | `v1.2.5` | Telegram 式三栏客户端 · 气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
 | ✉️&nbsp;[Seek&nbsp;Mail](nodeseek-theme/themes/seek-mail/README.md) | `v0.5.9` | `seek.li` 邮箱全站主题 · 内置 Apple / Board / TG | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) |
-| 🧩&nbsp;增强助手 | `v2.9.6` | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩&nbsp;增强助手 | `v2.10.0` | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 三个论坛主题三选一即可，也可以只装助手不装主题；**NodeSeek Mail 主题**仅作用于 `seek.li` 邮箱，可与论坛主题独立同装。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -69,6 +69,12 @@
 
 ---
 
+## 本次更新
+
+三款论坛主题已支持 Markdown 工具栏、官方与自定义表情、用户管理记录查询及移动端私信适配。编辑评论时引用其他楼层会保留编辑目标，普通回复继续保留原草稿。列表不再批量获取作者资料，打开帖子或资料页时按需加载。
+
+增强助手增加个人签到收益分布和固定领取标记。众包默认关闭，启用后仍需手动操作。新增跨域权限仅用于 [鸡腿统计中的可选众包功能](nodeseek-enhance-helper/README.md#鸡腿统计与众包)。
+
 ## 🔄 上游同步
 
 `nodeseek-theme/` 以普通目录形式并入本仓库（不是子模块）。同步上游时需逐项合并，保留本仓库的修复、回归测试和安装 / 更新地址，**不要直接覆盖整个目录**。
@@ -90,4 +96,4 @@ npm run build:all --prefix nodeseek-theme
 
 - 主题生态：[youbilin/nodeseek-theme](https://github.com/youbilin/nodeseek-theme)（MIT License）
 - 增强助手：基于 [weiruankeji2025/weiruan-nodeseek-Sign.in](https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in) 的 v2.6.1 脚本模块化重构（MIT License）
-- 签到鸡腿统计：整合 [ftmihu / NodeSeek 签到鸡腿统计助手](https://greasyfork.org/zh-CN/scripts/610711) v1.2.0（MIT License），在「📌 助手 → 签到鸡腿统计」首次同步。
+- 签到鸡腿统计：整合 [ftmihu / NodeSeek 签到鸡腿统计助手](https://greasyfork.org/zh-CN/scripts/610711) v1.4.1（MIT License），在「📌 助手 → 签到鸡腿统计」首次同步。

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { MarkdownToolbar } from '@ns-shared/components/MarkdownToolbar';
+import { StickerPicker } from '@ns-shared/components/StickerPicker';
 import type {
   AppleUiSettings,
   NsCategory,
@@ -7,12 +9,9 @@ import type {
   NsUser,
 } from '../types/nodeseek';
 import {
-  STICKER_GROUPS,
   apiEditDiscussion,
   apiNewDiscussion,
   renderBasicMarkdown,
-  stickerMarkdown,
-  stickerPreviewUrl,
 } from '../services/nodeseek-api';
 import { extractImagesFromDataTransfer, uploadToNodeImage } from '../services/nodeimage';
 import { clearDraft, loadDraft, saveDraft } from '../services/storage';
@@ -57,7 +56,6 @@ export function NewPostModal({
   const [rank, setRank] = useState(0);
   const [viewMode, setViewMode] = useState<'write' | 'preview' | 'split'>('write');
   const [showStickers, setShowStickers] = useState(false);
-  const [stickerGroupIdx, setStickerGroupIdx] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -226,7 +224,6 @@ export function NewPostModal({
     }
   };
 
-  const activeStickerGroup = STICKER_GROUPS[stickerGroupIdx] || STICKER_GROUPS[0];
 
   return (
     <div
@@ -452,42 +449,7 @@ export function NewPostModal({
                 <IconSmile size={14} />
                 <span>表情</span>
               </button>
-              <button
-                type="button"
-                class="ns-chip-btn"
-                style={{ height: '28px', fontSize: '12px' }}
-                onClick={() => insertAtCursor('**加粗文字**')}
-                title="插入加粗"
-              >
-                <strong>B</strong>
-              </button>
-              <button
-                type="button"
-                class="ns-chip-btn"
-                style={{ height: '28px', fontSize: '12px' }}
-                onClick={() => insertAtCursor('\n```\n代码内容\n```\n')}
-                title="插入代码块"
-              >
-                代码块
-              </button>
-              <button
-                type="button"
-                class="ns-chip-btn"
-                style={{ height: '28px', fontSize: '12px' }}
-                onClick={() => insertAtCursor('\n> 引用内容\n')}
-                title="插入引用"
-              >
-                引用
-              </button>
-              <button
-                type="button"
-                class="ns-chip-btn"
-                style={{ height: '28px', fontSize: '12px' }}
-                onClick={() => insertAtCursor('[链接文字](https://)')}
-                title="插入链接"
-              >
-                链接
-              </button>
+              <MarkdownToolbar onInsert={insertAtCursor} disabled={submitting || uploading} />
             </div>
 
             <span style={{ fontSize: '12px', color: 'var(--ns-text-tertiary)' }}>
@@ -496,42 +458,13 @@ export function NewPostModal({
           </div>
 
           {showStickers && (
-            <div class="ns-sticker-panel" style={{ marginTop: 0 }}>
-              <div class="ns-sticker-tabs">
-                {STICKER_GROUPS.map((g, idx) => (
-                  <button
-                    key={g.group}
-                    type="button"
-                    class={`ns-chip-btn${idx === stickerGroupIdx ? ' is-active' : ''}`}
-                    style={{ height: '25px', fontSize: '12px' }}
-                    onClick={() => setStickerGroupIdx(idx)}
-                  >
-                    {g.cn_text}
-                  </button>
-                ))}
-              </div>
-              <div class="ns-sticker-grid">
-                {activeStickerGroup.files.map((file) => {
-                  const url = stickerPreviewUrl(activeStickerGroup.group, file, activeStickerGroup.is_video);
-                  const md = stickerMarkdown(activeStickerGroup.group, file);
-                  return (
-                    <button
-                      key={file}
-                      type="button"
-                      class="ns-sticker-cell"
-                      title={md}
-                      onClick={() => insertAtCursor(` ${md} `)}
-                    >
-                      {activeStickerGroup.is_video ? (
-                        <video src={url} muted loop playsInline width={52} height={52} />
-                      ) : (
-                        <img src={url} alt={md} loading="lazy" decoding="async" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <StickerPicker
+              settings={settings}
+              onSelect={(md) => insertAtCursor(md)}
+              onSaveNodeImageKey={onSaveNodeImageKey}
+              onToast={onToast}
+              onClose={() => setShowStickers(false)}
+            />
           )}
         </div>
       </div>

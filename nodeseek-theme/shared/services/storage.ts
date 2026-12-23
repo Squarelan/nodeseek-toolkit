@@ -1,3 +1,4 @@
+import { DEFAULT_ENABLED_THEME_STICKER_GROUPS, normalizeEnabledThemeStickerGroups } from './sticker-catalog';
 import type {
   AppleUiSettings,
   AutoCheckinMode,
@@ -21,6 +22,18 @@ let storagePrefix = 'ns_apple';
 export function configureStorageNamespace(prefix: string): void {
   const clean = prefix.trim();
   if (clean) storagePrefix = clean;
+}
+
+export function getStorageNamespace(): string {
+  return storagePrefix;
+}
+
+export function readNamespacedValue<T>(suffix: string, fallback: T): T {
+  return gmGet(`${storagePrefix}_${suffix.replace(/^_+/, '')}`, fallback);
+}
+
+export function writeNamespacedValue<T>(suffix: string, value: T): void {
+  gmSet(`${storagePrefix}_${suffix.replace(/^_+/, '')}`, value);
 }
 
 function kSettings(): string {
@@ -80,6 +93,7 @@ export const DEFAULT_SETTINGS: AppleUiSettings = {
   nodeImageAutoFetchKey: true,
   nodeImageFormat: 'markdown',
   pollUnreadSeconds: 90,
+  enabledThemeStickerGroups: [...DEFAULT_ENABLED_THEME_STICKER_GROUPS],
 };
 
 function isPlainRecord(v: unknown): v is Record<string, unknown> {
@@ -192,6 +206,7 @@ export function loadSettings(): AppleUiSettings {
     reportDockWidth: normalizeReportDockWidth(saved.reportDockWidth),
     nodeImageFormat: saved.nodeImageFormat === 'direct' ? 'direct' : 'markdown',
     pollUnreadSeconds,
+    enabledThemeStickerGroups: normalizeEnabledThemeStickerGroups(saved.enabledThemeStickerGroups),
     keywordFilters: Array.isArray(saved.keywordFilters)
       ? saved.keywordFilters.filter(
           (r): r is KeywordFilterRule => Boolean(r && typeof r === 'object' && typeof r.pattern === 'string' && r.pattern)

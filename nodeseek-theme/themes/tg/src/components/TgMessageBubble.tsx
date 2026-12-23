@@ -1,3 +1,4 @@
+import { hasEditedTime, formatEditedText, formatEditedTooltip } from '@ns-shared/services/api/format';
 import { memo } from 'preact/compat';
 import type { AppleUiSettings, NsCommentItem, NsUser } from '@ns-shared/types/nodeseek';
 import { formatExactTime, formatRelativeTime } from '@ns-shared/services/nodeseek-api';
@@ -95,6 +96,7 @@ function TgMessageBubbleImpl({
             {c.poster.isOp && <span class="tg-op-tag">楼主</span>}
             <UserInlineBadges
               uid={c.poster.uid}
+              userName={c.poster.name}
               fallbackRoles={c.poster.roles}
               extendedLevelEnabled={settings.extendedLevelEnabled}
               compact
@@ -213,6 +215,7 @@ function TgMessageBubbleImpl({
 
           <span class="tg-bubble-time ns-num" title={formatExactTime(c.time.createdDate)}>
             {formatRelativeTime(c.time.createdDate, c.time.createdDateRel)}
+            {hasEditedTime(c.time) && <span title={formatEditedTooltip(c.time)}> · {formatEditedText(c.time)}</span>}
             {isOutgoing && <span class="tg-out-ticks" aria-label="已发送" />}
           </span>
         </div>

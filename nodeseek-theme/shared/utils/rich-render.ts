@@ -8,6 +8,11 @@
 
 import type { ReportRenderSize } from '../types/nodeseek';
 import {
+  isThemeOrCustomStickerImg,
+  resolveLocalThemeStickerUrl,
+  resolveStickerCdnFallback,
+} from '../services/stickers';
+import {
   applyReportAnsiSizing,
   estimateTerminalCols,
   isAnsiPreElement,
@@ -513,12 +518,9 @@ export function enhanceRichProse(
     wrap.setAttribute('data-report-size', renderSize);
   });
 
-  // Ensure prose images decode asynchronously and lazy-load to keep memory & main-thread peaks low
-  root.querySelectorAll<HTMLImageElement>('.ns-prose img:not([data-ns-img-opt])').forEach((img) => {
-    img.setAttribute('data-ns-img-opt', '1');
-    if (!img.getAttribute('decoding')) img.decoding = 'async';
-    if (!img.getAttribute('loading')) img.loading = 'lazy';
-  });
+  // Ensure prose images decode asynchronously, lazy-load, tag theme/custom stickers,
+  // prefer bundled extension assets when present, and bind CDN mirror fallbacks.
+  bindStickerImageFallbacks(root, '.ns-prose img');
 
   // 2. Enhance ANSI Terminal Blocks & Regular Code Blocks
   const hasAnyMagicTabs = root.querySelector('.ns-magic-tabs, .nsk-magic-tabs') !== null;
@@ -633,5 +635,70 @@ export function enhanceRichProse(
     };
     bar.appendChild(copyBtn);
     pre.insertAdjacentElement('afterend', bar);
+  });
+}
+
+/**
+ * Optimises rendered images inside prose / DM / preview containers:
+ *  - Tags built-in & custom stickers with `.sticker.ns-large-sticker`
+ *  - Rewrites known built-in theme sticker URLs to local extension assets (0ms) when available
+ *  - Binds multi-hop mirror fallbacks (local -> jsDelivr <-> GitHub raw) and recovers
+ *    images that already failed before the effect ran.
+ */
+export function bindStickerImageFallbacks(
+  root: ParentNode | null | undefined,
+  selector = 'img'
+): void {
+  if (!root) return;
+  root.querySelectorAll<HTMLImageElement>(selector).forEach((img) => {
+    if (!img.getAttribute('decoding')) img.decoding = 'async';
+    if (!img.getAttribute('loading')) img.loading = 'lazy';
+
+    const attrSrc = (img.getAttribute('src') || '').trim();
+    const rawSrc = attrSrc || img.src || '';
+    const alt = img.getAttribute('alt') || '';
+
+    if (!img.classList.contains('sticker') && isThemeOrCustomStickerImg(rawSrc, alt)) {
+      img.classList.add('sticker', 'ns-large-sticker');
+    }
+
+    const localThemeSrc = resolveLocalThemeStickerUrl(rawSrc);
+    if (localThemeSrc && localThemeSrc !== rawSrc && !img.dataset.nsLocalApplied) {
+      img.dataset.nsLocalApplied = '1';
+      const fallback = resolveStickerCdnFallback(localThemeSrc) || rawSrc;
+      if (fallback && fallback !== localThemeSrc && !img.getAttribute('data-ns-fallback-src')) {
+        img.setAttribute('data-ns-fallback-src', fallback);
+      }
+      img.src = localThemeSrc;
+    }
+
+    if (img.dataset.nsCdnBound) return;
+    const currentSrc = (img.getAttribute('src') || img.src || '').trim();
+    const initialFallback =
+      (img.getAttribute('data-ns-fallback-src') || '').trim() ||
+      resolveStickerCdnFallback(currentSrc);
+    if (!initialFallback) return;
+
+    img.dataset.nsCdnBound = '1';
+    const tried = new Set<string>([currentSrc, img.src].filter(Boolean));
+    const tryNextFallback = () => {
+      const candidates = [
+        (img.getAttribute('data-ns-fallback-src') || '').trim(),
+        resolveStickerCdnFallback((img.getAttribute('src') || '').trim()) || '',
+        resolveStickerCdnFallback(img.src || '') || '',
+      ];
+      for (const next of candidates) {
+        if (next && !tried.has(next)) {
+          tried.add(next);
+          img.src = next;
+          return;
+        }
+      }
+    };
+
+    img.addEventListener('error', tryNextFallback);
+    if (img.complete && img.naturalWidth === 0) {
+      tryNextFallback();
+    }
   });
 }

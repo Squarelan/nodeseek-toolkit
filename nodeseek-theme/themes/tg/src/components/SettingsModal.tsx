@@ -1,3 +1,4 @@
+import { StickerSettingsSection } from '@ns-shared/components/StickerSettingsSection';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type {
   AppleUiSettings,
@@ -449,6 +450,13 @@ export function SettingsModal({
           </section>
 
           {/* 4. 关键词屏蔽 */}
+          <section>
+            <h3 class="ns-settings-section-title">官方与自定义表情包</h3>
+            <div class="ns-settings-group" style={{ padding: '12px 14px' }}>
+              <StickerSettingsSection settings={settings} onUpdateSettings={onUpdateSettings} onToast={onToast} />
+            </div>
+          </section>
+
           <section>
             <h3 class="ns-settings-section-title">关键词本地屏蔽过滤（{settings.keywordFilters.length} 条）</h3>
             <div class="ns-settings-group">

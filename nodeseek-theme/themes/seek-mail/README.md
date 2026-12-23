@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek Mail (`seek.li`)](https://seek.li/) 的全站结构级四套油猴主题（Apple UI / Modern Board / TG / Claude Code）**
 
-[![Version](https://img.shields.io/badge/Version-v0.6.0-0071E3?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v0.6.1-0071E3?style=flat-square)](../../CHANGELOG.md)
 [![Themes](https://img.shields.io/badge/Skins-Apple_%7C_Board_%7C_TG_%7C_Claude-D97757?style=flat-square)](#效果预览)
 [![Dual Mode](https://img.shields.io/badge/Mode-Auto_%7C_Light_%7C_Dark-17212B?style=flat-square)](#核心特性)
 [![License](https://img.shields.io/badge/License-MIT-6C7883?style=flat-square)](../../LICENSE)

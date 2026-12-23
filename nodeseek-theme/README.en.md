@@ -116,7 +116,7 @@ Click any theme below to expand or collapse live NodeSeek screenshots:
 </details>
 
 <details>
-<summary><strong>seek-li-mail-shell</strong> (v0.6.3 · NodeSeek Mail <code>seek.li</code> Full-Site Theme / Apple UI · Modern Board · TG · Claude Code) — Click to expand</summary>
+<summary><strong>seek-li-mail-shell</strong> (v0.6.4 · NodeSeek Mail <code>seek.li</code> Full-Site Theme / Apple UI · Modern Board · TG · Claude Code) — Click to expand</summary>
 <br />
 
 <p align="center">
@@ -144,7 +144,7 @@ Each theme lives under `themes/<theme-id>/` and compiles into a self-contained s
 | **`nodeseek-modern-board`** | Edge-to-edge Linear-style Split Workbench · Studio Paper / Linear Graphite + Electric Cobalt, collapsible rail, resizable stream, inline right-pane thread reader, Auto Check-In & Today Cockpit | `v2.1.6` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [Read Guide](themes/modern-board/README.md) |
 | **`nodeseek-tg`** | Telegram Desktop / Web A Three-Column Client · Vertical folder rail, avatar chat-row stream, classic doodle wallpaper canvas, channel-post OP cards, tailed message bubbles & native DMs/notifications | `v1.2.6` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [Read Guide](themes/tg/README.md) |
 | **`nodeseek-claude-code`** | Claude Code Desktop inspired warm multi-session workspace · Warm Parchment / Stone Charcoal, pinned parallel sessions, on-demand ANSI/report split inspector & custom brand logo | `v1.1.6` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/claude-code/dist/nodeseek-claude-code.user.js) | [Read Guide](themes/claude-code/README.md) |
-| **`seek-li-mail-shell`** | **NodeSeek Mail (`seek.li`) Full-Site Theme** · Single userscript bundling Apple UI, Modern Board, TG, and Claude Code structural skins with Auto/Light/Dark switching across inbox, manage pages, and login while keeping 100% of native Vue features and zero-touch SafeLine compatibility | `v0.6.3` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) | [Read Guide](themes/seek-mail/README.md) |
+| **`seek-li-mail-shell`** | **NodeSeek Mail (`seek.li`) Full-Site Theme** · Single userscript bundling Apple UI, Modern Board, TG, and Claude Code structural skins with Auto/Light/Dark switching across inbox, manage pages, and login while keeping 100% of native Vue features and zero-touch SafeLine compatibility | `v0.6.4` | [**Install**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) | [Read Guide](themes/seek-mail/README.md) |
 | *Community Themes* | Contributions welcome for Linear, Notion, Terminal, Material, or Minimal themes | — | — | [Create a Theme](docs/THEME_DEVELOPMENT.md#7-从零创建一个新主题) |
 
 ---

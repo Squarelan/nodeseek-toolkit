@@ -114,7 +114,7 @@
 </details>
 
 <details>
-<summary><strong>seek-li-mail-shell</strong>（v0.6.3 · NodeSeek Mail <code>seek.li</code> 全站深度主题 / 内置 Apple UI · Modern Board · TG · Claude Code）— 点击展开截图</summary>
+<summary><strong>seek-li-mail-shell</strong>（v0.6.4 · NodeSeek Mail <code>seek.li</code> 全站深度主题 / 内置 Apple UI · Modern Board · TG · Claude Code）— 点击展开截图</summary>
 <br />
 
 <p align="center">
@@ -142,7 +142,7 @@
 | **`nodeseek-modern-board`** | 全屏左右分屏工作台（Linear / Studio 架构）· Studio Paper / Linear Graphite + 电光钴蓝、可折叠导轨、可拖拽讨论流、右侧内嵌直读、每日自动签到与社区驾驶舱 | `v2.1.6` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [查看完整文档](themes/modern-board/README.md) |
 | **`nodeseek-tg`** | Telegram Desktop / Web A 原生三栏客户端 · 竖向文件夹导轨、圆形头像聊天流、经典涂鸦壁纸画布、宽幅频道主帖卡、带尾讨论气泡与原生双栏私信通知 | `v1.2.6` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [查看完整文档](themes/tg/README.md) |
 | **`nodeseek-claude-code`** | Claude Code 暖调多会话工作台 · Warm Parchment / Stone Charcoal、左侧并行 Sessions 钉选、右侧 ANSI/报告分屏与自定义品牌 Logo | `v1.1.6` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/claude-code/dist/nodeseek-claude-code.user.js) | [查看完整文档](themes/claude-code/README.md) |
-| **`seek-li-mail-shell`** | **NodeSeek Mail (`seek.li`) 全站深度主题** · 单脚本内置 Apple UI / Modern Board / TG / Claude Code 四套结构级换肤与「自动 / 浅色 / 深色」切换，覆盖邮箱、后台与登录页，完整保留原版全部功能且 SafeLine 零侵入 | `v0.6.3` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) | [查看完整文档](themes/seek-mail/README.md) |
+| **`seek-li-mail-shell`** | **NodeSeek Mail (`seek.li`) 全站深度主题** · 单脚本内置 Apple UI / Modern Board / TG / Claude Code 四套结构级换肤与「自动 / 浅色 / 深色」切换，覆盖邮箱、后台与登录页，完整保留原版全部功能且 SafeLine 零侵入 | `v0.6.4` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) | [查看完整文档](themes/seek-mail/README.md) |
 | *社区共建主题* | 欢迎贡献 Linear / Notion / Terminal / Material / Minimal 等全新风格主题 | — | — | [创建新主题](docs/THEME_DEVELOPMENT.md#7-从零创建一个新主题) |
 
 ---

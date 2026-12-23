@@ -9,8 +9,7 @@ declare function GM_registerMenuCommand(caption: string, onClick: () => void): v
 
 const DOCK_MOUNT_ID = 'seek-mail-sidebar-dock';
 const SKIN_CLASS = 'seek-mail-skin';
-const AUTH_PATH_RE = /^\/(login|signin|sign-in|register|signup|sign-up|auth|forgot|reset|verify)(?:\/|$)/i;
-const FLOATING_FALLBACK_DELAY_MS = 450;
+const AUTH_PATH_RE = /^\/(login|signin|sign-in|register|signup|sign-up|auth|oauth|forgot|reset|verify)(?:\/|$)/i;
 
 function isSecurityCheckPage(): boolean {
   if (
@@ -36,17 +35,8 @@ if (isRealSeekApp()) {
   let savedOriginalDarkClass: boolean | null = null;
   let stopAvatarAnnotator: (() => void) | null = null;
   let mountScheduled = false;
-  let floatingTimer: number | null = null;
-  let hasSeenShell = false;
   let mutatingSelf = false;
   const trackedDarkMediaRules = new Map<CSSMediaRule, string>();
-
-  const clearFloatingTimer = () => {
-    if (floatingTimer !== null) {
-      window.clearTimeout(floatingTimer);
-      floatingTimer = null;
-    }
-  };
 
   const removeDock = () => {
     const existing = document.getElementById(DOCK_MOUNT_ID);
@@ -54,6 +44,15 @@ if (isRealSeekApp()) {
       render(null, existing);
       existing.remove();
     }
+  };
+
+  const hasVisibleAuthUi = (): boolean => {
+    const app = document.getElementById('app');
+    if (!app || app.childElementCount === 0) return false;
+    if (AUTH_PATH_RE.test(location.pathname)) {
+      return Boolean(app.querySelector('form, button, input, .bg-card'));
+    }
+    return Boolean(app.querySelector('input[type="password"]'));
   };
 
   const setViewAttr = (view: 'shell' | 'auth' | null) => {
@@ -165,35 +164,26 @@ if (isRealSeekApp()) {
     const sidebar = document.querySelector('aside.mail-sidebar');
     const hasShell = Boolean(sidebar || document.querySelector('.theme-app-shell'));
     if (hasShell) {
-      hasSeenShell = true;
-      clearFloatingTimer();
       setViewAttr('shell');
       if (!sidebar) {
-        // Shell is mounted or transitioning before sidebar settles; never flash floating auth dock.
         const existing = document.getElementById(DOCK_MOUNT_ID);
         if (existing?.classList.contains('is-floating-auth')) removeDock();
         return;
       }
-    } else if (AUTH_PATH_RE.test(location.pathname)) {
-      clearFloatingTimer();
-      setViewAttr('auth');
-    } else {
-      // Route transition gap when sidebar unmounts before next view mounts: suppress transient dock.
-      const existing = document.getElementById(DOCK_MOUNT_ID);
-      if (existing?.classList.contains('is-floating-auth')) removeDock();
-      if (floatingTimer === null) {
-        floatingTimer = window.setTimeout(() => {
-          floatingTimer = null;
-          if (!document.querySelector('aside.mail-sidebar') && !document.querySelector('.theme-app-shell')) {
-            setViewAttr('auth');
-            mountDockInto(document.body, true);
-          }
-        }, hasSeenShell ? FLOATING_FALLBACK_DELAY_MS : 260);
-      }
+      mountDockInto(sidebar, false);
       return;
     }
 
-    mountDockInto(sidebar || document.body, !sidebar);
+    if (hasVisibleAuthUi()) {
+      setViewAttr('auth');
+      mountDockInto(document.body, true);
+      return;
+    }
+
+    // Initial page refresh or SPA route transition before sidebar mounts: stay silent, never flash floating dock.
+    const existing = document.getElementById(DOCK_MOUNT_ID);
+    if (existing?.classList.contains('is-floating-auth')) removeDock();
+    setViewAttr(null);
   };
 
   const mountDockInto = (targetHost: Element, isFloatingHost: boolean) => {

@@ -1,4 +1,4 @@
-export type ShellSkin = 'apple-ui' | 'modern-board' | 'tg';
+export type ShellSkin = 'apple-ui' | 'modern-board' | 'tg' | 'claude-code';
 export type ColorMode = 'auto' | 'light' | 'dark';
 export type ResolvedColorMode = 'light' | 'dark';
 

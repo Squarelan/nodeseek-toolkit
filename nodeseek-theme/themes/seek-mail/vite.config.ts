@@ -14,11 +14,11 @@ export default defineConfig({
     monkey({
       entry: resolve(THEME_ROOT, 'src/main.tsx'),
       userscript: {
-        name: 'NodeSeek Mail 全站深度主题 (Apple UI / Modern Board / TG)',
+        name: 'NodeSeek Mail 全站深度主题 (Apple UI / Modern Board / TG / Claude Code)',
         namespace: 'https://github.com/Squarelan/nodeseek-toolkit',
-        version: '0.5.9',
+        version: '0.6.0',
         description:
-          'seek.li 全站结构级三套主题引擎（完整保留原版全部功能与后台）：侧栏原生嵌入 Apple UI / Modern Board / TG 与跟随系统/浅/深切换，后台通透分层，登录页全适配，SafeLine 安全校验零侵入。',
+          'seek.li 全站结构级四套主题引擎（完整保留原版全部功能与后台）：侧栏原生嵌入 Apple UI / Modern Board / TG / Claude Code 与跟随系统/浅/深切换，后台通透分层，登录页全适配，SafeLine 安全校验零侵入。',
         author: 'nodeseek-toolkit',
         license: 'MIT',
         homepage: 'https://github.com/Squarelan/nodeseek-toolkit/tree/main/nodeseek-theme/themes/seek-mail',

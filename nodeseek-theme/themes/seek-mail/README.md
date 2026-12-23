@@ -2,10 +2,10 @@
 
 # seek-li-mail-shell
 
-**面向 [NodeSeek Mail (`seek.li`)](https://seek.li/) 的全站结构级三套油猴主题（Apple UI / Modern Board / TG）**
+**面向 [NodeSeek Mail (`seek.li`)](https://seek.li/) 的全站结构级四套油猴主题（Apple UI / Modern Board / TG / Claude Code）**
 
-[![Version](https://img.shields.io/badge/Version-v0.5.9-0071E3?style=flat-square)](../../CHANGELOG.md)
-[![Themes](https://img.shields.io/badge/Skins-Apple_%7C_Board_%7C_TG-2F5BEA?style=flat-square)](#效果预览)
+[![Version](https://img.shields.io/badge/Version-v0.6.0-0071E3?style=flat-square)](../../CHANGELOG.md)
+[![Themes](https://img.shields.io/badge/Skins-Apple_%7C_Board_%7C_TG_%7C_Claude-D97757?style=flat-square)](#效果预览)
 [![Dual Mode](https://img.shields.io/badge/Mode-Auto_%7C_Light_%7C_Dark-17212B?style=flat-square)](#核心特性)
 [![License](https://img.shields.io/badge/License-MIT-6C7883?style=flat-square)](../../LICENSE)
 
@@ -15,7 +15,7 @@
 
 ---
 
-> **全站原生零割裂**：完整保留 `seek.li` 原生 Vue 3 全部邮箱功能（验证码自动提取、批量操作、高级筛选、Tiptap 富文本写信与附件上传、定时/撤回发送、稍后提醒、知识林与全部 `/manage/*` 管理页），仅在结构与视觉层进行三套深度换肤；对 SafeLine 安全校验页 100% 零侵入。
+> **全站原生零割裂**：完整保留 `seek.li` 原生 Vue 3 全部邮箱功能（验证码自动提取、批量操作、高级筛选、Tiptap 富文本写信与附件上传、定时/撤回发送、稍后提醒、知识林与全部 `/manage/*` 管理页），仅在结构与视觉层进行四套深度换肤（Apple UI / Modern Board / TG / Claude Code）；对 SafeLine 安全校验页 100% 零侵入。
 
 ## 效果预览
 

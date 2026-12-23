@@ -4,7 +4,7 @@ declare function GM_getValue<T>(key: string, defaultValue?: T): T;
 declare function GM_setValue(key: string, value: unknown): void;
 
 const STORAGE_KEY = 'seek_mail_site_theme_v3';
-const VALID_SKINS: ReadonlySet<ShellSkin> = new Set(['apple-ui', 'modern-board', 'tg']);
+const VALID_SKINS: ReadonlySet<ShellSkin> = new Set(['apple-ui', 'modern-board', 'tg', 'claude-code']);
 const VALID_MODES: ReadonlySet<ColorMode> = new Set(['auto', 'light', 'dark']);
 
 export const DEFAULT_SETTINGS: ThemeSettings = {

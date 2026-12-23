@@ -228,6 +228,7 @@ if (isRealSeekApp()) {
     GM_registerMenuCommand('切换主题：Apple UI', () => updateSettings({ enabled: true, skin: 'apple-ui' }));
     GM_registerMenuCommand('切换主题：Modern Board', () => updateSettings({ enabled: true, skin: 'modern-board' }));
     GM_registerMenuCommand('切换主题：TG', () => updateSettings({ enabled: true, skin: 'tg' }));
+    GM_registerMenuCommand('切换主题：Claude Code', () => updateSettings({ enabled: true, skin: 'claude-code' }));
     GM_registerMenuCommand('外观模式：跟随系统', () => updateSettings({ enabled: true, colorMode: 'auto' }));
     GM_registerMenuCommand('外观模式：浅色', () => updateSettings({ enabled: true, colorMode: 'light' }));
     GM_registerMenuCommand('外观模式：深色', () => updateSettings({ enabled: true, colorMode: 'dark' }));

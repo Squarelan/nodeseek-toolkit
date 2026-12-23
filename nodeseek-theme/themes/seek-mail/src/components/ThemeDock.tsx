@@ -9,11 +9,12 @@ interface ThemeDockProps {
   onToggleEnabled: () => void;
 }
 
-const SKIN_ORDER: ShellSkin[] = ['apple-ui', 'modern-board', 'tg'];
+const SKIN_ORDER: ShellSkin[] = ['apple-ui', 'modern-board', 'tg', 'claude-code'];
 const SKIN_LABEL: Record<ShellSkin, string> = {
   'apple-ui': 'Apple UI',
   'modern-board': 'Modern Board',
   tg: 'TG',
+  'claude-code': 'Claude Code',
 };
 const MODE_ORDER: ColorMode[] = ['auto', 'light', 'dark'];
 const MODE_LABEL: Record<ColorMode, string> = {
@@ -54,6 +55,15 @@ function SkinIcon({ skin, size = 13 }: { skin: ShellSkin; size?: number }) {
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <line x1="9" y1="4" x2="9" y2="20" />
         <line x1="15" y1="4" x2="15" y2="20" />
+      </DockSvg>
+    );
+  }
+  if (skin === 'claude-code') {
+    return (
+      <DockSvg size={size}>
+        <line x1="12" y1="3" x2="12" y2="21" />
+        <line x1="4.2" y1="7.5" x2="19.8" y2="16.5" />
+        <line x1="19.8" y1="7.5" x2="4.2" y2="16.5" />
       </DockSvg>
     );
   }
@@ -135,12 +145,13 @@ export function ThemeDock({
     >
       <div className="sm-sidebar-dock-full">
         <div className="sm-dock-row">
-          <div className="sm-dock-pills" role="group" aria-label="切换全站主题">
+          <div className="sm-dock-pills sm-dock-skin-pills" role="group" aria-label="切换全站主题">
             {(
               [
                 ['apple-ui', 'Apple'],
                 ['modern-board', 'Board'],
                 ['tg', 'TG'],
+                ['claude-code', 'Claude'],
               ] as const
             ).map(([id, label]) => (
               <button

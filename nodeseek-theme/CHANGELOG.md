@@ -4,6 +4,11 @@
 
 ---
 
+## Toolkit 修复版 Apple UI 1.7.6 / Modern Board 2.1.6 / TG 1.2.6 / Claude Code 1.1.5
+
+- 引入 **Claude Code** 第四套论坛主题（多会话工作台、测评副屏、自定义品牌），保留 Toolkit 原站投票、跨标签已读同步、搜索历史、草稿保护与助手层叠适配。
+- 同步跨页懒加载评论树与父楼层按需加载、一键直达末页及缺失页补载、Apple UI 阅读抽屉左右展开切换，以及可选 WebDAV 表情同步（默认关闭，不新增权限）。
+
 ## Toolkit 修复版 Apple UI 1.7.5 / Modern Board 2.1.5 / TG 1.2.5
 
 选择性同步 [上游 9133ba8](https://github.com/youbilin/nodeseek-theme/commit/9133ba80514fbe18f4002dac5404b8ebc14feb5e)，保留 Toolkit 的原站投票、已读标记、快捷定位、搜索历史和异步请求保护。

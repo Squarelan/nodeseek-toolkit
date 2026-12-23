@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.10.0
-// @description  NodeSeek论坛增强：自动签到 + 鸡腿统计 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg）
+// @version      2.10.1
+// @description  NodeSeek论坛增强：自动签到 + 鸡腿统计 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg / claude-code）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
 // @icon         https://www.nodeseek.com/favicon.ico
@@ -154,7 +154,8 @@
         const REGISTRY = [
             { id: 'apple-ui',     prefix: 'ns-apple', mount: 'ns-apple-mount', name: 'Apple UI',     stateKey: 'nsApple' },
             { id: 'modern-board', prefix: 'ns-board', mount: 'ns-board-mount', name: 'Modern Board', stateKey: 'nsBoard' },
-            { id: 'tg',           prefix: 'ns-tg',    mount: 'ns-tg-mount',    name: 'Telegram',     stateKey: 'nsTg' }
+            { id: 'tg',           prefix: 'ns-tg',    mount: 'ns-tg-mount',    name: 'Telegram',     stateKey: 'nsTg' },
+            { id: 'claude-code',  prefix: 'ns-claude-code', mount: 'ns-claude-code-mount', name: 'Claude Code', stateKey: 'nsClaudeCode' }
         ];
 
         let active = null;
@@ -473,6 +474,56 @@
             --ns-btn-border-hover: transparent;
             --ns-shadow: 0 2px 6px rgba(0,0,0,0.34);
             --ns-shadow-pill: 0 1px 2px rgba(0,0,0,0.45);
+        }
+        :where(html[data-ns-helper-theme="claude-code"]) .ns-sidebar,
+        :where(html[data-ns-helper-theme="claude-code"]) .ns-toggle-btn,
+        :where(html[data-ns-helper-theme="claude-code"]) :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
+            --ns-surface: #ffffff;
+            --ns-elevated: #f5f4ee;
+            --ns-hover: rgba(20,20,19,0.045);
+            --ns-active-bg: rgba(217,119,87,0.12);
+            --ns-glass: rgba(250,249,245,0.95);
+            --ns-hairline: rgba(31,30,29,0.085);
+            --ns-border: rgba(31,30,29,0.15);
+            --ns-card-outline: rgba(31,30,29,0.15);
+            --ns-text: #141413;
+            --ns-text-2: #525049;
+            --ns-text-3: #837f76;
+            --ns-accent: #d97757;
+            --ns-accent-hover: #c6613f;
+            --ns-accent-soft: rgba(217,119,87,0.12);
+            --ns-accent-text: #ffffff;
+            --ns-card-radius: 12px;
+            --ns-btn-radius: 8px;
+            --ns-input-radius: 8px;
+            --ns-pill-radius: 999px;
+            --ns-btn-bg: #f0eee6;
+            --ns-btn-hover: #e7e4d8;
+            --ns-btn-border: rgba(31,30,29,0.12);
+            --ns-btn-border-hover: rgba(31,30,29,0.22);
+        }
+        :where(html.ns-helper-dark[data-ns-helper-theme="claude-code"]) .ns-sidebar,
+        :where(html.ns-helper-dark[data-ns-helper-theme="claude-code"]) .ns-toggle-btn,
+        :where(html.ns-helper-dark[data-ns-helper-theme="claude-code"]) :is(.ns-helper-reply-menu, .ns-ss-dialog, .ns-ss-toast) {
+            --ns-surface: #2d2d2a;
+            --ns-elevated: #262624;
+            --ns-hover: rgba(255,255,255,0.06);
+            --ns-active-bg: rgba(224,132,100,0.16);
+            --ns-glass: rgba(38,38,36,0.95);
+            --ns-hairline: rgba(255,255,255,0.09);
+            --ns-border: rgba(255,255,255,0.14);
+            --ns-card-outline: rgba(255,255,255,0.16);
+            --ns-text: #f3f1ea;
+            --ns-text-2: #b9b5aa;
+            --ns-text-3: #8a867c;
+            --ns-accent: #e08464;
+            --ns-accent-hover: #ec9779;
+            --ns-accent-soft: rgba(224,132,100,0.16);
+            --ns-accent-text: #1b1715;
+            --ns-btn-bg: #353531;
+            --ns-btn-hover: #40403b;
+            --ns-btn-border: rgba(255,255,255,0.12);
+            --ns-btn-border-hover: rgba(255,255,255,0.2);
         }
 
         /* ===== 已浏览帖子标红（原版选择器 + 通用选择器，主题渲染的链接同样生效） ===== */
@@ -1595,6 +1646,7 @@
                 '#ns-board-root .wb-tier3-user > img',
                 '#ns-tg-root .tg-drawer-avatar-btn > img.tg-drawer-avatar',
                 '#ns-tg-root .tg-tier3-user > img',
+                '#ns-claude-code-root .ns-claude-code-user-chip > img.ns-claude-code-avatar',
             ].join(','));
             return avatar?.getAttribute('src')?.match(/\/avatar\/([1-9]\d*)\.png(?:[?#]|$)/)?.[1] || nativeAccount(document);
         }
@@ -3095,6 +3147,11 @@
                 if (/已到达底部|已到底部|已加载全部/.test(more.textContent)) return { reason: '已到最后一页' };
                 return { loading: true };
             }
+            const claudePager = document.querySelector('#ns-claude-code-root .ns-claude-code-pager');
+            if (claudePager) {
+                const nextBtn = Array.from(claudePager.querySelectorAll('button')).find(b => b.textContent.trim() === '下一页');
+                if (nextBtn) return nextBtn.disabled ? { reason: '已到最后一页' } : { button: nextBtn, loading: false };
+            }
             const pager = document.querySelector('.nsk-pager, .pagination');
             for (const link of document.querySelectorAll('a.next[href], a[rel="next"][href], .nsk-pager a[href], .pagination a[href]')) {
                 if (link.closest('.disabled, [aria-disabled="true"]')) continue;
@@ -3394,10 +3451,10 @@
         const isReplyEditor = (field) => {
             if (!(field instanceof HTMLTextAreaElement) || !field.isConnected || field.matches(':disabled, [readonly]') ||
                 field.closest('.ns-sidebar, [aria-hidden="true"], [inert]')) return false;
-            const themeRoot = field.closest('#ns-apple-root, #ns-board-root, #ns-tg-root');
+            const themeRoot = field.closest('#ns-apple-root, #ns-board-root, #ns-tg-root, #ns-claude-code-root');
             if (themeRoot) {
-                return field.matches('.ns-composer-textarea') &&
-                    !!field.closest('.ns-sheet-panel, .tg-composer-wrap') &&
+                return field.matches('.ns-composer-textarea, .ns-claude-code-composer-input') &&
+                    !!field.closest('.ns-sheet-panel, .tg-composer-wrap, .ns-claude-code-composer-dock') &&
                     !field.closest('[aria-label="收件箱与私信"]');
             }
             // 原站用用户主动聚焦的帖子文本域，跳过已由主题接管的页面。
@@ -3565,6 +3622,7 @@
                 html.ns-helper-dark .${badgeClass}{border-color:var(--ns-border-control,#61a78b)}
                 #ns-board-root .${badgeClass}{border-radius:4px}
                 #ns-tg-root .${badgeClass}{border-radius:6px}
+                #ns-claude-code-root .${badgeClass}{border-radius:8px}
                 ${header}{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;column-gap:8px;min-height:54px;height:auto;padding-block:6px}
                 ${header} > .ns-sheet-header-left{grid-column:2;min-width:0;flex-wrap:wrap;justify-content:center;gap:4px 8px;text-align:center}
                 ${header} > .ns-sheet-header-left > button{position:absolute;inset-inline-start:14px;inset-block:0;margin-block:auto}
@@ -3830,7 +3888,7 @@
 
     // ==================== 模块：PostPreview（列表预览与楼层树） ====================
     const PostPreview = (() => {
-        const rows = '.post-list:not(.topic-carousel-panel) > .post-list-item, .ns-post-row[data-post-id], .wb-thread-row, .tg-chat-row';
+        const rows = '.post-list:not(.topic-carousel-panel) > .post-list-item, .ns-post-row[data-post-id], .wb-thread-row, .tg-chat-row, .ns-claude-code-feed-row[data-post-id]';
         const floors = '.content-item[id], .ns-prose[data-floor], .ns-comment-item[data-floor], .tg-channel-card[data-floor], .tg-msg-row[data-floor]';
         const owned = '.ns-pp-panel, .ns-pp-trigger, .ns-pp-reader';
         const inflight = new Map(), cache = new Map();
@@ -3991,11 +4049,11 @@
                 if (current()) content.setAttribute('aria-busy', 'false');
             }
         }
-        const rowId = row => row.matches('.ns-post-row') ? (/^[1-9]\d*$/.test(row.dataset.postId) && row.dataset.postId) :
+        const rowId = row => row.matches('.ns-post-row, .ns-claude-code-feed-row') ? (/^[1-9]\d*$/.test(row.dataset.postId) && row.dataset.postId) :
             route(row.querySelector('.post-title a[href], a.wb-row-title, a.tg-chat-title')?.getAttribute('href'))?.id;
         function wire(row) {
             if (!rowId(row)) return;
-            const mount = row.querySelector('.ns-post-meta, .wb-row-foot, .tg-chat-badges, .post-title') || row;
+            const mount = row.querySelector('.ns-post-meta, .wb-row-foot, .tg-chat-badges, .ns-claude-code-row-meta, .post-title') || row;
             if (mount.querySelector(':scope > .ns-pp-trigger')) return;
             const trigger = button('预览', () => {
                 const id = rowId(row), same = preview?.trigger === trigger;
@@ -4663,7 +4721,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.10.0' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.10.1' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();

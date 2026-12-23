@@ -6,7 +6,49 @@ import {
   themeStickerFallbackUrl,
   themeStickerPreviewUrl,
 } from '../services/stickers';
+import { syncStickerDav } from '../services/webdav-sync';
 import '../styles/stickers.css';
+
+function WebDavPanel() {
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const directory = useRef<HTMLInputElement>(null);
+  const username = useRef<HTMLInputElement>(null);
+  const password = useRef<HTMLInputElement>(null);
+  const run = async (upload: boolean) => {
+    if (busy || !directory.current || !username.current || !password.current) return;
+    setBusy(true);
+    setNotice('正在读取表情备份…');
+    try {
+      const { added, uploaded, skipped } = await syncStickerDav(
+        directory.current.value, username.current.value, password.current.value, upload
+      );
+      setNotice(`本地新增 ${added} 个，远端新增 ${uploaded} 个，跳过 ${skipped} 个非公开链接`);
+    } catch (error) {
+      setNotice(error instanceof TypeError ? '请检查 HTTPS 地址、网络与服务器跨域设置' :
+        error instanceof SyntaxError ? '远端文件不是有效的 JSON' :
+        error instanceof Error ? error.message : '同步失败');
+    } finally {
+      if (password.current) password.current.value = '';
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="ns-spk-custom-bar">
+      <span class="ns-spk-hint">仅手动同步公开 HTTPS 图片直链、名称和分组。跳过含参数的链接，不保存凭据，不传播删除。服务器需允许跨域访问并公开 ETag。</span>
+      <input class="ns-spk-input" type="url" ref={directory} aria-label="WebDAV 目录" placeholder="https://dav.example.com/目录/" disabled={busy} />
+      <div class="ns-spk-custom-row">
+        <input class="ns-spk-input" ref={username} aria-label="WebDAV 用户名" placeholder="用户名" autoComplete="off" disabled={busy} />
+        <input class="ns-spk-input" ref={password} type="password" aria-label="WebDAV 应用密码" placeholder="应用密码" autoComplete="new-password" disabled={busy} />
+      </div>
+      <div class="ns-spk-custom-row">
+        <button type="button" class="ns-spk-btn" disabled={busy} onClick={() => void run(false)}>仅拉取</button>
+        <button type="button" class="ns-spk-btn is-primary" disabled={busy} onClick={() => void run(true)}>双向合并</button>
+        <span class="ns-spk-hint" role="status">{notice}</span>
+      </div>
+    </div>
+  );
+}
 
 export interface StickerSettingsSectionProps {
   settings: ThemeBaseSettings;
@@ -38,6 +80,7 @@ export function StickerSettingsSection({
   const [batchText, setBatchText] = useState('');
   const [uploading, setUploading] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [showDav, setShowDav] = useState(false);
   const [showJsonImport, setShowJsonImport] = useState(false);
   const [jsonInput, setJsonInput] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -214,6 +257,9 @@ export function StickerSettingsSection({
             >
               {showJsonImport ? '收起 JSON' : '导入 JSON'}
             </button>
+            <button type="button" class="ns-spk-btn" aria-expanded={showDav} onClick={() => setShowDav(!showDav)}>
+              {showDav ? '收起 WebDAV' : 'WebDAV 同步'}
+            </button>
             {customStickers.length > 0 && (
               <button
                 type="button"
@@ -251,6 +297,7 @@ export function StickerSettingsSection({
           </button>
         </div>
 
+        {showDav && <WebDavPanel />}
         {showJsonImport && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
             <textarea

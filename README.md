@@ -14,14 +14,15 @@
 
 | 脚本 | 版本 | 说明 | 安装 |
 | :--- | :-: | :--- | :-: |
-| 🍎&nbsp;[Apple&nbsp;UI](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | `v1.7.5` | 陶瓷白 / 深曜石 · 毛玻璃顶栏 · 悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
-| 📋&nbsp;[Modern&nbsp;Board](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | `v2.1.5` | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
-| 💬&nbsp;[TG](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | `v1.2.5` | Telegram 式三栏客户端 · 气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| 🍎&nbsp;[Apple&nbsp;UI](https://github.com/youbilin/nodeseek-theme/tree/main/themes/apple-ui) | `v1.7.6` | 陶瓷白 / 深曜石 · 毛玻璃顶栏 · 悬浮阅读抽屉 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) |
+| 📋&nbsp;[Modern&nbsp;Board](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | `v2.1.6` | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
+| 💬&nbsp;[TG](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | `v1.2.6` | Telegram 式三栏客户端 · 气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
+| ✳️&nbsp;[Claude&nbsp;Code](nodeseek-theme/themes/claude-code/README.md) | `v1.1.5` | Claude Code 暖调多会话工作台 · 测评副屏与自定义品牌 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/claude-code/dist/nodeseek-claude-code.user.js) |
 | ✉️&nbsp;[Seek&nbsp;Mail](nodeseek-theme/themes/seek-mail/README.md) | `v0.5.9` | `seek.li` 邮箱全站主题 · 内置 Apple / Board / TG | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) |
-| 🧩&nbsp;增强助手 | `v2.10.0` | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩&nbsp;增强助手 | `v2.10.1` | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
-> 三个论坛主题三选一即可，也可以只装助手不装主题；**NodeSeek Mail 主题**仅作用于 `seek.li` 邮箱，可与论坛主题独立同装。所有链接均为 `raw.githubusercontent.com` 直链：
+> 四个论坛主题四选一即可，也可以只装助手不装主题；**NodeSeek Mail 主题**仅作用于 `seek.li` 邮箱，可与论坛主题独立同装。所有链接均为 `raw.githubusercontent.com` 直链：
 > 本页主题为 Toolkit 修复版，主题与助手的 `@updateURL` 均指向本仓库。已装上游主题的用户需从本页重新安装一次修复版，之后由脚本管理器按其更新设置检查本仓库。
 
 | 组合 | 效果 |

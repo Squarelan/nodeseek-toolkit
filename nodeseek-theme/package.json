@@ -28,9 +28,9 @@
   "scripts": {
     "dev": "npm run dev:apple-ui",
     "build": "npm run build:apple-ui",
-    "build:all": "npm run build:apple-ui && npm run build:modern-board && npm run build:tg && npm run build:seek-mail",
+    "build:all": "npm run build:apple-ui && npm run build:modern-board && npm run build:tg && npm run build:claude-code && npm run build:seek-mail",
     "typecheck": "npm run typecheck:apple-ui",
-    "typecheck:all": "npm run typecheck:apple-ui && npm run typecheck:modern-board && npm run typecheck:tg && npm run typecheck:seek-mail",
+    "typecheck:all": "npm run typecheck:apple-ui && npm run typecheck:modern-board && npm run typecheck:tg && npm run typecheck:claude-code && npm run typecheck:seek-mail",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser/serve.mjs",
     "dev:apple-ui": "vite --config themes/apple-ui/vite.config.ts",
@@ -42,6 +42,9 @@
     "dev:tg": "vite --config themes/tg/vite.config.ts",
     "build:tg": "tsc -p themes/tg/tsconfig.json --noEmit && vite build --config themes/tg/vite.config.ts",
     "typecheck:tg": "tsc -p themes/tg/tsconfig.json --noEmit",
+    "dev:claude-code": "vite --config themes/claude-code/vite.config.ts",
+    "build:claude-code": "tsc -p themes/claude-code/tsconfig.json --noEmit && vite build --config themes/claude-code/vite.config.ts",
+    "typecheck:claude-code": "tsc -p themes/claude-code/tsconfig.json --noEmit",
     "dev:seek-mail": "vite --config themes/seek-mail/vite.config.ts",
     "build:seek-mail": "tsc -p themes/seek-mail/tsconfig.json --noEmit && vite build --config themes/seek-mail/vite.config.ts",
     "typecheck:seek-mail": "tsc -p themes/seek-mail/tsconfig.json --noEmit"

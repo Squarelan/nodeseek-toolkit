@@ -1,0 +1,92 @@
+import { resolve } from 'node:path';
+import { defineConfig } from 'vite';
+import preact from '@preact/preset-vite';
+import monkey from 'vite-plugin-monkey';
+
+const THEME_ROOT = __dirname;
+const SCRIPT_FILENAME = 'nodeseek-claude-code.user.js';
+const RAW_BASE = 'https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme';
+
+export default defineConfig({
+  root: THEME_ROOT,
+  resolve: {
+    alias: {
+      '@ns-shared': resolve(THEME_ROOT, '../../shared'),
+    },
+  },
+  plugins: [
+    preact(),
+    monkey({
+      entry: resolve(THEME_ROOT, 'src/main.tsx'),
+      userscript: {
+        name: 'nodeseek-claude-code',
+        namespace: 'https://github.com/youbilin/nodeseek-theme',
+        version: '1.1.5',
+        description:
+          'NodeSeek 暖调多会话工作台，支持帖子固定、草稿记忆、报告分屏和自定义品牌。',
+        author: 'youbilin',
+        license: 'MIT',
+        homepageURL: 'https://github.com/Squarelan/nodeseek-toolkit/tree/main/nodeseek-theme/themes/claude-code',
+        supportURL: 'https://github.com/Squarelan/nodeseek-toolkit/issues',
+        updateURL: `${RAW_BASE}/themes/claude-code/dist/${SCRIPT_FILENAME}`,
+        downloadURL: `${RAW_BASE}/themes/claude-code/dist/${SCRIPT_FILENAME}`,
+        match: ['https://www.nodeseek.com/*', 'https://nodeseek.com/*'],
+        exclude: [
+          'https://www.nodeseek.com/signIn.html*',
+          'https://www.nodeseek.com/register.html*',
+          'https://www.nodeseek.com/emailSignIn.html*',
+          'https://www.nodeseek.com/smsSignIn.html*',
+          'https://www.nodeseek.com/forgetPassword.html*',
+          'https://nodeseek.com/signIn.html*',
+          'https://nodeseek.com/register.html*',
+          'https://nodeseek.com/emailSignIn.html*',
+          'https://nodeseek.com/smsSignIn.html*',
+          'https://nodeseek.com/forgetPassword.html*',
+        ],
+        icon: 'https://www.nodeseek.com/static/image/favicon/android-chrome-192x192.png',
+        'run-at': 'document-start',
+        grant: [
+          'unsafeWindow',
+          'GM_getValue',
+          'GM_setValue',
+          'GM_deleteValue',
+          'GM_xmlhttpRequest',
+          'GM_registerMenuCommand',
+          'GM_addStyle',
+        ],
+        connect: ['api.nodeimage.com', 'www.nodeimage.com', 'nodeimage.com'],
+      },
+      build: {
+        fileName: SCRIPT_FILENAME,
+        cssSideEffects: () => {
+          return (e: string) => {
+            if (typeof GM_addStyle == 'function') {
+              GM_addStyle(e);
+              return;
+            }
+            const mountCss = () => {
+              const target = document.head || document.documentElement;
+              if (!target) return false;
+              const o = document.createElement('style');
+              o.textContent = e;
+              target.append(o);
+              return true;
+            };
+            if (!mountCss()) {
+              const mo = new MutationObserver(() => {
+                if (mountCss()) mo.disconnect();
+              });
+              mo.observe(document, { childList: true, subtree: true });
+            }
+          };
+        },
+      },
+    }),
+  ],
+  build: {
+    outDir: resolve(THEME_ROOT, 'dist'),
+    emptyOutDir: true,
+    target: 'es2022',
+    minify: 'esbuild',
+  },
+});

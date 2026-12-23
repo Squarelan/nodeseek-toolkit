@@ -412,6 +412,7 @@ export interface ThemeBaseSettings {
   autoCheckinMode: AutoCheckinMode;
   defaultMdExportMode: ExportMdMode;
   postSheetExpanded: boolean;
+  postSheetSide: 'left' | 'right';
   /** Reduce GPU/VRAM & RAM usage by disabling backdrop blur and shrinking in-memory cache */
   lowMemoryMode: boolean;
   /** Automatically open left ReportDock on wide viewports when a post contains :::: tabs or ANSI reports */

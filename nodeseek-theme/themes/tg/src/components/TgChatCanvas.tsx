@@ -1,3 +1,18 @@
+import { Fragment } from 'preact';
+import {
+  ReplyCollapsedRow,
+  ReplyViewToggle,
+} from '@ns-shared/components/ReplyTreeUi';
+import {
+  buildReplyTree,
+  flattenReplyTree,
+  type ReplyViewMode,
+} from '@ns-shared/utils/reply-tree';
+import {
+  getCommentPageGap,
+  getNextUnloadedPage as nextWindowPage,
+  isFloorAfterGap,
+} from '@ns-shared/utils/post-pagination';
 import { hasEditedTime, formatEditedText, formatEditedTooltip } from '@ns-shared/services/api/format';
 import { createPortal } from 'preact/compat';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -198,6 +213,10 @@ export function TgChatCanvas({
   const [loadedPages, setLoadedPages] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [commentViewMode, setCommentViewMode] = useState<ReplyViewMode>('timeline');
+  const [expandedBranches, setExpandedBranches] = useState<Set<number>>(() => new Set());
+  const [loadingTreePage, setLoadingTreePage] = useState<number | null>(null);
+  const [jumpingLast, setJumpingLast] = useState(false);
   const [loadingPrev, setLoadingPrev] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [onlyOp, setOnlyOp] = useState(false);
@@ -311,6 +330,12 @@ export function TgChatCanvas({
 
       setError(null);
       setOnlyOp(false);
+      setCommentViewMode('timeline');
+      setExpandedBranches(new Set());
+      setLoadingTreePage(null);
+      setJumpingLast(false);
+      setLoadingPrev(false);
+      setLoadingMore(false);
       if (progressBarRef.current) progressBarRef.current.style.transform = 'scaleX(0)';
       quickJumpRef.current?.classList.remove('is-visible');
       setExportMenuOpen(false);
@@ -612,14 +637,102 @@ export function TgChatCanvas({
   }, [activePost, activeComments, loadedPages, targetFloor, targetCommentId]);
   const hasPrevPages = prevUnloadedPage !== null;
 
+  const pageGap = useMemo(
+    () => activePost ? getCommentPageGap(loadedPages, activePost.postPageCount) : null,
+    [loadedPages, activePost?.postPageCount]
+  );
+  const hasUnloadedLastPage = Boolean(activePost && maxLoadedPage < activePost.postPageCount);
+  const forwardPage = activePost ? nextWindowPage(loadedPages, activePost.postPageCount) : null;
+
+  const jumpToLastPage = useCallback(async () => {
+    const scroller = scrollRef.current;
+    if (!activePost || !postId || activePost.postId !== postId) return;
+    if (maxLoadedPage >= activePost.postPageCount) {
+      scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+      return;
+    }
+    if (jumpingLast) return;
+    setCommentViewMode('timeline');
+    const expectedReq = reqIdRef.current;
+    setJumpingLast(true);
+    try {
+      let targetPage = activePost.postPageCount;
+      let data = await fetchPostPage(postId, targetPage, false);
+      if (expectedReq !== reqIdRef.current) return;
+      if (data.postPageCount > targetPage) {
+        targetPage = data.postPageCount;
+        data = await fetchPostPage(postId, targetPage, false);
+        if (expectedReq !== reqIdRef.current) return;
+      }
+      if (data.postPageCount > activePost.postPageCount) {
+        setPost((prev) =>
+          prev && prev.postId === postId ? { ...prev, postPageCount: data.postPageCount } : prev
+        );
+      }
+      setComments((prev) => {
+        const seen = new Set(prev.map((c) => c.commentId));
+        const merged = [...prev];
+        appendUniqueComments(merged, data.comments, seen);
+        return sortCommentsForDisplay(merged);
+      });
+      setLoadedPages((prev) =>
+        prev.includes(targetPage) ? prev : [...prev, targetPage].sort((a, b) => a - b)
+      );
+      const latestFloor = data.comments.reduce(
+        (max, c) => (c.floorIndex > max ? c.floorIndex : max),
+        0
+      );
+      if (jumpScrollTimerRef.current !== null) window.clearTimeout(jumpScrollTimerRef.current);
+      jumpScrollTimerRef.current = window.setTimeout(() => {
+        jumpScrollTimerRef.current = null;
+        if (expectedReq !== reqIdRef.current) return;
+        const el = scrollRef.current;
+        if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        if (latestFloor > 0) scheduleHighlightFloor(latestFloor, 2000);
+      }, 60);
+    } catch (e) {
+      if (expectedReq !== reqIdRef.current || isAbortError(e)) return;
+      onToast(e instanceof Error ? e.message : '跳转最后一页失败', 'error');
+    } finally {
+      if (expectedReq === reqIdRef.current) setJumpingLast(false);
+    }
+  }, [activePost, postId, maxLoadedPage, jumpingLast, scheduleHighlightFloor, onToast]);
+
+  const loadSpecificPage = useCallback(
+    async (pageNum: number, _targetFloor?: number) => {
+      if (!post || !postId || post.postId !== postId || loadingTreePage !== null) return;
+      if (pageNum < 1 || pageNum > post.postPageCount || loadedPages.includes(pageNum)) return;
+      const expectedReq = reqIdRef.current;
+      setLoadingTreePage(pageNum);
+      try {
+        const data = await fetchPostPage(postId, pageNum, false);
+        if (expectedReq !== reqIdRef.current) return;
+        setComments((prev) => {
+          const seen = new Set(prev.map((c) => c.commentId));
+          const merged = [...prev];
+          appendUniqueComments(merged, data.comments, seen);
+          return sortCommentsForDisplay(merged);
+        });
+        setLoadedPages((prev) => (prev.includes(pageNum) ? prev : [...prev, pageNum].sort((a, b) => a - b)));
+      } catch (e) {
+        if (expectedReq !== reqIdRef.current || isAbortError(e)) return;
+        onToast(e instanceof Error ? e.message : `加载第 ${pageNum} 页失败`, 'error');
+      } finally {
+        if (expectedReq === reqIdRef.current) setLoadingTreePage(null);
+      }
+    },
+    [post, postId, loadingTreePage, loadedPages, onToast]
+  );
+
   const loadNextPage = useCallback(async () => {
-    if (!activePost || loadingMore || nextUnloadedPage === null) return;
+    if (!activePost || loadingMore || forwardPage === null) return;
+    const expectedReq = reqIdRef.current;
     const targetPid = activePost.postId;
-    const targetPg = nextUnloadedPage;
+    const targetPg = forwardPage;
     setLoadingMore(true);
     try {
       const pNext = await fetchPostPage(targetPid, targetPg);
-      if (targetPid !== postId) return;
+      if (expectedReq !== reqIdRef.current) return;
       setComments((prev) => {
         const seen = new Set(prev.map((c) => c.commentId));
         const merged = [...prev];
@@ -628,20 +741,22 @@ export function TgChatCanvas({
       });
       setLoadedPages((prev) => (prev.includes(targetPg) ? prev : [...prev, targetPg].sort((a, b) => a - b)));
     } catch (e) {
+      if (expectedReq !== reqIdRef.current || isAbortError(e)) return;
       onToast(e instanceof Error ? e.message : '加载更多回复失败', 'error');
     } finally {
-      setLoadingMore(false);
+      if (expectedReq === reqIdRef.current) setLoadingMore(false);
     }
-  }, [activePost, loadingMore, nextUnloadedPage, postId, onToast]);
+  }, [activePost, loadingMore, forwardPage, postId, onToast]);
 
   const loadPrevPage = useCallback(async () => {
     if (!activePost || loadingPrev || prevUnloadedPage === null) return;
+    const expectedReq = reqIdRef.current;
     const targetPid = activePost.postId;
     const targetPg = prevUnloadedPage;
     setLoadingPrev(true);
     try {
       const pPrev = await fetchPostPage(targetPid, targetPg);
-      if (targetPid !== postId) return;
+      if (expectedReq !== reqIdRef.current) return;
       setComments((prev) => {
         const seen = new Set(prev.map((c) => c.commentId));
         const merged = [...prev];
@@ -650,16 +765,17 @@ export function TgChatCanvas({
       });
       setLoadedPages((prev) => (prev.includes(targetPg) ? prev : [...prev, targetPg].sort((a, b) => a - b)));
     } catch (e) {
+      if (expectedReq !== reqIdRef.current || isAbortError(e)) return;
       onToast(e instanceof Error ? e.message : '加载上一页回复失败', 'error');
     } finally {
-      setLoadingPrev(false);
+      if (expectedReq === reqIdRef.current) setLoadingPrev(false);
     }
   }, [activePost, loadingPrev, prevUnloadedPage, postId, onToast]);
 
   useEffect(() => {
     const sentinel = moreSentinelRef.current;
     const root = scrollRef.current;
-    if (!sentinel || !root || !hasMorePages || loading || loadingMore) return;
+    if (!sentinel || !root || forwardPage === null || jumpingLast || loading || loadingMore) return;
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) void loadNextPage();
@@ -668,7 +784,7 @@ export function TgChatCanvas({
     );
     io.observe(sentinel);
     return () => io.disconnect();
-  }, [hasMorePages, loading, loadingMore, loadNextPage]);
+  }, [forwardPage, jumpingLast, loading, loadingMore, loadNextPage]);
 
   const jumpToFloor = useCallback(
     async (floor: number) => {
@@ -1034,6 +1150,61 @@ export function TgChatCanvas({
     return onlyOp && activePost ? list.filter((c) => c.poster.uid === activePost.op.uid) : list;
   }, [activeComments, onlyOp, activePost]);
 
+  const commentByFloor = useMemo(() => {
+    const map = new Map<number, NsCommentItem>();
+    for (const c of activeComments) map.set(c.floorIndex, c);
+    return map;
+  }, [activeComments]);
+
+  const replyTree = useMemo(
+    () =>
+      buildReplyTree(
+        replyComments.map((c) => ({
+          commentId: c.commentId,
+          floorIndex: c.floorIndex,
+          posterName: c.poster.name,
+          markdown: c.markdown,
+          html: c.html,
+        })),
+        {
+          postId: activePost?.postId || 0,
+          commentsPerPage: activePost?.commentsPerPage || 10,
+        }
+      ),
+    [replyComments, activePost?.postId, activePost?.commentsPerPage]
+  );
+
+  const flattenedTreeRows = useMemo(
+    () =>
+      commentViewMode === 'tree'
+        ? flattenReplyTree(replyTree, { expandedParents: expandedBranches })
+        : [],
+    [commentViewMode, replyTree, expandedBranches]
+  );
+
+  const expandBranch = useCallback((parentFloor: number) => {
+    setExpandedBranches((prev) => {
+      if (prev.has(parentFloor)) return prev;
+      const next = new Set(prev);
+      next.add(parentFloor);
+      return next;
+    });
+  }, []);
+
+  const handleJumpFloorSync = useCallback(
+    (floor: number) => {
+      void jumpToFloor(floor);
+    },
+    [jumpToFloor]
+  );
+
+  const handleLoadTreePageSync = useCallback(
+    (page: number, floor: number) => {
+      void loadSpecificPage(page, floor);
+    },
+    [loadSpecificPage]
+  );
+
   const postSearchMatches = useMemo(() => {
     const q = postSearchQuery.trim();
     if (!q || !activePost || /^#\d+$/.test(q)) return [];
@@ -1341,6 +1512,15 @@ export function TgChatCanvas({
               </button>
 
               <button
+                  type="button"
+                  class="ns-chip-btn"
+                  disabled={jumpingLast}
+                  title="跳至最后一页评论"
+                  onClick={() => void jumpToLastPage()}
+                >
+                  {jumpingLast ? '加载中…' : '末页'}
+                </button>
+                <button
                 type="button"
                 class="tg-hdr-btn"
                 onClick={() => void loadPost(postId, maxLoadedPage, true)}
@@ -1569,7 +1749,7 @@ export function TgChatCanvas({
             const el = scrollRef.current;
             if (!el) return;
             const top = el.scrollTop;
-            const nextJump = top > 280;
+            const nextJump = top > 280 || hasUnloadedLastPage;
             const qj = quickJumpRef.current;
             if (qj) {
               const visible = qj.classList.contains('is-visible');
@@ -1849,7 +2029,7 @@ export function TgChatCanvas({
 
               {/* Upward pagination: pages above the active window are fetched
                   on demand (notification jumps only load their own page). */}
-              {hasPrevPages && (
+              {hasMorePages && hasPrevPages && (
                 <div class="tg-service-row">
                   <button
                     type="button"
@@ -1867,11 +2047,12 @@ export function TgChatCanvas({
                 <span class="tg-service-pill ns-num">
                   讨论消息 · 已加载 {replyComments.length} 条 · 共 {activePost.postPageCount} 页
                 </span>
-                {activePost.postPageCount > 1 && maxLoadedPage < activePost.postPageCount && (
+                <ReplyViewToggle mode={commentViewMode} onChange={setCommentViewMode} linkedCount={replyTree.linkedCount} />
+                {hasUnloadedLastPage && (
                   <button
                     type="button"
                     class="tg-service-pill is-clickable"
-                    onClick={() => void loadPost(postId, activePost.postPageCount, false)}
+                    disabled={jumpingLast} onClick={() => void jumpToLastPage()}
                   >
                     跳至最新第 {activePost.postPageCount} 页 →
                   </button>
@@ -1887,9 +2068,61 @@ export function TgChatCanvas({
                 </div>
               ) : (
                 <div class="tg-bubbles-list">
-                  {replyComments.map((c) => (
+                  {(() => {
+                    let gapRendered = false;
+                    const rows =
+                      commentViewMode === 'tree'
+                        ? flattenedTreeRows
+                        : replyComments.map((c) => ({
+                            kind: 'comment' as const,
+                            floorIndex: c.floorIndex,
+                            node: replyTree.nodes.get(c.floorIndex),
+                          }));
+                    return rows.map((row) => {
+                    if (row.kind === 'collapsed') {
+                      return (
+                        <ReplyCollapsedRow
+                          key={`collapse-${row.parentFloor}`}
+                          parentFloor={row.parentFloor}
+                          hiddenCount={row.hiddenCount}
+                          visualDepth={row.visualDepth}
+                          onExpand={expandBranch}
+                        />
+                      );
+                    }
+                    const c = commentByFloor.get(row.floorIndex);
+                    if (!c) return null;
+                    const showGapBefore =
+                      !gapRendered &&
+                      pageGap !== null &&
+                      commentViewMode === 'timeline' &&
+                      !c.pined &&
+                      !c.hot &&
+                      isFloorAfterGap(c.floorIndex, pageGap, activePost.commentsPerPage);
+                    if (showGapBefore) gapRendered = true;
+                    const node = row.node;
+                    const parentComment =
+                      node && node.parentFloor !== null ? commentByFloor.get(node.parentFloor) : undefined;
+                    return (
+                    <Fragment key={c.commentId}>
+                    {showGapBefore && pageGap && (
+                      <div class="ns-page-gap-row">
+                        <span class="ns-page-gap-text ns-num">
+                          {pageGap.count === 1
+                            ? `省略第 ${pageGap.fromPage} 页`
+                            : `已跳过第 ${pageGap.fromPage} – ${pageGap.toPage} 页（共 ${pageGap.count} 页）`}
+                        </span>
+                        <button
+                          type="button"
+                          class="ns-btn ns-btn-secondary ns-btn-sm"
+                          disabled={loadingTreePage !== null}
+                          onClick={() => void loadSpecificPage(pageGap.nextUpPage)}
+                        >
+                          {loadingTreePage !== null ? '正在加载…' : `加载第 ${pageGap.nextUpPage} 页 ↑`}
+                        </button>
+                      </div>
+                    )}
                     <TgMessageBubble
-                      key={c.commentId}
                       postId={activePost.postId}
                       comment={c}
                       isOutgoing={Boolean(alignMeRight && c.poster.isMe)}
@@ -1903,23 +2136,34 @@ export function TgChatCanvas({
                       onUpvote={handleUpvote}
                       onChickenLeg={handleChickenLeg}
                       onDislike={handleDislike}
-                      onPin={handlePin}
+                          onPin={handlePin}
+                          replyNode={node}
+                          parentComment={parentComment}
+                          replyTree={replyTree}
+                          commentByFloor={commentByFloor}
+                          inTreeMode={commentViewMode === 'tree'}
+                          loadingTreePage={loadingTreePage}
+                          onJumpFloor={handleJumpFloorSync}
+                          onLoadTreePage={handleLoadTreePageSync}
                     />
-                  ))}
+                    </Fragment>
+                    );
+                    });
+                  })()}
                 </div>
               )}
 
               {/* Load Next Comment Page Sentinel */}
               <div ref={moreSentinelRef} class="tg-service-row tg-more-row">
-                {loadingMore && nextUnloadedPage !== null ? (
-                  <span class="tg-service-pill">正在加载第 {nextUnloadedPage} 页消息…</span>
-                ) : hasMorePages && nextUnloadedPage !== null ? (
+                {loadingMore && forwardPage !== null ? (
+                  <span class="tg-service-pill">正在加载第 {forwardPage} 页消息…</span>
+                ) : forwardPage !== null ? (
                   <button
                     type="button"
                     class="tg-service-pill is-clickable"
                     onClick={() => void loadNextPage()}
                   >
-                    加载第 {nextUnloadedPage} 页消息（{loadedPages.length}/{activePost.postPageCount} 页）
+                    加载第 {forwardPage} 页消息（{loadedPages.length}/{activePost.postPageCount} 页）
                   </button>
                 ) : null}
               </div>
@@ -1930,7 +2174,7 @@ export function TgChatCanvas({
 
       {/* Floating Quick-Jump Buttons (CSS-toggled, zero React renders) */}
       {activePost && (
-        <div class="tg-quickjump" ref={quickJumpRef} role="group" aria-label="快捷滚动">
+        <div class={`tg-quickjump${hasUnloadedLastPage ? ' is-visible' : ''}`} ref={quickJumpRef} role="group" aria-label="快捷滚动">
           <button
             type="button"
             class="tg-qj-btn"
@@ -1952,14 +2196,13 @@ export function TgChatCanvas({
           <button
             type="button"
             class="tg-qj-btn"
-            onClick={() =>
-              scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-            }
-            title="直达最新楼层"
-            aria-label="直达底部"
-          >
-            <IconArrowDown size={15} />
-          </button>
+            onClick={() => void jumpToLastPage()}
+                disabled={jumpingLast}
+                title="直达最新楼层"
+                aria-label={hasUnloadedLastPage ? '直达最后一页评论' : '直达底部'}
+              >
+                {hasUnloadedLastPage ? <span>末</span> : <IconArrowDown size={14} />}
+              </button>
         </div>
       )}
 

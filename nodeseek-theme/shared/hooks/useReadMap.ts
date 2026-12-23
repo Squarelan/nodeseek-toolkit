@@ -29,5 +29,5 @@ export function useReadMap() {
     };
   }, []);
 
-  return { readMap, markRead };
+  return { readMap, markRead, setReadMap };
 }

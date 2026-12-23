@@ -1087,6 +1087,18 @@ html.seek-mail-skin[data-sm-skin="claude-code"][data-sm-mode="dark"] {
   --info-foreground: 0 0% 100% !important;
 }
 
+html.seek-mail-skin[data-sm-skin="claude-code"],
+html.seek-mail-skin[data-sm-skin="claude-code"] body {
+  background: #faf9f5 !important;
+  color: #141413 !important;
+}
+
+html.seek-mail-skin[data-sm-skin="claude-code"][data-sm-mode="dark"],
+html.seek-mail-skin[data-sm-skin="claude-code"][data-sm-mode="dark"] body {
+  background: #262624 !important;
+  color: #f3f1ea !important;
+}
+
 html.seek-mail-skin[data-sm-skin="claude-code"] .theme-app-shell {
   background: #faf9f5 !important;
 }
@@ -1096,24 +1108,62 @@ html.seek-mail-skin[data-sm-skin="claude-code"][data-sm-mode="dark"] .theme-app-
 }
 
 html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) > div {
-  background: radial-gradient(circle at 20% 18%, rgba(217, 119, 87, 0.1), transparent 46%), #faf9f5 !important;
+  background:
+    radial-gradient(circle at 18% 14%, rgba(217, 119, 87, 0.12), transparent 46%),
+    radial-gradient(circle at 84% 86%, rgba(168, 107, 21, 0.07), transparent 46%),
+    linear-gradient(180deg, #faf9f5 0%, #f3f0e8 100%) !important;
 }
 
 html.seek-mail-skin[data-sm-skin="claude-code"][data-sm-mode="dark"] #app:not(:has(.theme-app-shell)) > div {
-  background: radial-gradient(circle at 20% 18%, rgba(224, 132, 100, 0.14), transparent 48%), #262624 !important;
+  background:
+    radial-gradient(circle at 18% 14%, rgba(224, 132, 100, 0.14), transparent 48%),
+    radial-gradient(circle at 84% 86%, rgba(168, 107, 21, 0.08), transparent 46%),
+    linear-gradient(180deg, #262624 0%, #1e1e1c 100%) !important;
 }
 
 html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) .bg-card,
-html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) .rounded-lg.border {
+html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) .rounded-lg.border:not(.bg-card *) {
   background: hsl(var(--card)) !important;
   border-color: hsl(var(--border)) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 10px 30px rgba(20, 20, 19, 0.08) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 14px 36px rgba(20, 20, 19, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
 }
 
 html.seek-mail-skin[data-sm-skin="claude-code"][data-sm-mode="dark"] #app:not(:has(.theme-app-shell)) .bg-card,
-html.seek-mail-skin[data-sm-skin="claude-code"][data-sm-mode="dark"] #app:not(:has(.theme-app-shell)) .rounded-lg.border {
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42) !important;
+html.seek-mail-skin[data-sm-skin="claude-code"][data-sm-mode="dark"] #app:not(:has(.theme-app-shell)) .rounded-lg.border:not(.bg-card *) {
+  background: rgba(45, 45, 42, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) .bg-card .rounded-lg.border {
+  background: hsl(var(--muted) / 0.72) !important;
+  border-color: hsl(var(--border)) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+
+html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) :where(.btn-primary, button.bg-primary, a.bg-primary) {
+  background: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+  border-color: hsl(var(--primary)) !important;
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+}
+
+html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) :where(.btn-primary, button.bg-primary, a.bg-primary):hover {
+  background: #c6613f !important;
+  border-color: #c6613f !important;
+}
+
+html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) .border-b-2 {
+  border-radius: 0 !important;
+}
+
+html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) .border-b-2.border-primary,
+html.seek-mail-skin[data-sm-skin="claude-code"] #app:not(:has(.theme-app-shell)) button[aria-selected="true"].border-b-2 {
+  border-bottom-color: hsl(var(--primary)) !important;
+  color: hsl(var(--foreground)) !important;
 }
 
 html.seek-mail-skin[data-sm-skin="claude-code"] .theme-app-shell .mail-sidebar {
@@ -1277,7 +1327,7 @@ html.seek-mail-skin[data-sm-skin="claude-code"] :where(
   textarea,
   select,
   div.border:has(> input[type="text"].border-none)
-):not(.mail-content *):not(.ProseMirror *):not(article *) {
+):not(.border-none):not(.mail-content *):not(.ProseMirror *):not(article *) {
   background-color: hsl(var(--card)) !important;
   border-color: hsl(var(--input)) !important;
   color: hsl(var(--foreground)) !important;
@@ -1402,7 +1452,8 @@ html.seek-mail-skin[data-sm-skin="claude-code"] [role="dialog"] {
   bottom: 20px;
   transform: translateX(-50%);
   z-index: 2147483000;
-  width: 248px;
+  width: 304px;
+  max-width: calc(100vw - 24px);
   margin-top: 0;
   padding: 8px 10px;
   border: 1px solid hsl(var(--border));
@@ -1513,6 +1564,13 @@ aside.mail-sidebar.is-compact #seek-mail-sidebar-dock .sm-sidebar-dock-compact-g
   grid-template-columns: repeat(2, 1fr);
 }
 
+#seek-mail-sidebar-dock.is-floating-auth .sm-dock-skin-pills {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+#seek-mail-sidebar-dock.is-floating-auth .sm-sidebar-dock[data-skin="apple-ui"] .sm-dock-skin-pills {
+  border-radius: 9999px;
+}
 #seek-mail-sidebar-dock .sm-sidebar-dock[data-skin="apple-ui"] .sm-dock-pills,
 #seek-mail-sidebar-dock .sm-sidebar-dock[data-skin="apple-ui"] .sm-dock-pill,
 #seek-mail-sidebar-dock .sm-sidebar-dock[data-skin="apple-ui"] .sm-dock-native-btn,

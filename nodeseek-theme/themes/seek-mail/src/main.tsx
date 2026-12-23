@@ -11,7 +11,11 @@ const DOCK_MOUNT_ID = 'seek-mail-sidebar-dock';
 const SKIN_CLASS = 'seek-mail-skin';
 
 function isSecurityCheckPage(): boolean {
-  if (document.getElementById('slg-box') || document.getElementById('slg-bg')) {
+  if (
+    document.getElementById('sl-box') ||
+    document.getElementById('slg-box') ||
+    document.getElementById('slg-bg')
+  ) {
     return true;
   }
   if (document.querySelector('script[src*="safeline"], script[src*="challenge.rivers.chaitin.cn"]')) {

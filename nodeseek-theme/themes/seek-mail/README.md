@@ -4,7 +4,7 @@
 
 **面向 [NodeSeek Mail (`seek.li`)](https://seek.li/) 的全站结构级四套油猴主题（Apple UI / Modern Board / TG / Claude Code）**
 
-[![Version](https://img.shields.io/badge/Version-v0.6.1-0071E3?style=flat-square)](../../CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v0.6.2-0071E3?style=flat-square)](../../CHANGELOG.md)
 [![Themes](https://img.shields.io/badge/Skins-Apple_%7C_Board_%7C_TG_%7C_Claude-D97757?style=flat-square)](#效果预览)
 [![Dual Mode](https://img.shields.io/badge/Mode-Auto_%7C_Light_%7C_Dark-17212B?style=flat-square)](#核心特性)
 [![License](https://img.shields.io/badge/License-MIT-6C7883?style=flat-square)](../../LICENSE)
@@ -57,7 +57,7 @@
 
 1. 浏览器需已安装 **Tampermonkey**、**Violentmonkey** 或 **ScriptCat**。
 2. 点击 [**安装 `seek-li-mail-shell.user.js`**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js)，确认安装即可支持自动更新。
-3. 访问 [seek.li](https://seek.li/) 立即生效；侧栏底部（折叠态显示双图标按钮）、登录页底部与油猴脚本菜单均可实时切换 **Apple / Board / TG**、**自动（跟随系统）/ 浅色 / 深色** 或一键切回原版。
+3. 访问 [seek.li](https://seek.li/) 立即生效；侧栏底部（折叠态显示双图标按钮）、登录页底部与油猴脚本菜单均可实时切换 **Apple / Board / TG / Claude Code**、**自动（跟随系统）/ 浅色 / 深色** 或一键切回原版。
 
 > [!NOTE]
 > - 本脚本仅作用于 `https://seek.li/*`，与 `nodeseek.com` 论坛主题完全独立，可同时安装。
@@ -68,7 +68,7 @@
 
 ## 核心特性
 
-- **单脚本三套结构级皮肤实时切换**：无需安装多个脚本，侧栏底部图标分段栏一键切换 **Apple UI**、**Modern Board**、**TG**，配置持久化到 `GM_setValue`。
+- **单脚本四套结构级皮肤实时切换**：无需安装多个脚本，侧栏底部图标分段栏一键切换 **Apple UI**、**Modern Board**、**TG**、**Claude Code**，配置持久化到 `GM_setValue`。
 - **原生 Vue 3 功能 100% 完整保留**：验证码一键复制、批量勾选、高级多条件搜索、Tiptap 富文本与附件/图片上传、定时发送与撤回、稍后提醒、自定义文件夹/标签、拖拽分栏与全部管理后台均原生可用。
 - **系统级深浅色同步**：支持「自动（跟随系统）/ 浅色 / 深色」三档，并动态同步站内 `@media (prefers-color-scheme: dark)` 样式表规则，杜绝系统深色下切浅色时隐私条与状态徽章错色。
 - **全站细节统一打磨**：

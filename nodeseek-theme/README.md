@@ -97,7 +97,24 @@
 </details>
 
 <details>
-<summary><strong>seek-li-mail-shell</strong>（v0.5.9 · NodeSeek Mail <code>seek.li</code> 全站深度主题 / 内置 Apple UI · Modern Board · TG）— 点击展开截图</summary>
+<summary><strong>nodeseek-claude-code</strong>（v1.1.6 · Claude Code 暖调多会话工作台 / Warm Parchment & Stone Charcoal / 测评副屏与自定义品牌）— 点击展开截图</summary>
+<br />
+
+<p align="center">
+  <img src="themes/claude-code/assets/screenshots/feed-light.png" alt="nodeseek-claude-code 浅色首页" width="49%" />
+  <img src="themes/claude-code/assets/screenshots/feed-dark.png" alt="nodeseek-claude-code 深色首页" width="49%" />
+</p>
+<p align="center">
+  <img src="themes/claude-code/assets/screenshots/thread-session-light.png" alt="nodeseek-claude-code 多会话阅读" width="49%" />
+  <img src="themes/claude-code/assets/screenshots/settings-logo-dark.png" alt="nodeseek-claude-code 自定义品牌设置" width="49%" />
+</p>
+
+> 完整主题特性与快捷键说明，请参阅 **[`themes/claude-code/README.md`](themes/claude-code/README.md)**。
+
+</details>
+
+<details>
+<summary><strong>seek-li-mail-shell</strong>（v0.6.2 · NodeSeek Mail <code>seek.li</code> 全站深度主题 / 内置 Apple UI · Modern Board · TG · Claude Code）— 点击展开截图</summary>
 <br />
 
 <p align="center">
@@ -124,7 +141,7 @@
 | **`nodeseek-apple-ui`** | 极简 Apple 质感 · 陶瓷白 / 深曜石双主题、液态毛玻璃顶栏、宽幅悬浮抽屉、测评左侧分屏工作台、每日自动签到与全站 SPA 增强 | `v1.7.6` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/apple-ui/dist/nodeseek-apple-ui.user.js) | [查看完整文档](themes/apple-ui/README.md) |
 | **`nodeseek-modern-board`** | 全屏左右分屏工作台（Linear / Studio 架构）· Studio Paper / Linear Graphite + 电光钴蓝、可折叠导轨、可拖拽讨论流、右侧内嵌直读、每日自动签到与社区驾驶舱 | `v2.1.6` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) | [查看完整文档](themes/modern-board/README.md) |
 | **`nodeseek-tg`** | Telegram Desktop / Web A 原生三栏客户端 · 竖向文件夹导轨、圆形头像聊天流、经典涂鸦壁纸画布、宽幅频道主帖卡、带尾讨论气泡与原生双栏私信通知 | `v1.2.6` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) | [查看完整文档](themes/tg/README.md) |
-| **`nodeseek-claude-code`** | Claude Code 暖调多会话工作台 · Warm Parchment / Stone Charcoal、左侧并行 Sessions 钉选、右侧 ANSI/报告分屏与自定义品牌 Logo | `v1.1.5` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/claude-code/dist/nodeseek-claude-code.user.js) | [查看完整文档](themes/claude-code/README.md) |
+| **`nodeseek-claude-code`** | Claude Code 暖调多会话工作台 · Warm Parchment / Stone Charcoal、左侧并行 Sessions 钉选、右侧 ANSI/报告分屏与自定义品牌 Logo | `v1.1.6` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/claude-code/dist/nodeseek-claude-code.user.js) | [查看完整文档](themes/claude-code/README.md) |
 | **`seek-li-mail-shell`** | **NodeSeek Mail (`seek.li`) 全站深度主题** · 单脚本内置 Apple UI / Modern Board / TG / Claude Code 四套结构级换肤与「自动 / 浅色 / 深色」切换，覆盖邮箱、后台与登录页，完整保留原版全部功能且 SafeLine 零侵入 | `v0.6.2` | [**安装脚本**](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/seek-mail/dist/seek-li-mail-shell.user.js) | [查看完整文档](themes/seek-mail/README.md) |
 | *社区共建主题* | 欢迎贡献 Linear / Notion / Terminal / Material / Minimal 等全新风格主题 | — | — | [创建新主题](docs/THEME_DEVELOPMENT.md#7-从零创建一个新主题) |
 

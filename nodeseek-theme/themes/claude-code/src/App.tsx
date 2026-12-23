@@ -234,6 +234,7 @@ export function App() {
   const reader = usePostReader({
     initialPostId: isNativePage ? null : initial.postId,
     initialPage: initialPostPage,
+    getReplyCount: (pid) => feed.items.find((it) => it.postId === pid)?.commentsCount,
     onReadUpdated: setReadMap,
     onError: (msg) => pushToast(msg, 'error'),
   });

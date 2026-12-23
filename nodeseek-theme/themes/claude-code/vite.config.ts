@@ -21,7 +21,7 @@ export default defineConfig({
       userscript: {
         name: 'nodeseek-claude-code',
         namespace: 'https://github.com/youbilin/nodeseek-theme',
-        version: '1.1.5',
+        version: '1.1.6',
         description:
           'NodeSeek 暖调多会话工作台，支持帖子固定、草稿记忆、报告分屏和自定义品牌。',
         author: 'youbilin',

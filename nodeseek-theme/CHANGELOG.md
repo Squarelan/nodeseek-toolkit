@@ -4,7 +4,9 @@
 
 ---
 
-## Toolkit 修复版 Apple UI 1.7.6 / Modern Board 2.1.6 / TG 1.2.6 / Claude Code 1.1.5
+## Toolkit 修复版 Apple UI 1.7.6 / Modern Board 2.1.6 / TG 1.2.6 / Claude Code 1.1.6
+
+- Claude Code (`v1.1.6`) 接入列表与热榜回复数，对齐多页帖已读回复计数，消除看完第 1 页返回列表时残留的误报未读角标。
 
 - Seek Mail (`v0.6.2`) 新增并补全 **Claude Code** 皮肤（暖调羊皮纸 / 炭黑与陶土橙），覆盖侧栏写信/邮箱切换/菜单、列表筛选与搜索框、阅读工具栏与正文卡片、表单输入/开关/保存条及登录页全套样式（含单行 4 主题底部切换浮条与 SafeLine `#sl-box` 防护）。
 

@@ -9,6 +9,8 @@ declare function GM_registerMenuCommand(caption: string, onClick: () => void): v
 
 const DOCK_MOUNT_ID = 'seek-mail-sidebar-dock';
 const SKIN_CLASS = 'seek-mail-skin';
+const AUTH_PATH_RE = /^\/(login|signin|sign-in|register|signup|sign-up|auth|forgot|reset|verify)(?:\/|$)/i;
+const FLOATING_FALLBACK_DELAY_MS = 450;
 
 function isSecurityCheckPage(): boolean {
   if (
@@ -34,8 +36,37 @@ if (isRealSeekApp()) {
   let savedOriginalDarkClass: boolean | null = null;
   let stopAvatarAnnotator: (() => void) | null = null;
   let mountScheduled = false;
+  let floatingTimer: number | null = null;
+  let hasSeenShell = false;
   let mutatingSelf = false;
   const trackedDarkMediaRules = new Map<CSSMediaRule, string>();
+
+  const clearFloatingTimer = () => {
+    if (floatingTimer !== null) {
+      window.clearTimeout(floatingTimer);
+      floatingTimer = null;
+    }
+  };
+
+  const removeDock = () => {
+    const existing = document.getElementById(DOCK_MOUNT_ID);
+    if (existing) {
+      render(null, existing);
+      existing.remove();
+    }
+  };
+
+  const setViewAttr = (view: 'shell' | 'auth' | null) => {
+    const html = document.documentElement;
+    if (!html) return;
+    if (!view || !currentSettings.enabled) {
+      if (html.hasAttribute('data-sm-view')) html.removeAttribute('data-sm-view');
+      return;
+    }
+    if (html.getAttribute('data-sm-view') !== view) {
+      html.setAttribute('data-sm-view', view);
+    }
+  };
 
   const syncDarkMediaRules = (target: 'native' | 'auto' | 'light' | 'dark') => {
     for (const sheet of Array.from(document.styleSheets)) {
@@ -84,6 +115,7 @@ if (isRealSeekApp()) {
       if (html.classList.contains(SKIN_CLASS)) html.classList.remove(SKIN_CLASS);
       if (html.hasAttribute('data-sm-skin')) html.removeAttribute('data-sm-skin');
       if (html.hasAttribute('data-sm-mode')) html.removeAttribute('data-sm-mode');
+      if (html.hasAttribute('data-sm-view')) html.removeAttribute('data-sm-view');
       if (savedOriginalDarkClass !== null) {
         html.classList.toggle('dark', savedOriginalDarkClass);
         savedOriginalDarkClass = null;
@@ -131,8 +163,40 @@ if (isRealSeekApp()) {
   const renderDock = () => {
     if (!document.body) return;
     const sidebar = document.querySelector('aside.mail-sidebar');
-    const isFloatingHost = !sidebar;
-    const targetHost = sidebar || document.body;
+    const hasShell = Boolean(sidebar || document.querySelector('.theme-app-shell'));
+    if (hasShell) {
+      hasSeenShell = true;
+      clearFloatingTimer();
+      setViewAttr('shell');
+      if (!sidebar) {
+        // Shell is mounted or transitioning before sidebar settles; never flash floating auth dock.
+        const existing = document.getElementById(DOCK_MOUNT_ID);
+        if (existing?.classList.contains('is-floating-auth')) removeDock();
+        return;
+      }
+    } else if (AUTH_PATH_RE.test(location.pathname)) {
+      clearFloatingTimer();
+      setViewAttr('auth');
+    } else {
+      // Route transition gap when sidebar unmounts before next view mounts: suppress transient dock.
+      const existing = document.getElementById(DOCK_MOUNT_ID);
+      if (existing?.classList.contains('is-floating-auth')) removeDock();
+      if (floatingTimer === null) {
+        floatingTimer = window.setTimeout(() => {
+          floatingTimer = null;
+          if (!document.querySelector('aside.mail-sidebar') && !document.querySelector('.theme-app-shell')) {
+            setViewAttr('auth');
+            mountDockInto(document.body, true);
+          }
+        }, hasSeenShell ? FLOATING_FALLBACK_DELAY_MS : 260);
+      }
+      return;
+    }
+
+    mountDockInto(sidebar || document.body, !sidebar);
+  };
+
+  const mountDockInto = (targetHost: Element, isFloatingHost: boolean) => {
     let mount = document.getElementById(DOCK_MOUNT_ID);
     if (!mount) {
       mount = document.createElement('div');
@@ -157,9 +221,8 @@ if (isRealSeekApp()) {
   const scheduleDockCheck = () => {
     if (mountScheduled) return;
     const sidebar = document.querySelector('aside.mail-sidebar');
-    const targetHost = sidebar || document.body;
     const existing = document.getElementById(DOCK_MOUNT_ID);
-    if (targetHost && existing && existing.parentElement === targetHost) {
+    if (sidebar && existing && existing.parentElement === sidebar && !existing.classList.contains('is-floating-auth')) {
       return;
     }
     mountScheduled = true;

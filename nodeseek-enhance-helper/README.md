@@ -1,6 +1,6 @@
 # NodeSeek 增强助手
 
-![Version](https://img.shields.io/badge/version-2.10.1-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
+![Version](https://img.shields.io/badge/version-2.11.0-brightgreen) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/平台-NodeSeek-6c5ce7)
 
 > **NodeSeek 论坛增强脚本**：自动签到 · 鸡腿统计 · 交易监控 · 抽奖追踪 · 关键字监控 · 自动翻页。
 > 模块化结构，自动适配 [nodeseek-theme](https://github.com/youbilin/nodeseek-theme) 主题生态；与主题脚本**互相独立、可分开安装**。适配读取主题已有标记，主题另行维护本仓库的局部缺陷修复。
@@ -52,7 +52,7 @@
 | 📋 [Modern Board 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/modern-board) | v2.1.6 | Linear 风格全屏分屏工作台 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/modern-board/dist/nodeseek-modern-board.user.js) |
 | 💬 [TG 主题](https://github.com/youbilin/nodeseek-theme/tree/main/themes/tg) | v1.2.6 | Telegram 式三栏客户端、气泡聊天流 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/tg/dist/nodeseek-tg.user.js) |
 | ✳️ [Claude Code 主题](../nodeseek-theme/themes/claude-code/README.md) | v1.1.6 | 暖调多会话工作台、测评副屏与自定义品牌 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-theme/themes/claude-code/dist/nodeseek-claude-code.user.js) |
-| 🧩 增强助手（本脚本） | v2.10.1 | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
+| 🧩 增强助手（本脚本） | v2.11.0 | 常用回复 · 用户标记 · 签到与鸡腿统计 · 交易与抽奖监控 | [![安装](https://img.shields.io/badge/%E5%AE%89%E8%A3%85-0071e3?style=flat-square)](https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js) |
 
 > [!TIP]
 > 四个主题四选一即可，也可以只装助手不装主题。所有链接均为 `raw.githubusercontent.com` 直链：
@@ -123,6 +123,14 @@ v2.7.0 起单文件内按模块分区，模块间调用都在运行期发生—�
 ---
 
 ## 📝 更新日志
+
+### v2.11.0
+
+- 选择性同步上游 v2.7.0，支持 `nodeseek.com` 和 `www.nodeseek.com`，保留 Toolkit 的更新地址。
+- 自动签到增加多标签互斥，失败后冷却 1 分钟起，连续失败最长冷却 60 分钟。冷却结束后下次打开页面时重试。
+- 同一页面的抽奖和关键词监控共享首页请求。列表请求失败时暂用上次结果，普通失败从 2 分钟开始退避，403 / 429 从 10 分钟开始，最长 60 分钟。
+- 在关键字设置中填写监控间隔并点击「保存关键字」即可生效，默认 180 秒，可选 30–1800 秒，支持配置备份和恢复。
+- 限制列表链接来源，校验标签类型并转义标签和空状态文本。
 
 ### v2.10.1
 
@@ -308,5 +316,5 @@ node nodeseek-enhance-helper/tests/serve.mjs
 
 ## 🙏 来源与致谢
 
-- 原版脚本：[weiruankeji2025/weiruan-nodeseek-Sign.in](https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in)（MIT License）
+- 原版脚本：[weiruankeji2025/weiruan-nodeseek-EnhancedAssistant](https://github.com/weiruankeji2025/weiruan-nodeseek-EnhancedAssistant)（MIT License）
 - 主题生态：[youbilin/nodeseek-theme](https://github.com/youbilin/nodeseek-theme)（MIT License）

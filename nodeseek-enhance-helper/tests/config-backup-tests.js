@@ -49,6 +49,11 @@ window.testConfigBackup = async ({ test, fixture, until, assert }) => {
         const { page } = await backupFixture({ visible: 'true' });
         const ui = controls(page);
         page.GM_setValue('ns_settings', { autoPageInterval: 301.5, sidebarScale: 120, collapsedCards: { lottery: true, privateCard: true }, privateSetting: '源端私有' });
+        const interval = page.document.querySelector('#ns-kw-interval');
+        assert(interval.valueAsNumber === 180, '监控默认间隔应为 180 秒');
+        interval.value = '45';
+        page.document.querySelector('#ns-save-kw').click();
+        assert(page.GM_getValue('ns_settings').keywordInterval === 45, '监控间隔保存失败');
         page.GM_setValue('ns_keywords', { exact: ['VPS'], fuzzy: [], token: '源端私有' });
         page.GM_setValue('ns_reply_templates', [{ ...sample().reply_templates[0], privateField: '源端私有' }]);
         page.GM_setValue('ns_user_marks', { '42': { note: '', friend: true, privateField: '源端私有' } });
@@ -79,6 +84,7 @@ window.testConfigBackup = async ({ test, fixture, until, assert }) => {
         ui.confirm.click();
         await until(() => page.document !== oldDocument && page.document.querySelector('#ns-zoom-value')?.textContent === '120%', '恢复后页面未刷新到新缩放');
         const settings = page.GM_getValue('ns_settings');
+        assert(settings.keywordInterval === 45 && page.document.querySelector('#ns-kw-interval').valueAsNumber === 45, '刷新后未恢复监控间隔');
         assert(settings.privateSetting === '本机' && settings.collapsedCards.privateCard === false && settings.collapsedCards.lottery, '本机设置丢失或折叠状态未恢复');
         assert(page.document.querySelector('#ns-kw-exact').value === 'VPS' && page.document.querySelector('#ns-kw-fuzzy').value === '', '关键词未恢复');
         assert(page.GM_getValue('ns_reply_templates')[0]?.text === ' 你好\n' && page.GM_getValue('ns_user_marks')['42']?.friend === true, '模板或标记未恢复');

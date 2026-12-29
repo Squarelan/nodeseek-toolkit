@@ -24,7 +24,7 @@ async function checkDraw({ title = '抽奖', body, name = 'reader', postId = 300
             return { querySelector: selector => selector === '#temp-script' ? { textContent: encoded } : null };
         }
     }
-    const ctx = vm.createContext({ ...saved, Config: { WIN_CHECK_KEY: 'wins' }, DOMParser, TextDecoder, atob,
+    const ctx = vm.createContext({ ...saved, location: { origin: 'https://www.nodeseek.com' }, Config: { WIN_CHECK_KEY: 'wins' }, DOMParser, TextDecoder, atob,
         GM_notification: notice => notices.push(notice),
         fetch: async url => { requests.push(url); return { ok: true, text: async () => '' }; } });
     vm.runInContext(section('Util', 'Visited') + section('WinCheck', 'Keyword') + ';globalThis.api = WinCheck;', ctx);
@@ -83,7 +83,7 @@ test('正确识别中文、多行名单、Markdown 链接及含特殊字符的�
 test('长期未结束的抽奖也会公平轮询后续记录', async () => {
     const saved = storage({ wins: { 100: {}, 200: {}, 300: {}, 400: {} } });
     const requests = [];
-    const ctx = vm.createContext({ ...saved, Config: { WIN_CHECK_KEY: 'wins' }, Util: {},
+    const ctx = vm.createContext({ ...saved, location: { origin: 'https://www.nodeseek.com' }, Config: { WIN_CHECK_KEY: 'wins' }, Util: {},
         fetch: async url => { requests.push(url); return { ok: true, text: async () => '<div data-username="reader">抽奖进行中</div>' }; } });
     vm.runInContext(section('WinCheck', 'Keyword') + ';globalThis.api = WinCheck;', ctx);
     await ctx.api.checkWinStatus();
@@ -97,7 +97,7 @@ function keywordTab(saved, notices, locks) {
     const ctx = vm.createContext({ ...saved,
         Config: { KEYWORD_NOTIFIED_KEY: 'notified', KEYWORD_MONITOR_ENABLED: true, KEYWORD_MONITOR_INTERVAL: 30000 },
         Util: { getToday: () => '2026-12-04', truncate: text => text, notify: (_, text) => notices.push(text) },
-        Store: { getKeywords: () => ({ exact: ['VPS'], fuzzy: [] }) },
+        Store: { getSetting: () => undefined, getKeywords: () => ({ exact: ['VPS'], fuzzy: [] }) },
         DataSource: { fetchPageTitles: async () => [{ id: '1', title: 'VPS first', url: '/post-1-1' }] },
         Visited: { isVisited: () => false }, Sidebar: { getInstance: () => null }, navigator: { locks },
         setTimeout: fn => { scheduled.push(fn); return 1; }, setInterval: () => 1,
@@ -155,7 +155,7 @@ test('跨北京时间零点返回的签到响应不会把次日标为已签', as
     const saved = storage({});
     let day = '2026-12-03';
     const ctx = vm.createContext({
-        ...saved,
+        ...saved, AbortSignal,
         Config: { STORAGE_KEY: 'checkin', API_URL: '/api/attendance', RANDOM_MODE: true },
         Util: { getToday: () => day, notify: () => {} },
         document: { cookie: '', querySelector: () => null, querySelectorAll: () => [] },
@@ -167,6 +167,7 @@ test('跨北京时间零点返回的签到响应不会把次日标为已签', as
     });
     vm.runInContext(section('Checkin', 'DataSource') + ';globalThis.Checkin = Checkin;', ctx);
     await ctx.Checkin.doCheckin();
+    assert.equal(day, '2026-12-04');
     assert.equal(saved.data.checkin, undefined);
 });
 
@@ -191,7 +192,7 @@ test('后台隐藏标签页跳过抽奖中奖检测与关键词轮询', async ()
         document: { hidden: true, addEventListener: () => {} },
         Config: { KEYWORD_NOTIFIED_KEY: 'notified', KEYWORD_MONITOR_ENABLED: true, KEYWORD_MONITOR_INTERVAL: 30000 },
         Util: { getToday: () => '2026-12-04', truncate: text => text, notify: () => {} },
-        Store: { getKeywords: () => ({ exact: ['VPS'], fuzzy: [] }) },
+        Store: { getSetting: () => undefined, getKeywords: () => ({ exact: ['VPS'], fuzzy: [] }) },
         DataSource: { fetchPageTitles: async () => { kwFetches++; return []; } },
         Visited: { isVisited: () => false },
         Sidebar: { getInstance: () => null },
@@ -203,4 +204,88 @@ test('后台隐藏标签页跳过抽奖中奖检测与关键词轮询', async ()
     kwCtx.api.startKeywordMonitor();
     await scheduled[0]();
     assert.equal(kwFetches, 0);
+});
+
+test('多标签签到共享冷却，失败后重试成功则当日不再请求', async () => {
+    const saved = storage({});
+    let now = 1000, calls = 0;
+    const tab = () => {
+        const ctx = vm.createContext({
+            ...saved, AbortSignal, Date: { now: () => now },
+            Config: { STORAGE_KEY: 'day', API_URL: '/api/attendance' },
+            Util: { getToday: () => '2026-12-29', notify() {} },
+            document: { cookie: '', querySelector: () => null, querySelectorAll: () => [] },
+            fetch: async () => ({ json: async () => ({ success: ++calls === 3 }) }),
+        });
+        return vm.runInContext(section('Checkin', 'DataSource') + ';Checkin.doCheckin', ctx);
+    };
+    const a = tab(), b = tab();
+    await Promise.all([a(), b()]);
+    assert.equal(calls, 1);
+    now += 60000;
+    await b();
+    now += 119999;
+    await a();
+    assert.equal(calls, 2);
+    now++;
+    await a();
+    now += 3600000;
+    await b();
+    assert.equal(calls, 3);
+    assert.equal(saved.data.day, '2026-12-29');
+});
+
+test('首页并发共享、缩短缓存、限制外链，403/429 退避后恢复', async () => {
+    const origin = 'https://nodeseek.com', home = origin + '/';
+    let now = 1000, calls = 0, status = 200;
+    class DOMParser {
+        parseFromString() {
+            return { querySelectorAll: () => ['/post-123-1', 'https://example.org/post-456-1'].map(href =>
+                ({ getAttribute: () => href, textContent: 'VPS', closest: () => null })) };
+        }
+    }
+    const ctx = vm.createContext({ URL, AbortSignal, DOMParser, location: { origin },
+        Date: { now: () => now }, Util: { extractPostId: href => href.match(/post-(\d+)/)[1] },
+        fetch: async () => { calls++; return { status, ok: status === 200, text: async () => '' }; },
+    });
+    const load = vm.runInContext(section('DataSource', 'Trade') + ';DataSource.fetchPageTitles', ctx);
+    const [posts] = await Promise.all([load(home), load(home)]);
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].url, origin + '/post-123-1');
+    now += 30000;
+    await load(home);
+    assert.equal(calls, 1);
+    await load(home, 30000);
+    assert.equal(calls, 2);
+    for (const code of [403, 429]) {
+        status = code;
+        now += 120000;
+        const before = calls;
+        assert.equal((await load(home)).length, 1);
+        now += 599999;
+        await load(home);
+        assert.equal(calls, before + 1);
+        now++;
+        status = 200;
+        await load(home);
+        assert.equal(calls, before + 2);
+    }
+});
+
+test('关键词间隔保存后只保留一个定时器，空输入恢复默认值', () => {
+    const timers = new Set();
+    let value;
+    const ctx = vm.createContext({
+        Config: { KEYWORD_MONITOR_ENABLED: true, KEYWORD_MONITOR_INTERVAL: 180000 },
+        Store: { getSetting: () => value, saveSetting: (_, v) => { value = v; } },
+        setTimeout() {}, clearInterval: id => timers.delete(id),
+        setInterval: (_, ms) => { timers.add(ms); return ms; },
+    });
+    const api = vm.runInContext(section('Keyword', 'AutoPage') + ';Keyword', ctx);
+    api.startKeywordMonitor();
+    assert.deepEqual([...timers], [180000]);
+    for (const [raw, expected] of [['1', 30], ['99', 99], ['9999', 1800], ['', 180]]) {
+        assert.equal(api.saveInterval(raw), expected);
+        assert.deepEqual([...timers], [expected * 1000]);
+    }
 });

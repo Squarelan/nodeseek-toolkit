@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         NodeSeek 增强助手
 // @namespace    https://github.com/weiruankeji2025/weiruan-nodeseek-Sign.in
-// @version      2.10.1
+// @version      2.11.0
 // @description  NodeSeek论坛增强：自动签到 + 鸡腿统计 + 交易监控 + 抽奖追踪 + 关键字监控 + 自动翻页；模块化重构，自动适配 nodeseek-theme 主题生态（apple-ui / modern-board / tg / claude-code）
 // @author       weiruankeji2025
 // @match        https://www.nodeseek.com/*
+// @match        https://nodeseek.com/*
 // @icon         https://www.nodeseek.com/favicon.ico
 // @homepageURL  https://github.com/Squarelan/nodeseek-toolkit
 // @updateURL    https://raw.githubusercontent.com/Squarelan/nodeseek-toolkit/main/nodeseek-enhance-helper/nodeseek-enhance-helper.user.js
@@ -58,9 +59,9 @@
 
     // ==================== 模块：Config ====================
     const Config = {
-        API_URL: 'https://www.nodeseek.com/api/attendance',
-        TRADE_URL: 'https://www.nodeseek.com/categories/trade',
-        HOME_URL: 'https://www.nodeseek.com/',
+        API_URL: location.origin + "/api/attendance",
+        TRADE_URL: location.origin + "/categories/trade",
+        HOME_URL: location.origin + "/",
         STORAGE_KEY: 'ns_last_checkin',
         VISITED_KEY: 'ns_visited_posts',
         WIN_CHECK_KEY: 'ns_win_check',
@@ -75,7 +76,7 @@
         WIN_CHECK_INTERVAL: 10 * 60 * 1000,
         KEYWORDS_EXACT: ['VPS', 'CN2', 'GIA'],
         KEYWORDS_FUZZY: ['优惠', '特价', '免费', '白嫖', '羊毛'],
-        KEYWORD_MONITOR_INTERVAL: 30 * 1000,
+        KEYWORD_MONITOR_INTERVAL: 180 * 1000,
         KEYWORD_MONITOR_ENABLED: true,
         AUTO_PAGE_ENABLED: false,
         AUTO_PAGE_INTERVAL: 60
@@ -1100,9 +1101,21 @@
             return null;
         };
 
-        const doCheckin = async () => {
+        const runCheckin = async () => {
             if (hasCheckedIn()) return;
             const requestDay = Util.getToday();
+            const stateKey = Config.STORAGE_KEY + '_retry';
+            const previous = GM_getValue(stateKey);
+            const now = Date.now();
+            if (previous?.day === requestDay && previous.next > now) return;
+            // GM 存储供两个域名共享，页面中途关闭时占位自动过期。
+            const failures = previous?.day === requestDay ? previous.failures || 0 : 0;
+            GM_setValue(stateKey, { day: requestDay, failures, next: now + 60000 });
+            const recordFailure = () => {
+                if (Util.getToday() !== requestDay || hasCheckedIn()) return;
+                const delay = Math.min(60, 2 ** failures);
+                GM_setValue(stateKey, { day: requestDay, failures: failures + 1, next: Date.now() + delay * 60000 });
+            };
             try {
                 // 获取 CSRF token
                 const csrfToken = getCSRFToken();
@@ -1118,6 +1131,7 @@
                     method: 'POST',
                     headers,
                     credentials: 'include',
+                    signal: AbortSignal.timeout(20000),
                     body: `random=${Config.RANDOM_MODE}`
                 });
                 const data = await res.json();
@@ -1129,12 +1143,18 @@
                     if (Util.getToday() === requestDay) GM_setValue(Config.STORAGE_KEY, requestDay);
                     console.log('[NS助手] 今日已签到');
                 } else {
+                    recordFailure();
                     console.warn('[NS助手] 签到返回:', data);
                 }
             } catch (e) {
+                recordFailure();
                 console.error('[NS助手] 签到异常:', e);
             }
         };
+
+        const doCheckin = () => globalThis.navigator?.locks
+            ? navigator.locks.request('ns-helper-checkin', runCheckin)
+            : runCheckin();
 
         return { hasCheckedIn, doCheckin };
     })();
@@ -1143,10 +1163,13 @@
     // 数据获取基于 fetch 原始 HTML，与页面当前由原站还是主题渲染无关，
     // 因此交易/抽奖/关键字监控在任何主题下均可正常工作。
     const DataSource = (() => {
-        const fetchPageTitles = async (url) => {
+        const pages = new Map();
+        const load = async (url, entry) => {
+            let limited = false;
             try {
-                const res = await fetch(url, { credentials: 'include' });
-                if (!res.ok) return [];
+                const res = await fetch(url, { credentials: 'include', signal: AbortSignal.timeout(20000) });
+                limited = res.status === 403 || res.status === 429;
+                if (!res.ok) throw new Error('HTTP ' + res.status);
                 const html = await res.text();
                 const doc = new DOMParser().parseFromString(html, 'text/html');
                 const posts = [], seen = new Set();
@@ -1156,11 +1179,30 @@
                     const title = link.textContent?.trim();
                     if (!postId || !title || title.length < 3 || seen.has(postId)) return;
                     if (link.closest('.pagination')) return;
+                    let target;
+                    try { target = new URL(href, url); } catch { return; }
+                    if (target.origin !== location.origin || !target.pathname.startsWith('/post-')) return;
                     seen.add(postId);
-                    posts.push({ id: postId, title, url: href.startsWith('http') ? href : `https://www.nodeseek.com${href}` });
+                    posts.push({ id: postId, title, url: target.href });
                 });
-                return posts;
-            } catch { return []; }
+                if (!posts.length) throw new Error('未找到帖子列表');
+                entry.posts = posts;
+                entry.at = Date.now();
+                entry.failures = entry.next = 0;
+            } catch {
+                const minutes = limited ? 10 : 2;
+                entry.next = Date.now() + Math.min(60, minutes * 2 ** entry.failures++) * 60000;
+            }
+            return entry.posts;
+        };
+
+        const fetchPageTitles = async (url, maxAge = 120000) => {
+            if (!pages.has(url)) pages.set(url, { posts: [], at: 0, failures: 0, next: 0 });
+            const entry = pages.get(url);
+            if (entry.pending) return entry.pending;
+            if (Date.now() < entry.next || (entry.at && Date.now() - entry.at < maxAge)) return entry.posts;
+            entry.pending = load(url, entry).finally(() => { entry.pending = null; });
+            return entry.pending;
         };
 
         return { fetchPageTitles };
@@ -3003,7 +3045,7 @@
             checking = true;
             try { for (const postId of postIds) {
                 try {
-                    const res = await fetch(`https://www.nodeseek.com/post-${postId}.html`, { credentials: 'include' });
+                    const res = await fetch(`${location.origin}/post-${postId}.html`, { credentials: 'include' });
                     if (!res.ok || (res.url && Util.extractPostId(res.url) !== postId)) continue;
                     const html = await res.text();
                     const draw = readDraw(new DOMParser().parseFromString(html, 'text/html'), postId);
@@ -3071,11 +3113,18 @@
             return null;
         };
 
+        const normalizeInterval = value => {
+            const seconds = Number(value);
+            return value !== '' && Number.isFinite(seconds)
+                ? Math.max(30, Math.min(1800, Math.round(seconds)))
+                : Config.KEYWORD_MONITOR_INTERVAL / 1000;
+        };
+        const intervalSeconds = () => normalizeInterval(Store.getSetting('keywordInterval'));
         const fetchKeywordMatches = async () => {
             if (!Config.KEYWORD_MONITOR_ENABLED) return [];
             const kw = Store.getKeywords();
             if (!kw.exact.length && !kw.fuzzy.length) return [];
-            const posts = await DataSource.fetchPageTitles(Config.HOME_URL);
+            const posts = await DataSource.fetchPageTitles(Config.HOME_URL, Math.min(120, intervalSeconds()) * 1000);
             const results = [];
             for (const post of posts) {
                 const match = matchKeyword(post.title, kw.exact, kw.fuzzy);
@@ -3087,6 +3136,13 @@
         };
 
         let keywordTimer = null;
+        let reschedule;
+        const saveInterval = value => {
+            const seconds = normalizeInterval(value);
+            Store.saveSetting('keywordInterval', seconds);
+            reschedule?.();
+            return seconds;
+        };
         const startKeywordMonitor = () => {
             if (!Config.KEYWORD_MONITOR_ENABLED || keywordTimer) return;
             let lastCheckedAt = 0;
@@ -3106,21 +3162,25 @@
                 };
                 if (navigator.locks) await navigator.locks.request('ns-helper-keyword-notification', notifyNew);
                 else notifyNew();
-                if (notified && Sidebar.getInstance()) {
+                if (Sidebar.getInstance()) {
                     const card = Sidebar.getInstance().querySelector('.ns-card.keyword');
-                    if (card) Sidebar.renderKeywordCard(card, await fetchKeywordMatches());
+                    if (card) Sidebar.renderKeywordCard(card, matches);
                 }
             };
             setTimeout(check, 3000);
-            keywordTimer = setInterval(check, Config.KEYWORD_MONITOR_INTERVAL);
+            reschedule = () => {
+                if (keywordTimer) clearInterval(keywordTimer);
+                keywordTimer = setInterval(check, intervalSeconds() * 1000);
+            };
+            reschedule();
             if (globalThis.document?.addEventListener) {
                 document.addEventListener('visibilitychange', () => {
-                    if (!document.hidden && Date.now() - lastCheckedAt >= Config.KEYWORD_MONITOR_INTERVAL) void check();
+                    if (!document.hidden && Date.now() - lastCheckedAt >= intervalSeconds() * 1000) void check();
                 });
             }
         };
 
-        return { fetchKeywordMatches, matchKeyword, startKeywordMonitor };
+        return { fetchKeywordMatches, matchKeyword, startKeywordMonitor, normalizeInterval, intervalSeconds, saveInterval };
     })();
 
     // ==================== 模块：AutoPage（自动翻页） ====================
@@ -3249,7 +3309,7 @@
     // ==================== 模块：ConfigBackup（本地配置备份） ====================
     const ConfigBackup = (() => {
         const MAX_BYTES = 4 * 1024 * 1024;
-        const settingsKeys = ['sidebarScale', 'sidebarVisible', 'sidebarPosition', 'collapsedCards', 'autoPageInterval', 'showProfileStats'];
+        const settingsKeys = ['sidebarScale', 'sidebarVisible', 'sidebarPosition', 'collapsedCards', 'autoPageInterval', 'keywordInterval', 'showProfileStats'];
         const cardKeys = ['autopage', 'signin-stats', 'settings', 'reply-templates', 'user-marks', 'keyword', 'trade', 'lottery', 'history', 'config-backup'];
         const requireValue = (valid, message) => { if (!valid) throw new Error(message); };
         const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -3280,7 +3340,8 @@
                         requireValue(Number.isFinite(v.x) && Number.isFinite(v.y), '面板坐标无效');
                     }
                 } else {
-                    const valid = k === 'sidebarScale' ? inRange(v, 50, 150) : k === 'autoPageInterval' ? v === AutoPage.normalizeInterval(v) : boolean(v);
+                    const valid = k === 'sidebarScale' ? inRange(v, 50, 150) : k === 'autoPageInterval' ? v === AutoPage.normalizeInterval(v)
+                        : k === 'keywordInterval' ? v === Keyword.normalizeInterval(v) : boolean(v);
                     requireValue(valid, `面板设置 ${k} 无效`);
                 }
             }
@@ -3314,6 +3375,7 @@
             const [settings, keywords, templates, marks] = readCurrent();
             const s = pick(settings, settingsKeys);
             if (s.autoPageInterval !== undefined) s.autoPageInterval = AutoPage.normalizeInterval(s.autoPageInterval);
+            if (s.keywordInterval !== undefined) s.keywordInterval = Keyword.normalizeInterval(s.keywordInterval);
             if (s.collapsedCards !== undefined) s.collapsedCards = pick(s.collapsedCards, cardKeys);
             if (s.sidebarPosition != null) s.sidebarPosition = pick(s.sidebarPosition, ['x', 'y', 'rx', 'ry']);
             requireValue(Array.isArray(templates) && record(marks), '本地模板或用户标记无效');
@@ -4497,6 +4559,10 @@
                                 <div class="ns-label"><span class="ns-tag fuzzy">模糊</span>关键字</div>
                                 <input type="text" class="ns-input" id="ns-kw-fuzzy" value="${Util.escapeHtml(kw.fuzzy.join(', '))}" placeholder="优惠, 免费">
                             </div>
+                            <div class="ns-group">
+                                <label class="ns-label" for="ns-kw-interval">监控间隔（30–1800 秒）</label>
+                                <input type="number" class="ns-input" id="ns-kw-interval" min="30" max="1800" value="${Keyword.intervalSeconds()}">
+                            </div>
                             <button type="button" class="ns-btn green" id="ns-save-kw" style="width:100%;margin-top:4px">保存关键字</button>
                             <div class="ns-group"><label><input type="checkbox" id="ns-show-profile-stats"> 显示作者资料统计</label></div>
                         </div>
@@ -4641,6 +4707,8 @@
             document.getElementById('ns-save-kw').onclick = async e => {
                 e.stopPropagation();
                 const parse = s => s.split(/[,，]/).map(x => x.trim()).filter(x => x);
+                const input = sidebar.querySelector('#ns-kw-interval');
+                input.value = Keyword.saveInterval(input.value);
                 Store.saveKeywords(parse(document.getElementById('ns-kw-exact').value), parse(document.getElementById('ns-kw-fuzzy').value));
                 e.target.textContent = '已保存 ✓';
                 const card = sidebar.querySelector('.ns-card.keyword');
@@ -4681,7 +4749,7 @@
                 <div class="ns-item ns-keyword-match ${i.visited?'visited':''}" data-id="${i.id}">
                     <a href="${Util.escapeHtml(i.url)}" title="${Util.escapeHtml(i.title)}">
                         <div class="ns-item-row">
-                            <span class="ns-tag ${i.matchType}">${Util.escapeHtml(i.tag)}</span>
+                            <span class="ns-tag ${i.matchType === 'exact' ? 'exact' : 'fuzzy'}">${Util.escapeHtml(i.tag)}</span>
                             <span class="ns-title">${Util.escapeHtml(i.title)}</span>
                             ${i.visited?'<span class="ns-visited-mark">[已浏览]</span>':''}
                         </div>
@@ -4693,12 +4761,12 @@
 
         const renderItemCard = (card, items, emptyText) => {
             const body = card.querySelector('.ns-card-body');
-            if (!items?.length) { body.innerHTML = `<div class="ns-empty">${emptyText}</div>`; return; }
+            if (!items?.length) { body.innerHTML = `<div class="ns-empty">${Util.escapeHtml(emptyText)}</div>`; return; }
             body.innerHTML = items.map(i => `
                 <div class="ns-item ${i.visited?'visited':''}" data-id="${i.id}">
                     <a href="${Util.escapeHtml(i.url)}" title="${Util.escapeHtml(i.title)}">
                         <div class="ns-item-row">
-                            <span class="ns-tag ${i.type || (i.tag === '抽奖' ? 'lottery' : i.tag?.toLowerCase() || '')}">${i.tag}</span>
+                            <span class="ns-tag ${['buy', 'sell'].includes(i.type) ? i.type : 'lottery'}">${Util.escapeHtml(i.tag)}</span>
                             <span class="ns-title">${Util.escapeHtml(i.title)}</span>
                             ${i.visited?'<span class="ns-visited-mark">[已浏览]</span>':''}
                         </div>
@@ -4721,7 +4789,7 @@
 
     // ==================== 模块：Main（初始化编排） ====================
     const init = async () => {
-        console.log('[NS助手] v2.10.1' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
+        console.log('[NS助手] v2.11.0' + (Theme.active ? `（已适配 ${Theme.active.name} 主题）` : ''));
         // 主题适配：检测 + 深浅色跟随监听
         Theme.watch();
         ReadingHistory.watch();
@@ -4730,7 +4798,7 @@
             if (records.some(record => !record.target.closest?.('.ns-sidebar'))) Visited.markVisitedPostsOnPage();
         });
         observer.observe(document.body, { childList: true, subtree: true });
-        await Checkin.doCheckin();
+        void Checkin.doCheckin().catch(e => console.warn('[NS助手] 签到任务失败:', e));
         WinCheck.monitorLotteryParticipation();
         setTimeout(WinCheck.checkWinStatus, 5000);
         setInterval(WinCheck.checkWinStatus, Config.WIN_CHECK_INTERVAL);

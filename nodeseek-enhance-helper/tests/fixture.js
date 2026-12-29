@@ -51,14 +51,14 @@
     if (!GM_getValue('ns_settings')) {
         GM_setValue('ns_settings', { sidebarVisible: params.get('visible') !== 'false', sidebarScale: 100 });
     }
-    GM_setValue('ns_last_checkin', new Date().toISOString().slice(0, 10));
+    GM_setValue('ns_last_checkin', new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10));
 
     const escape = text => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
     const tradeTitle = '出售 VPS CN2 大容量服务器，完整标题应根据面板实际宽度显示，而不是提前按字符截断 <特别版> & 测试';
     const lotteryTitle = '免费服务器体验活动，完整活动标题同样需要保留全部文字，根据实际可用空间决定省略位置';
     window.fetch = async (input) => {
         const url = new URL(String(input), location.origin);
-        if (url.origin !== 'https://www.nodeseek.com' || !['/', '/categories/trade'].includes(url.pathname)) {
+        if (url.origin !== location.origin || !['/', '/categories/trade'].includes(url.pathname)) {
             throw new Error(`Unexpected fixture request: ${url}`);
         }
         return new Response(`<main>
